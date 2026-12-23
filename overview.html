@@ -1,0 +1,39 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>雪道图集 · 窗口检查</title><link rel="icon" href="data:,">
+<style>body{margin:0;background:#fff;display:flex;gap:12px}iframe{display:block;border:0;flex:none}main{display:flex;gap:12px;transform-origin:0 0}</style>
+<main></main>
+<script>
+const container=document.querySelector('main'),errors=[],checks=[];
+const variant=location.search.slice(1);
+const panels=variant==='atlas'?['top','top','run']:variant==='table'?['table','middle','table']:['popup','popup','detail'];
+container.style.transform=`scale(${Math.min(1,innerWidth/2244,innerHeight/900)})`;
+async function panel(mode,index){
+  const frame=document.createElement('iframe');
+  frame.width=index?390:1440;frame.height=index?844:900;
+  frame.src='/site/#'+(index===0?'wanlong':index===1?'shixuechuan':'xueruyi');
+  const loaded=new Promise(resolve=>frame.onload=resolve);container.appendChild(frame);await loaded;
+  const view=frame.contentWindow,doc=frame.contentDocument,byId=key=>doc.getElementById(key);
+  view.addEventListener('error',event=>errors.push(event.message||'资源错误'),true);
+  if(!byId('gaps').textContent.includes('段有雪带'))await new Promise(resolve=>{
+    const ready=new MutationObserver(()=>{if(byId('gaps').textContent.includes('段有雪带')){ready.disconnect();resolve();}});
+    ready.observe(byId('gaps'),{subtree:true,childList:true});
+  });
+  if(mode==='run'||mode==='middle'||mode==='detail')doc.querySelector('.row').click();
+  view.draw();view.scrollTo(0,0);
+  if(mode==='middle')view.scrollTo(0,byId('inspect').getBoundingClientRect().top-65);
+  if(mode==='table'){
+    doc.querySelector('[data-order=width]').click();view.scrollTo(0,doc.documentElement.scrollHeight);
+  }
+  if(mode==='popup'){
+    byId('sheet').click();await byId('plate').decode();
+    if(index){byId('bigger').click();byId('bigger').click();}
+  }
+  if(mode==='detail')byId('about').click();
+  const overflow=doc.documentElement.scrollWidth-doc.documentElement.clientWidth;
+  if(overflow>0||!byId('surface').width||!byId('ink').width||!byId('values').rows.length)errors.push(mode);
+  checks.push({width:frame.width,mode,overflow,height:doc.documentElement.scrollHeight,y:view.scrollY,rows:byId('values').rows.length});
+}
+Promise.all(panels.map(panel)).then(()=>{
+  window.scrollTo(0,0);document.title=variant+' · '+checks.length+' 视图 · 错误 '+errors.length;
+  return fetch('/done',{method:'POST',body:JSON.stringify({result:document.title,checks,errors})});
+});
+</script></html>

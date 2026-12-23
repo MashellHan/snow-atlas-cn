@@ -1,0 +1,8 @@
+{
+  "name": "snow-atlas-cn",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {"node": ">=20"},
+  "scripts": {"build": "node build.mjs", "test": "node build.mjs && node test/check.mjs", "preview": "node preview.mjs verify 18779"},
+  "devDependencies": {"esbuild": "0.28.2"}
+}

@@ -1,0 +1,69 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>崇礼 · 地图测速</title><link rel="icon" href="data:,"><style>body{font:16px system-ui}iframe{border:none;float:left}pre{white-space:pre-wrap}</style>
+<iframe width="390" height="844"></iframe><pre></pre>
+<script>
+const frame=document.querySelector('iframe'), output=document.querySelector('pre'), errors=[], samples=[];
+let accept;
+const stamp=value=>Math.round(value*10)/10;
+function watch(view){
+  const doc=view.document, perf=view.performance, now=()=>perf.now();
+  view.addEventListener('error',event=>errors.push(event.message||'资源错误'),true);
+  view.addEventListener('unhandledrejection',event=>errors.push(String(event.reason)));
+  const schedule=view.requestAnimationFrame.bind(view);
+  let rendered=false, switched, destination;
+  view.requestAnimationFrame=fn=>schedule(time=>{
+    const start=now(); fn(time);
+    if(!doc.getElementById('scale')?.textContent||!doc.getElementById('status').hidden)return;
+    if(rendered){
+      if(switched&&doc.querySelector('nav [aria-current]')?.hash===destination){
+        const done=switched;switched=null;done(now());
+      }
+      return;
+    }
+    rendered=true;
+    const full=now(),docReady=doc.querySelector('.row');
+    const resources=()=>[...perf.getEntriesByType('navigation'),...perf.getEntriesByType('resource')].map(entry=>({name:entry.name.split('/').pop(),type:entry.initiatorType,ms:stamp(entry.startTime),end:stamp(entry.responseEnd),bytes:entry.encodedBodySize}));
+    const list=resources(), fetched=Math.max(...list.filter(item=>item.name.endsWith('.json')).map(item=>item.end));
+    const stats={full:stamp(full),draw:stamp(full-start),afterData:stamp(full-fetched),resources:list};
+    schedule(async()=>{
+      stats.nextFrame=stamp(now());
+      docReady.click();stats.action=stamp(now());
+      if(!doc.querySelector('polyline'))errors.push('未能打开剖面');
+      stats.fcp=perf.getEntriesByName('first-contentful-paint')[0]?.startTime;
+      stats.visibility=doc.visibilityState;
+      const costs=[];
+      for(let index=0;index<12;index++){
+        const start=now();view.scrollTo(0,index%2?0:300);doc.getElementById('viewport').getBoundingClientRect();costs.push(now()-start);
+      }
+      stats.scrollMs=stamp(costs.reduce((total,value)=>total+value,0));
+      const original=view.location.hash;
+      async function change(hash){
+        const start=now();destination=hash;
+        const done=new Promise(resolve=>{switched=resolve;});
+        doc.querySelector(`nav a[href="${hash}"]`).click();
+        return stamp((await done)-start);
+      }
+      stats.coldSwitch=await change('#fulong');
+      stats.warmReturn=await change(original);
+      stats.afterSwitch=resources().length;
+      accept(stats);
+    });
+  });
+}
+async function run(){
+  const stages=new URLSearchParams(location.search).get('stages').split(',');
+  for(let index=-1;index<3;index++) for(const slug of (index<0?['wanlong']:['wanlong','shixuechuan','xueruyi'])) for(const stage of (index%2?[...stages].reverse():stages)){
+    const record=await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error(stage+' '+slug+' 超时')),12000);
+      accept=stats=>{clearTimeout(timer);resolve(stats);};
+      frame.src=`/trial${index}-${slug}/${stage}/#${slug}`;
+    });
+    samples.push({stage,slug,index,...record});
+    output.textContent+=`${stage} ${slug} 完整绘制 ${record.full} ms，打开剖面 ${record.action} ms\n`;
+  }
+}
+run().catch(error=>errors.push(error.stack)).finally(async()=>{
+  document.title='崇礼测速 '+samples.length+' 次，错误 '+errors.length;
+  output.textContent+=document.title+' '+errors.join('\n');
+  await fetch('/done',{method:'POST',body:JSON.stringify({result:document.title,errors,samples,agent:navigator.userAgent,dpr:devicePixelRatio,started:new Date(performance.timeOrigin).toISOString()})});
+});
+</script></html>

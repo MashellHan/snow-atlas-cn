@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f9f8f4">
+  <meta name="description" content="崇礼八座滑雪场立体雪道图。按难度找路线，查看线路剖面、估算落差、邻近索道与高清平面图。非实时、不可导航。">
+  <title>崇礼雪道图集｜八座雪场的立体地图</title>
+  <link rel="canonical" href="https://mxhan.com/ski/chongli/">
+  <link rel="icon" href="data:,">
+  <script src="loader.js"></script>
+  <link rel="stylesheet" href="atlas.css">
+</head>
+<body>
+  <header>
+    <h1>崇礼雪道图集</h1>
+    <nav aria-label="选择雪场" id="resorts">
+      <a href="#cuiyunshan">翠云山</a><a href="#fulong">富龙</a><a href="#shixuechuan">拾雪川</a><a href="#wanlong">万龙</a><a href="#yunding">云顶</a><a href="#duolemeidi">多乐美地</a><a href="#thaiwoo">太舞</a><a href="#xueruyi">雪如意</a>
+    </nav>
+    <button id="about" aria-haspopup="dialog">依据与限制</button>
+  </header>
+  <main>
+    <div class="bar">
+      <div class="title"><h2 id="name">崇礼八场</h2><span id="totals"></span></div>
+      <div class="modes"><button id="globe" aria-pressed="true">立体</button><button id="flat" aria-pressed="false">俯视</button><a id="sheet" aria-haspopup="dialog" href="maps/wanlong.svg">高清图</a></div>
+    </div>
+    <div class="workspace">
+      <section aria-label="交互地图" class="map">
+        <div id="viewport">
+          <canvas id="surface" aria-hidden="true"></canvas>
+          <canvas id="ink" tabindex="0" aria-label="雪道地图。方向键平移，Q 和 E 旋转，加减键缩放，0 复位。也可从目录选择线路。"></canvas>
+          <div class="tools">
+            <button id="north" title="正北向上" aria-label="正北向上"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 25 27 16 21Z" fill="currentColor"/><path d="M16 3 7 27 16 21Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>北</span></button>
+            <button id="in" aria-label="放大">＋</button><button id="out" aria-label="缩小">−</button>
+            <button id="drag" aria-pressed="false">平移</button><button id="reset">复位</button>
+          </div>
+          <div id="scale"></div>
+          <div id="status" role="status">正在读取山地高程…</div>
+          <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OSM 贡献者</a> / Copernicus / ESA</div>
+        </div>
+        <div id="legend" aria-label="按难度显示">
+          <button data-key="all" aria-pressed="true">全部</button>
+          <button data-key="easy"><i class="easy"></i>初级</button>
+          <button data-key="intermediate"><i class="intermediate"></i>中级</button>
+          <button data-key="advanced"><i class="advanced"></i>高级</button>
+          <button data-key="expert"><i class="expert"></i>专家</button>
+          <button data-key="unknown"><i class="unknown"></i>未分级</button>
+          <button id="lifts" aria-pressed="true"><i class="lift"></i>索道</button>
+        </div>
+        <div class="hints"><span id="hint"></span><button id="nature" aria-pressed="true">实景地物</button><button id="labels" aria-pressed="true">显示名称</button></div>
+      </section>
+      <aside aria-label="路线查询与配置">
+        <section id="inspect" aria-live="polite"></section>
+        <div class="search"><label for="query">找线路</label><input type="search" id="query" placeholder="名称、编号或索道" autocomplete="off"><span id="results"></span></div>
+        <div id="catalog" aria-label="可选线路"></div>
+      </aside>
+    </div>
+    <section id="runs" aria-labelledby="table-title">
+      <div class="runhead"><h2 id="table-title">雪道参数</h2><span id="runCount"></span><select id="difficulty" aria-label="筛选雪道难度"></select><input type="search" id="findRun" aria-label="搜索线路" placeholder="雪道名或编号" autocomplete="off"></div>
+      <p id="method">均为估算。宽度指三期卫星影像中可辨雪带的有效断面均宽，并非可滑宽度；最大坡取连续 90 米。点表头排序，点行看剖面。</p>
+      <div class="scrollgrid" role="region" tabindex="0" aria-label="雪道参数，左右滑动查看落差和来源">
+        <table aria-describedby="method"><thead><tr id="columns"></tr></thead><tbody id="values"></tbody></table>
+      </div>
+      <div class="runfoot"><span id="gaps" role="status"></span><button id="methodLink">数据口径与来源</button><a href="runs.csv" download>下载八场雪道表</a></div>
+    </section>
+    <footer><strong>非实时，不能用于滑行导航。</strong><span>2026-12-23 数据快照。名称、难度取自开放地图；开放情况以现场为准。</span><a href="https://github.com/MashellHan/snow-atlas-cn" rel="noopener" target="_blank">GitHub 源码 ↗</a></footer>
+    <noscript><p>交互地图需要 JavaScript。可直接打开各场高清平面索引图：</p>
+      <a href="maps/cuiyunshan.svg">翠云山</a>　<a href="maps/fulong.svg">富龙</a>　<a href="maps/shixuechuan.svg">拾雪川</a>　<a href="maps/wanlong.svg">万龙</a>　<a href="maps/yunding.svg">云顶</a>　<a href="maps/duolemeidi.svg">多乐美地</a>　<a href="maps/thaiwoo.svg">太舞</a>　<a href="maps/xueruyi.svg">雪如意</a>
+    </noscript>
+  </main>
+  <dialog id="notes" aria-labelledby="notes-title">
+    <div class="dialogtop"><h2 id="notes-title">依据与限制</h2><form method="dialog"><button>关闭</button></form></div>
+    <div id="sources"></div>
+    <h3>如何读图</h3>
+    <p>八场共 192 段高山雪道、54 条索道与魔毯。按开放地图的独立线段计，同名分段用〔 〕区分，不等于雪场公布的雪道总数。高清图的圆点编号仅为本图索引。黑线为专家级，虚线为索道或魔毯，方框为站点或端点。初级筛选包含入门。</p>
+    <p>高程来自约 30 米格网的地表模型，非雪面测量。立体视图垂直放大 1.25 倍，线路置顶便于看清，可能透过山脊显示。俯视可核对平面走向。等高距 50 米；比例尺仅指画面横向平距。</p>
+    <p>平距为沿线水平长度；高差取两端海拔之差的绝对值，平均倾角为高差与平距比值的反正切，不是最陡坡度。剖面按高端至低端显示雪道，索道相反。无标记的站名以高、低端代称，不表示可上下客。</p>
+    <p>相交仅指共用地图节点；邻站为雪道高端周围平距 150 米、高差 45 米以内的站点或端点，至多列三处。两者均不保证互通，不能据此穿林、跨场或进入封闭区。</p>
+    <h3>数据出处</h3>
+    <p>非官方自制图。未核实当季开放和逐道官方参数。按线段而非整道比较：同名相接段可有不同难度；五彩龙道两段间有约 15 米缺口。跨场连接只计算本场记录。检索蓝刺头也可用迪桑特挑战之道。</p>
+    <p>坡面长沿剖面约每 15 米累计三维距离。最大坡为顺线每 1 米起算、水平连续 90 米的最大净下降倾角，短段不算；并非瞬时陡坡。坡度百分比 = tan(倾角) × 100。相对平均坡的微小反差可能来自格网和取整。</p>
+    <p>雪带均宽来自 2026 年 <a href="https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_50TLL_20261129_0_L2A">11 月 29 日</a>、<a href="https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_50TLL_20261219_0_L2A">12 月 19 日</a>和 <a href="https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_50TLL_20261222_0_L2A">12 月 22 日</a> 的 Sentinel-2 光谱及雪分类，像元 10–20 米。每隔 40 米横切，去除交汇、雪边不清或三期不一致处。至少 3 个合格断面，求均值并取整至 10 米。仅代表样本，边缘可能偏差数十米。缺数不代表窄。</p>
+    <p>实景地物：按 <a href="https://doi.org/10.5281/zenodo.7254221">ESA WorldCover 2021 v200</a> 10 米树木覆盖映射林区，避开雪带和线位。树形和楼高示意，非逐棵定位；道路、建筑、水面和索道塔仅画已收录部分。年份不同，林区可能早于施工。</p>
+    <p><a href="sections.csv" download>逐断面记录</a>　<a href="coverage.csv" download>八场覆盖统计</a>　<a href="https://creativecommons.org/licenses/by/4.0/">WorldCover © ESA 2021，CC BY 4.0</a>。Contains modified Copernicus Sentinel data 2026.</p>
+    <p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 贡献者</a>，线网衍生数据按 <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> 提供。<a href="https://download.geofabrik.de/asia/china/hebei.html">河北提取包</a>（2026-12-22 21:21 UTC）；场区归属及站点交叉参考 <a href="https://openskimap.org/">OpenSkiMap</a>（12 月 23 日）。</p>
+    <p><a href="https://registry.opendata.aws/copernicus-dem/">Copernicus DEM GLO-30</a>，北纬 40° 和 41°、东经 115° 瓦片，双线性插值，原地形可能早于雪场建设。<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM">产品与许可</a>。</p>
+    <p lang="en">Contains modified Copernicus DEM data. Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</p>
+  </dialog>
+  <dialog id="viewer" aria-labelledby="sheetTitle">
+    <div class="dialogtop"><h2 id="sheetTitle">高清图</h2><button id="dismiss" autofocus>关闭</button></div>
+    <div id="stage" tabindex="0" aria-label="高清雪道图。双指或滚轮缩放，拖动或方向键平移。"><img id="plate" draggable="false" alt=""><span id="imageState" role="status"></span></div>
+    <div class="imagebar"><button id="smaller" aria-label="缩小高清图">−</button><output id="zoomLevel"></output><button id="bigger" aria-label="放大高清图">＋</button><button id="recenter">复位</button><a id="original" target="_blank" rel="noopener">原图 ↗</a><a id="save" download>下载</a></div>
+  </dialog>
+  <script src="atlas.js"></script>
+</body>
+</html>

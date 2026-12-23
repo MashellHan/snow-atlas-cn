@@ -1,0 +1,11 @@
+/site/
+/base/
+/before/
+/qa/
+/source/
+/evidence/
+/node_modules/
+.venv/
+.env*
+__pycache__/
+.DS_Store
