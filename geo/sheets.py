@@ -32,7 +32,7 @@ def sheet(path, meta, routes, grid, notice):
     size = round(scale * meta['step'] * (meta['size'] - 1))
     art = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{width}" height="{height}" viewBox="0 0 {width} {height}" font-family="PingFang SC,Microsoft YaHei,sans-serif" fill="#1c3039">',
            f'<title>{meta["name"]}高清雪道索引图</title><rect width="100%" height="100%" fill="#faf9f6"/>',
-           f'<text x="56" y="96" font-size="64" font-weight="700">{meta["name"]}</text><text x="1940" y="90" text-anchor="end" font-size="30">崇礼 / 雪道图集　　正北向上　　等高距 50 m</text>',
+           f'<text x="56" y="96" font-size="64" font-weight="700">{meta["name"]}</text><text x="1940" y="90" text-anchor="end" font-size="30">{meta.get("region", "崇礼")} / 雪道图集　　正北向上　　等高距 50 m</text>',
            f'<clipPath id="field"><rect x="55" y="145" width="1890" height="1890"/></clipPath><g clip-path="url(#field)"><image x="{1000-size/2}" y="{1090-size/2}" width="{size}" height="{size}" xlink:href="data:image/jpeg;base64,{relief(grid, meta["step"])}"/>']
     markers = []
     for route in routes:
@@ -77,7 +77,8 @@ def sheet(path, meta, routes, grid, notice):
         yy = 185 + index * step_y
         color = palette[route['level']]
         title = escape(route['name'])
-        art.append(f'<path d="M2010 {yy+11}h925" stroke="#c3cbcb"/><g font-size="27"><text x="2010" y="{yy}" fill="{color}" font-weight="700">{route["index"]:02d}</text><text x="2082" y="{yy}">{title}</text><text x="2935" y="{yy}" text-anchor="end">{route["length"]} / {route["delta"]}</text></g>')
+        font = min(27, int(step_y*.75))
+        art.append(f'<path d="M2010 {yy+min(11,font//3+2)}h925" stroke="#c3cbcb"/><g font-size="{font}"><text x="2010" y="{yy}" fill="{color}" font-weight="700">{route["index"]:02d}</text><text x="2082" y="{yy}">{title}</text><text x="2935" y="{yy}" text-anchor="end">{route["length"]} / {route["delta"]}</text></g>')
     art.append('<text x="2010" y="2030" font-size="24">数字为本图索引，方框为站点或端点。〔 〕区分同名线段。</text>')
     art.append('<text x="56" y="2082" font-size="25">2026-12-23 开放数据快照，不代表本季运营。非官方导览，不可导航，听从现场标识。　© OpenStreetMap contributors / openstreetmap.org/copyright　ODbL 1.0　场区归属参考 OpenSkiMap</text>')
     art.append(f'<text x="56" y="2127" font-size="20">{escape(notice)}</text></svg>')

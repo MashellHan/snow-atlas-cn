@@ -8,6 +8,10 @@ const json=path=>JSON.parse(read(path));
 const csv=name=>read(`site/${name}.csv`).trim().split(/\r?\n/).slice(1).map(line=>line.split(','));
 const digest=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
 const {files,layers,htmlSHA}=json('qa/roundtrip.json');
+const regions=json('geo/regions.json'),images=json('geo/imagery.json');
+const groups=Object.entries(regions).flatMap(([name,items])=>items.map(item=>[typeof item==='string'?item:item[0],name]));
+assert.deepEqual(Object.values(regions).map(items=>items.length),[8,9,6,9,7]);
+assert.deepEqual(groups.map(([slug])=>slug).sort(),Object.keys(files).sort());
 const runs=csv('runs'),sections=csv('sections'),coverage=csv('coverage');
 const seen=new Set(),ids=new Set();
 const paired=runInNewContext(read('src/runs.js')+'\npaired');
@@ -17,6 +21,13 @@ assert.doesNotMatch(read('site/index.html'),/<script[^>]*src=|<link[^>]+styleshe
 for(const [slug,compressed] of Object.entries(files)){
   const scene=json(`assets/maps/${slug}.json`),extra=json('site/'+layers[slug]);
   const {size,mid,step,routes,short}=scene;
+  const region=groups.find(([key])=>key===slug)[1];
+  assert.equal(scene.region||'崇礼',region);
+  assert(scene.count>0&&scene.bounds[1]>scene.bounds[0]);
+  if(region!=='崇礼')assert.deepEqual(extra.images,images[slug]);
+  const inRegion={崇礼:[115,40,116,42],北京:[115,39,118,41],北京周边:[114,39,118,41],吉林:[125,41,131,45],新疆:[86,42,91,49]};
+  const [west,south,east,north]=inRegion[region];
+  assert(scene.center[0]>west&&scene.center[0]<east&&scene.center[1]>south&&scene.center[1]<north);
   const sheet=read(`site/maps/${slug}.svg`);
   assert.match(sheet,/width="3000" height="2160"/);
   assert.doesNotMatch(sheet,/<script|<foreignObject|(?:href|src)="https?:/i);
@@ -28,11 +39,17 @@ for(const [slug,compressed] of Object.entries(files)){
   assert.equal(cells,extra.cells);assert(cells>0);forest+=cells;
   const cols=coverage.find(row=>row[0]===short);
   assert.equal(Number(cols[1]),scene.count);
+  assert.equal(cols[9],region);assert.equal(+cols[10],scene.lifts);
+  assert.equal(+cols[4],cells);assert.equal(+cols[13],extra.images?.length??3);
+  const geometries=new Set();
   assert.equal(Number(cols[2]),Object.values(extra.metrics).filter(value=>value[1]!=null).length);
   assert.equal(Number(cols[3]),Object.values(extra.metrics).filter(value=>value[2]!=null).length);
   const offset=axis=>mid[axis]-(size-1)/2*step;
   for(const [index,route] of routes.entries()){
     assert(!ids.has(route.id));ids.add(route.id);
+    const geometry=JSON.stringify(route.points);
+    assert(!geometries.has(geometry)&&!geometries.has(JSON.stringify([...route.points].reverse())));geometries.add(geometry);
+    assert.notEqual(route.tags['piste:grooming'],'backcountry');
     assert.equal(route.index,index+1);assert.equal(route.level==='lift',index>=scene.count);
     for(const [pointIndex,[east,south]] of route.points.entries()){
       if(!pointIndex)continue;
@@ -53,12 +70,16 @@ for(const [slug,compressed] of Object.entries(files)){
     const [length,width,peak,good,total]=extra.metrics[route.id];
     const record=runs.find(row=>row[14]===`https://www.openstreetmap.org/way/${route.id}`);
     assert(record&&record[0]===short&&record[2]===route.name);
+    assert.equal(record[17],region);assert.equal(record[19],slug);
+    assert.equal(record[13],String(total??''));assert.equal(record[12],String(good));
+    if(extra.images?.length===0)assert.equal(total,null);
     assert.equal(+record[4],length);assert.equal(record[5],String(width??''));assert.equal(+record[6],route.angle);
     assert.equal(peak==null,route.length<90);assert.equal(record[7]===''?null:+record[7],peak);
     assert(length>=route.length);assert(peak==null||peak>0&&peak<90);
     const scores=sections.filter(row=>+row[0]===route.id);
     assert.equal(scores.length,good);observations+=good;
     if(width!=null){
+      for(const sample of scores)assert.equal(sample.slice(6).map(key=>key.slice(10,18)).join(' / '),record[16]);
       assert(good>=3&&good>=total*.25&&width%10===0);
       assert(Math.abs(scores.reduce((sum,row)=>sum+Number(row[2]),0)/good-width)<=5);
       widths++;
@@ -72,5 +93,8 @@ for(const [slug,compressed] of Object.entries(files)){
   }
   seen.add(digest(`assets/maps/${slug}.json`));
 }
-assert.deepEqual([seen.size,ids.size,count,runs.length,widths,peaks,observations,sections.length],[8,246,192,192,36,190,302,302]);
+assert.deepEqual([seen.size,ids.size,count,runs.length,widths,peaks,observations,sections.length,forest],[39,1035,754,754,51,731,450,450,513815]);
+const old=runs.filter(row=>row[17]==='崇礼');
+assert.deepEqual([old.length,old.filter(row=>row[5]).length,old.filter(row=>row[7]).length],[192,36,190]);
+assert.equal(old.filter(row=>[1,2].includes(+row[13])).reduce((sum,row)=>sum+Number(row[13]),0),20);
 console.log({runs:count,peaks,widths,forest,observations});

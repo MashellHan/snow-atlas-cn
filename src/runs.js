@@ -60,6 +60,7 @@ async function loadDetails(target){
     target.failed=true;target.retry=true;
   }finally{clearTimeout(timer);}
   runRows();
+  if(byId('notes').open)showSources();
   if(selected&&!isLift(selected))updateFacts(selected);
 }
 
