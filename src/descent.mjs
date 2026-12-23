@@ -236,13 +236,14 @@ function painter(canvas,land,ground){
 }
 
 export function enter(scene,ground,runs,active){
+  const initialHash=location.hash,scroll=window.scrollY;
   const dialog=document.createElement('dialog');dialog.id='skiView';dialog.setAttribute('aria-label','雪道沉浸漫游');
   dialog.innerHTML=`<style>RIDE_STYLE</style>
     <canvas tabindex="0" aria-label="雪道视角，拖动环视。左右键穿梭，空格播放，回车回正，退出按 Esc。"></canvas>
     <div class="skybar"><strong></strong><select id="skiRoute" aria-label="漫游雪道"></select><button id="skiExit" autofocus>退出</button></div>
     <div class="controls"><div class="progress"><output id="skiAltitude"></output><input id="skiSeek" type="range" min="0" max="10000" value="0" aria-label="漫游进度"><output id="skiDistance"></output></div>
     <div class="transport"><button id="skiBack">退 30 米</button><button id="skiPlay">播放</button><button id="skiNext">进 30 米</button><button id="skiReset">回正</button><span>拖动环视 · 方向键穿梭 · 空格播放</span></div>
-    <small>沿线地形模拟 · 非实拍，不可导航 · 雪面宽度、远景与光影为示意</small></div>`;
+    <small>沿线地形模拟 · 非实拍，不可导航 · 雪面宽度、远景与光影为示意　© OSM 贡献者 / Copernicus / ESA</small></div>`;
   const get=key=>dialog.querySelector('#ski'+key),canvas=dialog.querySelector('canvas');
   dialog.querySelector('strong').textContent=scene.short;
   const picker=get('Route'),slider=get('Seek'),play=get('Play');
@@ -298,6 +299,9 @@ export function enter(scene,ground,runs,active){
   dialog.onclose=()=>{
     cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener('visibilitychange',onHide);
     window.removeEventListener('skiDetail',refresh);dialog.remove();
+    if(location.hash===initialHash){
+      document.getElementById('ride').focus({preventScroll:true});window.scrollTo(0,scroll);
+    }
   };
   document.body.append(dialog);dialog.showModal();observer.observe(canvas);
   document.addEventListener('visibilitychange',onHide);window.addEventListener('skiDetail',refresh);request();
