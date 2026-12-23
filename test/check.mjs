@@ -98,14 +98,15 @@ const old=runs.filter(row=>row[17]==='崇礼');
 assert.deepEqual([old.length,old.filter(row=>row[5]).length,old.filter(row=>row[7]).length],[192,36,190]);
 assert.equal(old.filter(row=>[1,2].includes(+row[13])).reduce((sum,row)=>sum+Number(row[13]),0),20);
 console.log({runs:count,peaks,widths,forest,observations});
-const Mountain=runInNewContext(read('src/relief.js')+'\nMountain',{atob,clamp:Math.min});
+const Mountain=runInNewContext(read('src/relief.js')+'\nMountain',{atob,clamp:(value,min,max)=>Math.max(min,Math.min(max,value))});
 for(const slug of Object.keys(files)){
   const scene=json(`assets/maps/${slug}.json`);
-  scene.grid=new Uint16Array(Buffer.from(scene.grid,'base64').buffer.slice(0,scene.size**2*2));
+  scene.grid=new Uint16Array(Uint8Array.from(Buffer.from(scene.grid,'base64')).buffer);
   const mountain=new Mountain(scene,{getContext:()=>null});
   const layer=json(`layers/${slug}.json`);
-  mountain.setDetail({...layer,water:[],roads:[],buildings:[],pylons:[]});
-  assert(mountain.groves.length<=layer.cells);
+  mountain.setDetail(layer);
+  assert(mountain.groves.length>0&&mountain.groves.length<=layer.cells);
+  assert(mountain.canopy.every((shade,index)=>!!shade===!!mountain.forest[index]));
   for(const {index,neighbors} of mountain.groves){
     assert(mountain.forest[index]&&neighbors<=4&&index>scene.size&&index<scene.grid.length-scene.size);
   }

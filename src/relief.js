@@ -59,9 +59,12 @@ class Mountain {
     const packed=Uint8Array.from(atob(data.wood),char=>char.charCodeAt(0));
     this.forest=Uint8Array.from(this.heights,(_,index)=>(packed[index>>3]>>(index&7))&1);
     this.groves=[];
+    this.canopy=Float32Array.from(this.forest);
     for(let index=this.side;index<this.forest.length-this.side;index++){
-      if(!this.forest[index]||index%this.side===0||index%this.side===this.side-1)continue;
+      if(index%this.side===0||index%this.side===this.side-1)continue;
       const seed=grove(index),neighbors=this.forest[index-1]+this.forest[index+1]+this.forest[index-this.side]+this.forest[index+this.side];
+      if(!this.forest[index])continue;
+      this.canopy[index]=.22+neighbors*.13+(seed%101)*.0026;
       if(neighbors<3&&seed%5>neighbors)continue;
       this.groves.push({index,seed,neighbors});
     }
@@ -91,7 +94,7 @@ class Mountain {
         if((seed&65535)>density*65535)continue;
         const xx=this.screenX[index]/ratio,yy=this.screenY[index]/ratio;
         if(!visibleAt(xx,yy,this.heights[index]))continue;
-        const repeats=neighbors>=3&&zoom*this.step>5?2+(seed%2):1;
+        const repeats=neighbors>=3&&zoom*this.step>5?2+(seed%3):1;
         const dx=(this.screenX[index+1]-this.screenX[index-1])/(2*ratio*this.step);
         const dy=(this.screenY[index+1]-this.screenY[index-1])/(2*ratio*this.step);
         const sx=(this.screenX[index+this.side]-this.screenX[index-this.side])/(2*ratio*this.step);
@@ -100,7 +103,7 @@ class Mountain {
           const bits=grove(seed+child),east=bits%11-5,south=(bits>>>8)%11-5;
           const left=xx+east*dx+south*sx,foot=yy+east*dy+south*sy;
           const metres=10+neighbors+(bits>>>16)%12;
-          const span=clamp(zoom*metres*tiltSin*1.45,2.6,42);
+          const span=clamp(zoom*metres*tiltSin*1.75,3.2,48);
           shade.moveTo(left-span*.2,foot);shade.lineTo(left+metres*(dx+.6*sx),foot+metres*(dy+.6*sy));shade.lineTo(left+span*.2,foot);shade.closePath();
           trees.push({left,foot,span,bits,index});
         }
@@ -147,7 +150,7 @@ class Mountain {
       this.depth = new Float32Array(cols*rows);
     }
     const {screenX,screenY,heights,side,light,depth,pixels} = this;
-    const wood=showDetails&&this.forest;
+    const wood=showDetails&&this.canopy;
     const {sine,cosine,tiltCos,tiltSin,zoom,tx,ty} = camera;
     const unit = zoom*ratio;
     pixels.fill(0xffeee9e1);
@@ -189,7 +192,7 @@ class Mountain {
           const contour=Math.abs(altitude-50*Math.round(altitude/50));
           const tint=shade+lightU*weightU+lightV*weightV+(contour<contourWidth ? .19*(1-contour/contourWidth) : 0);
           const leaf=start+weightU*greenU+weightV*greenV;
-          const frost=leaf*(.78+.22*((Math.imul(offset,2654435761)>>>24)/255));
+          const frost=leaf*(.9+.1*((grove(offset)>>>24)/255));
           pixels[offset]=0xff000000 | ((250-44*tint-63*frost)<<16) | ((252-74*tint-82*frost)<<8) | (252-100*tint-108*frost);
         }
       }
