@@ -11,47 +11,55 @@ from scipy.ndimage import map_coordinates
 from shapely import contains_xy, prepare
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 
-from crop import dates
+from crop import dates as original_dates
+from regions import regions
 
-project = Transformer.from_crs(4326, 32650, always_xy=True).transform
 evidence = Path('evidence')
 output = Path('layers')
 output.mkdir(exist_ok=True)
-features = json.loads((evidence / 'features.json').read_text())
-cover = rasterio.open(evidence / 'WC-Map.tif')
-trees = cover.read(1) == 10
+original_features = json.loads((evidence / 'features.json').read_text())
+imagery = json.loads(Path('geo/imagery.json').read_text())
 scenes = [json.loads(path.read_text()) for path in sorted(Path('assets/maps').glob('*.json'))]
 samples = []
 results = []
 records = []
 
 
-def band(scene, name):
-    with rasterio.open(evidence / f'{scene}-{name}.tif') as source:
-        return source.read(1)
+class Snow:
+    def __init__(self, slug):
+        self.dates = imagery.get(slug, original_dates)
+        self.rasters = []
+        prefix = slug + '-' if slug in imagery else ''
+        for scene in self.dates:
+            bands = []
+            for name in ('B03', 'B11', 'SCL'):
+                with rasterio.open(evidence / f'{prefix}{scene}-{name}.tif') as source:
+                    bands.append((source.read(1), source.transform, source.crs))
+            (green, transform, crs), (swir, second, swir_crs), (classes, labels, label_crs) = bands
+            assert crs == swir_crs == label_crs and second == labels == transform * transform.scale(2)
+            assert swir.shape == classes.shape and green.shape == tuple(2*side for side in classes.shape)
+            if not self.rasters:
+                self.project = Transformer.from_crs(4326, crs, always_xy=True).transform
+                self.crs = crs
+            assert crs == self.crs
+            self.rasters.append((green.astype('float32')-1000, swir.astype('float32')-1000, classes, transform))
+
+    def mask(self, east, north):
+        masks = []
+        for green, swir, classes, transform in self.rasters:
+            row, col = (transform.f - north) / 10, (east - transform.c) / 10
+            assert 0 < row.min() < row.max() < green.shape[0] and 0 < col.min() < col.max() < green.shape[1]
+            light = map_coordinates(green, [row - .5, col - .5], order=1)
+            infrared = np.maximum(0, map_coordinates(swir, [row / 2 - .5, col / 2 - .5], order=1))
+            label = classes[(row / 2).astype(int), (col / 2).astype(int)]
+            masks.append((light > 2500) & ((light - infrared) > .45 * (light + infrared)) & (label == 11))
+        return np.stack(masks)
 
 
-rasters = [(band(scene, 'B03').astype('float32') - 1000, band(scene, 'B11').astype('float32') - 1000,
-            band(scene, 'SCL')) for scene in dates]
-
-
-def snow_mask(east, north):
-    row, col = (4545000 - north) / 10, (east - 352000) / 10
-    assert 0 < row.min() < row.max() < 2800 and 0 < col.min() < col.max() < 2500
-    masks = []
-    for green, swir, classes in rasters:
-        light = map_coordinates(green, [row - .5, col - .5], order=1)
-        infrared = np.maximum(0, map_coordinates(swir, [row / 2 - .5, col / 2 - .5], order=1))
-        label = classes[(row / 2).astype(int), (col / 2).astype(int)]
-        masks.append((light > 2500) & ((light - infrared) > .45 * (light + infrared)) & (label == 11))
-    return np.stack(masks)
-
-
-def cross_sections(route, east, north, others):
-    line = LineString(np.c_[east, north])
+def cross_sections(route, line, others, snow):
     chain = np.arange(50, line.length - 49, 40)
     if len(chain) < 3:
-        return [], 0
+        return [], len(chain)
     positions = np.array([line.interpolate(at).coords[0] for at in chain])
     forward = np.array([line.interpolate(at+20).coords[0] for at in chain])
     back = np.array([line.interpolate(at-20).coords[0] for at in chain])
@@ -60,7 +68,7 @@ def cross_sections(route, east, north, others):
     perpendicular = vector[:, ::-1] * [-1, 1] / np.maximum(norm[:, None], 1)
     offsets = np.arange(-100, 101, 2)
     xy = positions[:, None] + perpendicular[:, None] * offsets[None, :, None]
-    masks = snow_mask(xy[:, :, 0], xy[:, :, 1])
+    masks = snow.mask(xy[:, :, 0], xy[:, :, 1])
     good = []
     for idx, at in enumerate(chain):
         if norm[idx] < 38 or not masks[:, idx, 50].all():
@@ -74,7 +82,7 @@ def cross_sections(route, east, north, others):
             if max(left[4] - left[0], right[4] - right[0]) > 5:
                 break
             widths.append((int(left[0])*2 - 1, int(right[0])*2 - 1))
-        if len(widths) != len(dates):
+        if len(widths) != 3:
             continue
         sides = np.array(widths)
         if np.ptp(sides, axis=0).max() > 14 or np.ptp(sides.sum(axis=1)) > 20:
@@ -88,7 +96,7 @@ def cross_sections(route, east, north, others):
         good.append([int(at), int(left+right), *sides.sum(axis=1).tolist()])
     if len(good) < max(3, .25*len(chain)) or good[-1][0]-good[0][0] < .35*line.length:
         return [], len(chain)
-    samples.extend([[route['id'], *item] for item in good])
+    samples.extend([[route['id'], *item, *snow.dates] for item in good])
     return good, len(chain)
 
 
@@ -111,18 +119,20 @@ def local(scene, xy):
     return np.asarray(scene['center']) + np.asarray(xy)/np.array(scene['scale'])*[1, -1]
 
 
-def world(scene, route):
-    return project(*local(scene, np.asarray(route['points'])[:, :2]).T)
-
-
-def scenery(scene, routes):
+def scenery(scene, routes, snow):
     size, step = scene['size'], scene['step']
     xx, yy = np.meshgrid(*[mid + (np.arange(size)-(size-1)/2)*step for mid in scene['mid'][:2]])
     bounds = box(xx.min(), yy.min(), xx.max(), yy.max())
     coords = np.c_[xx.ravel(), yy.ravel()]
     lon, lat = local(scene, coords).T
-    rows, cols = rasterio.transform.rowcol(cover.transform, lon, lat)
-    forest = trees[rows, cols] & ~snow_mask(*project(lon, lat)).any(axis=0)
+    slug = scene['slug']
+    features = json.loads(Path(f'source/{slug}.json').read_text())['features'] if scene.get('region') else original_features
+    with rasterio.open(evidence / (f'{slug}-cover.tif' if scene.get('region') else 'WC-Map.tif')) as cover:
+        rows, cols = rasterio.transform.rowcol(cover.transform, lon, lat)
+        assert rows.min() >= 0 and cols.min() >= 0 and rows.max() < cover.height and cols.max() < cover.width
+        forest = cover.read(1)[rows, cols] == 10
+    if snow.dates:
+        forest &= ~snow.mask(*snow.project(lon, lat)).any(axis=0)
     tracks = MultiLineString([np.array(route['points'])[:, :2] for route in routes])
     lifts = MultiLineString([np.array(route['points'])[:, :2] for route in routes if route['level']=='lift'])
     buffer = tracks.buffer(32)
@@ -132,7 +142,7 @@ def scenery(scene, routes):
     for kind, oid, raw in features:
         xy = (np.asarray(raw)-scene['center'])*scene['scale']*[1, -1]
         if kind == 'pylon':
-            if lifts.distance(Point(xy)) <= 10:
+            if not lifts.is_empty and lifts.distance(Point(xy)) <= 10:
                 pylons.append([oid, *np.rint(xy).astype(int).tolist()])
             continue
         if np.any(xy.min(axis=0) > [xx.max(), yy.max()]) or np.any(xy.max(axis=0) < [xx.min(), yy.min()]):
@@ -148,32 +158,42 @@ def scenery(scene, routes):
         else:
             continue
         forest &= ~contains_xy(cut.buffer(9), coords[:, 0], coords[:, 1])
-    assert forest.sum() > 0 and not contains_xy(buffer, *coords[forest].T).any()
+    assert not contains_xy(buffer, *coords[forest].T).any()
     return dict(wood=base64.b64encode(np.packbits(forest, bitorder='little')).decode(), cells=int(forest.sum()),
                 pylons=pylons, buildings=buildings, water=water, roads=roads)
 
 
-all_runs = {route['id']: LineString(np.column_stack(world(scene, route))) for scene in scenes for route in scene['routes'][:scene['count']]}
-assert len(all_runs) == 192
+assert {scene['slug'] for scene in scenes} == set(regions['崇礼']) | set(imagery)
+original_snow = Snow('wanlong')
 levels = dict(easy='初级', novice='入门', intermediate='中级', advanced='高级', expert='专家', unknown='未分级', lift='索道')
 for scene in scenes:
     slug, routes = scene['slug'], scene['routes']
-    extra = scenery(scene, routes)
+    snow = Snow(slug) if scene.get('region') else original_snow
+    extra = scenery(scene, routes, snow)
+    if scene.get('region'):
+        extra['images'] = snow.dates
+    nearby = [other for other in scenes if np.linalg.norm(np.subtract(other['center'], scene['center'])) < .20]
+    all_runs = {item['id']: LineString(np.column_stack(snow.project(*local(other, np.asarray(item['points'])[:, :2]).T)))
+                for other in nearby for item in other['routes'][:other['count']]} if snow.dates else {}
     metrics = {}
     for route in routes[:scene['count']]:
         oid = route['id']
-        rest = MultiLineString([line for key, line in all_runs.items() if key != oid and line.distance(all_runs[oid]) < 180])
-        good, candidates = cross_sections(route, *world(scene, route), rest)
+        good, candidates = [], None
+        if snow.dates:
+            rest = MultiLineString([line for key, line in all_runs.items() if key != oid and line.distance(all_runs[oid]) < 180])
+            good, candidates = cross_sections(route, all_runs[oid], rest, snow)
         slope_length, peak = profile(route)
         average = round(float(np.mean([item[1] for item in good]))/10)*10 if good else None
         metrics[oid] = [slope_length, average, peak, len(good), candidates]
         results.append([scene['short'], route['index'], route['name'], levels[route['level']], slope_length, average, route['angle'], peak,
                         route['length'], route['delta'], route['points'][0][2], route['points'][-1][2], len(good), candidates,
-                        f'https://www.openstreetmap.org/way/{oid}', '2026-12-23', '2026-11-29 / 12-19 / 12-22' if good else ''])
+                        f'https://www.openstreetmap.org/way/{oid}', '2026-12-23', ' / '.join(key[10:18] for key in snow.dates),
+                        scene.get('region','崇礼'), scene['location'], slug])
     extra.update(slug=slug, metrics=metrics)
     (output / f'{slug}.json').write_text(json.dumps(extra, separators=(',', ':')))
     counts = [scene['short'], len(metrics), sum(bool(item[1]) for item in metrics.values()), sum(item[2] is not None for item in metrics.values()),
-              extra['cells'], *[len(extra[key]) for key in ['pylons','buildings','water','roads']]]
+              extra['cells'], *[len(extra[key]) for key in ['pylons','buildings','water','roads']], scene.get('region','崇礼'),
+              scene['lifts'], len(metrics), len(metrics), len(snow.dates)]
     records.append(counts)
     print(*counts, flush=True)
 
@@ -185,6 +205,6 @@ def csv_file(name, header, rows):
         writer.writerows(rows)
 
 
-csv_file('runs.csv', '场区,本图图号,线段名称,开放地图难度,估算坡面长m,三期卫星有效断面平均雪带宽约m,平均倾角估算度,连续90m最大下倾估算度,平距m,端点高差估算m,起点估算海拔m,终点估算海拔m,有效断面数,候选断面数,线位,快照,影像日期', results)
-csv_file('sections.csv', 'OSM_way,起点沿线平距m,三期左右中位数之和m,20261129雪带宽m,20261219雪带宽m,20261222雪带宽m', samples)
-csv_file('coverage.csv', '场区,雪道段,有雪带宽估算,有90米最大坡估算,林地点,杆塔,建筑,水面,道路', records)
+csv_file('runs.csv', '场区,本图图号,线段名称,开放地图难度,估算坡面长m,三期卫星有效断面平均雪带宽约m,平均倾角估算度,连续90m最大下倾估算度,平距m,端点高差估算m,起点估算海拔m,终点估算海拔m,有效断面数,候选断面数,线位,线网快照,影像日期,地区,位置与说明,场区锚点', results)
+csv_file('sections.csv', 'OSM_way,起点沿线平距m,三期左右中位数之和m,第一期雪带宽m,第二期雪带宽m,第三期雪带宽m,第一期影像,第二期影像,第三期影像', samples)
+csv_file('coverage.csv', '场区,雪道段,有雪带宽估算,有90米最大坡估算,林地格点,杆塔,建筑,水面,道路,地区,索道及魔毯,有坡面长估算,有平均坡估算,影像期数', records)

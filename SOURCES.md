@@ -1,8 +1,29 @@
-# 崇礼雪道图集｜数据来源与读图说明
+# 雪道图集｜数据来源与读图说明
 
-制图日期：2026 年 12 月 23 日（北京时间）。[在线交互图](https://mxhan.com/ski/chongli/) 和八张高清图均为独立制图，不是雪场发行的导览图。请勿用于滑行导航、跨场穿越或安全决策。
+线网快照：2026 年 12 月 23 日（北京时间）。[在线交互图](https://mxhan.com/ski/chongli/) 和 39 张高清图均为独立制图，不是雪场发行的导览图。请勿用于滑行导航、跨场穿越或安全决策。
 
-## 八个独立场区
+**[逐场核对表：39 场线位、地形、地类与影像原始链接](docs/regions.md)** · [各场统计 CSV](layers/coverage.csv) · [雪道段 CSV](layers/runs.csv) · [450 个保留断面](layers/sections.csv) · [重算流程及源文件校验](docs/build.md)
+
+| 地区 | 场区 | 雪道段 | 上山设施 | 坡面长与平均坡各自可估 | 雪带均宽可估 / 缺 | 90 米最大坡可估 / 缺 |
+|---|---:|---:|---:|---:|---:|---:|
+| 崇礼 | 8 | 192 | 54 | 192 | 36 / 156 | 190 / 2 |
+| 北京 | 9 | 101 | 83 | 101 | 2 / 99 | 97 / 4 |
+| 北京周边（不重复崇礼） | 6 | 53 | 16 | 53 | 2 / 51 | 53 / 0 |
+| 吉林 | 9 | 222 | 74 | 222 | 11 / 211 | 215 / 7 |
+| 新疆 | 7 | 186 | 54 | 186 | 0 / 186 | 176 / 10 |
+| 合计 | 39 | 754 | 281 | 754 | 51 / 703 | 731 / 23 |
+
+这四项逐段指标的官方、实测、可核实个人记录均为 0。未取得可核对的当季运营表或社交媒体原文。没有用全场参数、宣传里程、运动员速度或转弯姿态替代。场名与归属按公开地理记录标注，非运营主体认证；`operating` 不等于当天开放。
+
+**扩区核对。** 以 OpenSkiMap 场区 ID 确认省级归属和线路关联，再从五个省级 OSM 快照逐条取线；排除非高山滑雪、归属冲突、野雪、禁止进入及明显废弃或规划中的记录。不以相近的场中心合并场区。雪飞燕采用 [国家高山滑雪中心](https://www.openstreetmap.org/way/997113561)，含竞赛线位，未能核实公众分区、预约与能力限制，不能据此进入。完全重合的 1353603433 与 1354055458 仅保留后者。怀北 [761204297](https://www.openstreetmap.org/way/761204297) 的设备类型存在冲突，只列上山设施，不推断具体类型。
+
+金山岭银河按河北承德滦平，七山按河北保定涞源；天津蓟州国际滑雪中心只有一条局部雪道和一条魔毯，与盘山、河北玉田的玉龙湾分列。盘山没有匹配索道，不等于现场没有。吉林长白山万达对应开放雪图的 ChangBaiShan International Resort，未找到可靠场界，不补画；与华美胜地分列。天山天池仅有场所点位和线路，不将点位当边界。
+
+扩区原始线位中，另有 84 条标为 `backcountry` 或 `freeride` 的记录不纳入：可可托海 44、将军山 26、北大湖 7、吉克普林 5、庙香山和松花湖各 1。可可托海 [1595642693](https://www.openstreetmap.org/way/1595642693) 未与本次提取的可用 OSM 线位匹配，也不展示。地图覆盖少不意味着雪场实际雪道少。
+
+**影像。** 崇礼使用下列共同瓦片。扩区按场查询 2026-11-25 至 12-23 12:00 UTC 的 [Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a)，按整景云量由低到高选取覆盖场景、云量 ≤30%、同一 UTM 投影、三个不同日期的 L2A 影像，按日期排序。北大湖、松花湖、万峰通化、将军山未取得合格三期，不提取雪带；其他场即使有三期影像，也可能无法区分雪道与天然积雪。采用各场投影和下述相同断面口径。无三期数据时林区仍按地类及线位、地物避让，不做光谱排除。
+
+## 崇礼八个独立场区
 
 各行链接依次为本站交互图、OpenStreetMap 场界、本站高清索引图。坐标为取景参考中心（WGS84，北纬、东经），不代表入口。数量按独立线段计算，索道一栏含魔毯；「分级」是有难度记录的雪道段数。
 
@@ -19,7 +40,7 @@
 
 拾雪川在富龙以东，依单独场区收录，未把长城岭当成拾雪川。雪如意指高山滑雪场，不含国家跳台滑雪中心的跳台赛道。开放雪图的场区档案均标记为 `operating`，只说明数据库分类，并非当日开场证明。八场的 2026–27 雪季运营日期、开放列表、官方最新图版、夜场安排和逐道宽度均未独立核实。未转载任何雪场原版图。
 
-## 逐段口径与缺口
+## 崇礼逐段口径与缺口
 
 下表为有依据的**估算段数 / 缺失段数**。四项指标均无逐段核实的官方值、独立测绘实测值或可引用的个人记录（各场各项 0）；地图名称、难度是开放地图记录。未查到不等于零。未确认当季运营方表格或社交媒体原图，未用宣传数字倒填。点击 [逐段记录](layers/runs.csv) 最后几列的 OSM 链接核对位置，以 way ID 与 [302 个断面](layers/sections.csv) 关联。
 
@@ -48,15 +69,15 @@
 - 植被：[ESA WorldCover 2021 v200](https://doi.org/10.5281/zenodo.7254221)，© ESA WorldCover project 2021，依据 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 对 [N39E114](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N39E114_Map.tif) 的 10 米树木类重采样、掩膜。避开三期雪带、场内索道和雪道约 32 米及转绘建筑、道路和水体。树符号不是单株位置或实测树高；屋高和塔高同为示意。各场可能同时覆盖邻近地物，统计不表示独立物体总数。
 - 雪带及林区避让：Contains modified Copernicus Sentinel data 2026. [使用条件](https://dataspace.copernicus.eu/terms-and-conditions)。Sentinel-2 L2A 瓦片 50TLL 的 B03（10 米）、B11 和 SCL（20 米），[11 月 29 日](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_50TLL_20261129_0_L2A)、[12 月 19 日](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_50TLL_20261219_0_L2A)、[12 月 22 日](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_50TLL_20261222_0_L2A)。仅分发推导的掩膜和断面数据，不分发原始影像。
 
-- 线位、场界、名称、编号和分级：[© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，[Geofabrik 河北提取包](https://download.geofabrik.de/asia/china/hebei-latest.osm.pbf)，源时间 2026-12-22 21:21:12 UTC，即北京时间 12 月 23 日 05:21:12。每个详情的「查看线位记录」指向对应的 OSM way；地图记录可能在制图后变化。线网衍生数据库按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，八份机器可读数据均可在对应场区的「依据与限制」中下载。
+- 线位、场界、名称、编号和分级：[© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，[Geofabrik 分省提取包](https://download.geofabrik.de/asia/china.html)，源时间 2026-12-22 21:21:12 UTC，即北京时间 12 月 23 日 05:21:12。每个详情的「查看线位记录」指向对应的 OSM way；地图记录可能在制图后变化。线网衍生数据库按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，39 份机器可读数据均可在对应场区的「依据与限制」中下载。
 - [OpenSkiMap](https://openskimap.org/) 2026-12-23 取用：[场区](https://tiles.openskimap.org/geojson/ski_areas.geojson)、[雪道](https://tiles.openskimap.org/geojson/runs.geojson)、[索道](https://tiles.openskimap.org/geojson/lifts.geojson)。只用于核对场区归属、匹配带来源的站名与坐标等，不使用第三方绘制的底图。归属与 OSM 原始线逐 ID 对照，同一 way 不重复计。剔除了场界外不明确的万龙索道 846769091。场界并非测绘边界，拾雪川与场界相接且归属明确的线段予以保留。
 - 地形：[Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/)，[N40 E115](https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N40_00_E115_00_DEM/Copernicus_DSM_COG_10_N40_00_E115_00_DEM.tif)、[N41 E115](https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N41_00_E115_00_DEM/Copernicus_DSM_COG_10_N41_00_E115_00_DEM.tif)，[产品与许可](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM)。Contains modified Copernicus DEM data. Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - 西文字体 [Figtree](https://github.com/erikdkennedy/figtree)，SIL Open Font License 1.1，随附 `figtree-OFL.txt`。中文使用设备本地字体。
 
 ## 如何理解数字
 
-192 段雪道中，183 段有名称或编号，186 段有难度。缺失的难度不按坡度推定。同名分段用〔 〕标识，圆点图号仅用于本版自制图，不是场方编号。54 条上山设施中标注的站名来自带出处的站点记录，未命名的用「高端」「低端」表示，不能据此判断上下客位置。
+754 段雪道中，643 段有名称或编号，674 段有难度。缺失的难度不按坡度推定。同名分段用〔 〕标识，圆点图号仅用于本版自制图，不是场方编号。281 条上山设施中标注的站名来自带出处的站点记录，未命名的用「高端」「低端」表示，不能据此判断上下客位置。
 
-平距为局部投影折线的水平累积长度，非贴地里程。沿原线保留节点，并加密至不超过约 15 米一次采样；以 1 角秒（约 30 米）地表格网双线性插值估算海拔。地形可能含树冠、建筑，且早于雪道施工。取两端高差绝对值，平均倾角为高差除以平距后的反正切，不是最大坡度。图中整数米、角度小数和 14–25 米显示网格均不表示实测精度。立体图垂直放大 1.25 倍，线路绘在上层，可能穿透山脊显示。
+平距为局部投影折线的水平累积长度，非贴地里程。沿原线保留节点，并加密至不超过约 15 米一次采样；以 1 角秒（约 30 米）地表格网双线性插值估算海拔。地形可能含树冠、建筑，且早于雪道施工。取两端高差绝对值，平均倾角为高差除以平距后的反正切，不是最大坡度。图中整数米、角度小数和 14–46 米显示网格均不表示实测精度。立体图垂直放大 1.25 倍，线路绘在上层，可能穿透山脊显示。
 
-183 段雪道与其他线段有重合坐标节点。99 段雪道的高端可匹配平距不超过约 150 米、高差不超过约 45 米的站点或索道端点，每段最多显示三个。距离是直线估算，不代表步行路径、可滑行连接或安全通行。请遵守现场封闭标志和巡逻人员指示。
+653 段雪道与其他雪道段有重合坐标节点。407 段雪道的高端可匹配平距不超过约 150 米、高差不超过约 45 米的站点或索道端点，每段最多显示三个。距离是直线估算，不代表步行路径、可滑行连接或安全通行。请遵守现场封闭标志和巡逻人员指示。

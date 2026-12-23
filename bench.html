@@ -14,7 +14,7 @@ function watch(view){
     const start=now(); fn(time);
     if(!doc.getElementById('scale')?.textContent||!doc.getElementById('status').hidden)return;
     if(rendered){
-      if(switched&&doc.querySelector('nav [aria-current]')?.hash===destination){
+      if(switched&&view.location.hash===destination){
         const done=switched;switched=null;done(now());
       }
       return;
@@ -39,7 +39,7 @@ function watch(view){
       async function change(hash){
         const start=now();destination=hash;
         const done=new Promise(resolve=>{switched=resolve;});
-        doc.querySelector(`nav a[href="${hash}"]`).click();
+        view.location.hash=hash;
         return stamp((await done)-start);
       }
       stats.coldSwitch=await change('#fulong');

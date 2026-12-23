@@ -8,7 +8,26 @@
 
 以仓库根目录为运行目录。`assets/maps` 和 `layers` 已保存渲染所需的衍生快照；以下是希望核查或更新地理处理时才需要的步骤。不得将当前的滚动数据源冒充历史版本。
 
-1. 依 [来源](../SOURCES.md) 下载 Geofabrik 河北 PBF 至 `source/hebei.osm.pbf`，基准 UTC 时间为 2026-12-22 21:21:12，SHA-256 为 `b971a7c9867c6fc94e626ea2df2c52b4d8169ac76b1ff438d98cb79f654eb291`。OpenSkiMap 的三个导出文件分别保存为 `source/areas.geojson`、`source/runs.geojson`、`source/lifts.geojson`。将两张 DEM TIFF 保持原文件名放入 `source/`。滚动导出可能不再提供同一日期；如换版本，先审核场区 ID、季节、站名与线路差异，同步更新日期和回归值。不要直接放宽断言。
-2. 建议使用 Python 3.9 的隔离环境，安装 `python -m pip install -r geo/requirements.txt`。`python geo/extract.py` 按 OSM way 提取几何和归属，`python geo/build.py` 重算地形、路线、剖面、相邻节点及高清图。安全起见在单独检出中执行，生成会覆盖对应数据。地形点为以每场参考中心为原点的东、南和海拔米数；`mid` 为显示格网中心，`step` 为间距。格网是小端无符号 16 位整数，按行排列。
-3. `python geo/crop.py` 通过公开 COG 范围读取三期光谱与地类，`python geo/features.py source/hebei.osm.pbf` 筛选 OSM 地物，`python geo/analyze.py` 计算断面、坡度、林区和 CSV。若使用新的影像，逐项核实投影、偏置、日期和质量。原始大文件不入库。
-4. `layers/*.json` 中 `wood` 按低位在前每格一位，地物元组首项为 OSM ID，塔是 node，其余为 way。`metrics[way]` 依次是坡面长、雪带样本均宽、连续 90 米最大坡、有效与候选断面数，缺值为 null。`npm test` 核对格网、线位、统计、断面、图层隔离和压缩还原。更新调查表后检查每条引用、署名与导出差异。仅依赖打包快照的页面复建不需要重下上游文件。
+在单独的干净检出中准备 `source/`，下列命令会覆盖生成文件。先核对[十个源文件的 SHA-256](regions.md#上游文件-sha-256)。滚动导出可能不再提供同一日期；如换版本，先审核场区 ID、季节、站名与线路差异，同步更新日期和回归值。不要直接放宽断言。
+
+- [Geofabrik 中国分区](https://download.geofabrik.de/asia/china.html)：分别取 `beijing`、`tianjin`、`hebei`、`jilin`、`xinjiang`，保存为 `source/<分区>.osm.pbf`。历史文件路径形如 `https://download.geofabrik.de/asia/china/hebei/hebei-261222.osm.pbf`，以归档列表和头部 UTC 时间 `2026-12-22T21:21:12Z` 为准。
+- [OpenSkiMap 三个导出文件及崇礼两张 GLO-30 TIFF](../SOURCES.md#数据层和许可)：前者依次存为 `source/areas.geojson`、`source/runs.geojson`、`source/lifts.geojson`，后者保留原文件名放入 `source/`。扩区的 DEM、地类和三期光谱通过公开 COG 范围读取。
+- 建议 Python 3.9 隔离环境，需可访问公开数据源、支持 HTTPS 的 GDAL。文件更新后不要沿用旧的 `evidence/` 缓存。原始大文件、缓存和调试日志不入库。
+
+```sh
+python -m pip install -r geo/requirements.txt
+python geo/extract.py
+python geo/regions.py
+python geo/tiles.py
+python geo/snow.py
+python geo/build.py
+python geo/crop.py
+python geo/features.py source/hebei.osm.pbf
+python geo/analyze.py
+python geo/catalog.py
+npm test
+```
+
+`extract.py` 和 `regions.py` 分别提取崇礼与新增场区的 OSM way 和归属。`tiles.py` 拼接裁切各场的高程和地类，`snow.py` 按 [影像清单](../geo/imagery.json) 取新增场区数据。仅需重新选景时才用 `python geo/snow.py --select`（需 curl，会重写清单并下载），逐项核实投影、偏置、日期和质量。`build.py` 重算地形、路线、剖面、相邻节点及高清图；`crop.py`、`features.py` 读取崇礼三期影像、地类和 OSM 地物。`analyze.py` 生成断面、坡度、林区和 CSV，`catalog.py` 从生成数据和栅格元信息整理逐场来源。
+
+地形点为以每场参考中心为原点的东、南和海拔米数；`mid` 为显示格网中心，`step` 为间距。格网是小端无符号 16 位整数，按行排列。`layers/*.json` 中 `wood` 按低位在前每格一位，地物元组首项为 OSM ID，塔是 node，其余为 way。`metrics[way]` 依次是坡面长、雪带样本均宽、连续 90 米最大坡、有效与候选断面数。缺值为 null；无三期影像时不统计候选数。`npm test` 核对格网、线位、统计、断面、图层隔离和压缩还原。更新后检查每条引用、署名与导出差异。

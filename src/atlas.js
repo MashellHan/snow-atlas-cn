@@ -5,7 +5,15 @@ const text = (id,value) => { byId(id).textContent=value; };
 const pressed = (id,value) => byId(id).setAttribute('aria-pressed',String(value));
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const frame = byId('viewport'), ink = byId('ink'), pen = ink.getContext('2d');
-const nav = [...byId('resorts').querySelectorAll('a')];
+const regionPicker=byId('region'), resortPicker=byId('resorts');
+const groups=[...resortPicker.children];
+const places=new Map(groups.flatMap(area=>[...area.children].map(option=>[option.value,area])));
+const lastPlace=new Map([['崇礼','wanlong']]);
+regionPicker.onchange=()=>{
+  const area=groups[regionPicker.selectedIndex];
+  location.hash=lastPlace.get(area.label)||area.firstElementChild.value;
+};
+resortPicker.onchange=()=>{location.hash=resortPicker.value;};
 const keys = [...document.querySelectorAll('[data-key]')];
 const degrees = Math.PI/180;
 const levels = {novice:'入门',easy:'初级',intermediate:'中级',advanced:'高级',expert:'专家',unknown:'未分级',lift:'索道'};
@@ -212,7 +220,7 @@ function inspect() {
 function catalog() {
   const query=byId('query').value.trim().toLowerCase();
   visible=scene.routes.filter(item=>{
-    const matches=[item.name,item.tags.name,item.tags['name:en'],item.kind,'#'+item.index].join(' ').toLowerCase().includes(query);
+    const matches=[item.name,item.tags.name,item.tags['name:en'],item.tags.ref,item.tags['piste:ref'],item.tags.alt_name,item.kind,'#'+item.index].join(' ').toLowerCase().includes(query);
     return matches && (isLift(item)?showLifts:filter==='all'||group(item)===filter);
   });
   if (selected && !visible.includes(selected)) {selected=null;fit();}
@@ -255,7 +263,11 @@ function select(item) {
 function showSources() {
   const [lon,lat]=scene.center;
   const site=scene.website?`　<a href="${esc(scene.website)}" rel="noopener" target="_blank">场区资料入口 ↗</a>`:'';
-  byId('sources').innerHTML=`<h3>${esc(scene.name)}</h3><p>河北张家口崇礼，${esc(scene.location)}。参考中心：北纬 ${lat.toFixed(4)}°，东经 ${lon.toFixed(4)}°（WGS84）。</p><p><a href="https://www.openstreetmap.org/way/${scene.osm}" target="_blank" rel="noopener">场界记录 ↗</a>　<a href="https://openskimap.org/#14/${lat}/${lon}" target="_blank" rel="noopener">开放雪图 ↗</a>${site}</p><p><a download="${scene.slug}.json" href="maps/${scene.slug}.json">下载本站线网及高程数据</a></p>`;
+  const ref=scene.region?scene.osm:`way/${scene.osm}`;
+  const osm=ref?`<a href="https://www.openstreetmap.org/${esc(ref)}" target="_blank" rel="noopener">场区记录 ↗</a>　`:'';
+  const dates=scene.region?scene.detail?.images:['S2A_50TLL_20261129_0_L2A','S2A_50TLL_20261219_0_L2A','S2B_50TLL_20261222_0_L2A'];
+  const source=dates?.length?'Sentinel-2：'+dates.map(key=>`<a href="https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/${encodeURIComponent(key)}">${esc(key.slice(10,18))}</a>`).join('、'):dates?'未取得满足筛选要求的三期影像，未估宽。':'影像清单未载入。';
+  byId('sources').innerHTML=`<h3>${esc(scene.name)}</h3><p>${esc(scene.region||'河北张家口崇礼')} · ${esc(scene.location)}。参考中心：北纬 ${lat.toFixed(4)}°，东经 ${lon.toFixed(4)}°（WGS84）。</p><p>${osm}<a href="https://openskimap.org/#14/${lat}/${lon}" target="_blank" rel="noopener">开放雪图 ↗</a>${site}</p><p>${source}</p><p><a download="${scene.slug}.json" href="maps/${scene.slug}.json">下载本站线网及高程数据</a>　<a href="https://github.com/MashellHan/snow-atlas-cn/blob/main/SOURCES.md">分场核对记录 ↗</a></p>`;
 }
 
 function reset() {
@@ -275,8 +287,12 @@ function mode(flat) {
 
 async function load(original=false) {
   const current=++ticket;
-  const link=nav.find(node=>node.hash===location.hash)||nav[3], slug=link.hash.slice(1);
-  nav.forEach(node=>node===link?node.setAttribute('aria-current','page'):node.removeAttribute('aria-current'));
+  const hash=location.hash.slice(1),slug=places.has(hash)?hash:'wanlong',area=places.get(slug);
+  regionPicker.value=area.label;
+  if(resortPicker.firstElementChild!==area||resortPicker.children.length!==1)resortPicker.replaceChildren(area);
+  resortPicker.value=slug;lastPlace.set(area.label,slug);
+  const advisory={alpine:'雪飞燕含竞赛线位。公众开放区域与预约要求请向雪场确认。',jizhou:'仅收录 1 段雪道和 1 条魔毯，并非完整场图。',panshan:'未取得索道线位，不表示现场没有上山设施。'}[slug];
+  byId('advisory').hidden=!advisory;text('advisory',advisory||'');
   byId('sheet').href=`maps/${slug}.svg`;
   if(byId('viewer').open)byId('viewer').close();
   detailRequest?.abort();ordering='';
@@ -286,7 +302,11 @@ async function load(original=false) {
   clearTimeout(finishTimer);moveQuality=false;
   if (pending && pending.slug!==slug) {pending.controller.abort();pending=null;}
   scene=null;ground=null;selected=null;visible=[];touches.clear();gesture=null;
-  text('inspect','');text('catalog','');text('results','');text('totals','');text('sources','');text('name',link.textContent);
+  pen.clearRect(0,0,ink.width,ink.height);
+  const surface=byId('surface'),terrain=surface.getContext('2d',{alpha:false});
+  terrain.fillStyle=shade('mist');terrain.fillRect(0,0,surface.width,surface.height);
+  text('scale','');text('inspect','');text('catalog','');text('results','');text('totals','');text('sources','');text('name',resortPicker.selectedOptions[0].textContent);
+  document.title=`${byId('name').textContent}｜${area.label} · 雪道图集`;
   try {
     if (!cache.has(slug)) {
       const data=await requestScene(slug,original);
@@ -297,13 +317,15 @@ async function load(original=false) {
         const bytes=Uint8Array.from(atob(data.grid),char=>char.charCodeAt(0));
         data.grid=new Uint16Array(bytes.buffer);
       } else decode(data);
+      if(cache.size>=5)cache.delete(cache.keys().next().value);
       cache.set(slug,data);
     }
     if (ticket!==current) return;
     scene=cache.get(slug);ground=new Mountain(scene,byId('surface'));
     if(scene.detail)ground.setDetail(scene.detail);
     text('name',scene.name);text('totals',`${scene.count} 段雪道 / ${scene.lifts} 条索道及魔毯`);
-    document.title=`${scene.name}｜崇礼雪道图集`;
+    document.title=`${scene.name}｜${area.label} · 雪道图集`;
+    byId('lifts').hidden=!scene.lifts;
     if (byId('notes').open) showSources();
     clearFilters();resize(false);mode(camera.flat);catalog();byId('catalog').scrollTop=0;
     byId('status').hidden=true;

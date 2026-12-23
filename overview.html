@@ -9,7 +9,8 @@ container.style.transform=`scale(${Math.min(1,innerWidth/2244,innerHeight/900)})
 async function panel(mode,index){
   const frame=document.createElement('iframe');
   frame.width=index?390:1440;frame.height=index?844:900;
-  frame.src='/site/#'+(index===0?'wanlong':index===1?'shixuechuan':'xueruyi');
+  const slugs={atlas:['jikepulin','alpine','huaibei'],table:['wanda','jizhou','wanlong'],popup:['beidahu','nanshan','jinshanling']};
+  frame.src='/site/#'+slugs[variant][index];
   const loaded=new Promise(resolve=>frame.onload=resolve);container.appendChild(frame);await loaded;
   const view=frame.contentWindow,doc=frame.contentDocument,byId=key=>doc.getElementById(key);
   view.addEventListener('error',event=>errors.push(event.message||'资源错误'),true);

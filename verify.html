@@ -1,11 +1,20 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>崇礼图集本地验收</title><link rel="icon" href="data:,">
 <style>body{margin:10px;background:#c8cecc;color:#142f31;font:16px system-ui}header{display:flex;align-items:center;gap:16px;padding:8px 0}button,a{font:inherit;padding:8px}iframe{border:0;background:white;display:block;flex:none;transform-origin:top left}main{display:flex;gap:12px;align-items:flex-start}output{white-space:pre-wrap}#report{font-size:14px;max-width:460px;overflow-wrap:anywhere}img{max-width:100%;display:block}</style>
-<header><button id="start">验证八场</button><button id="view">手机完整页</button><button id="large">高清图检查</button><button id="initial">初始布局</button><output id="summary">待核验</output></header>
+<header><button id="start">逐场验证</button><button id="view">手机完整页</button><button id="large">高清图检查</button><button id="initial">初始布局</button><output id="summary">待核验</output></header>
 <main><iframe title="电脑" id="desktop" width="1440" height="900" src="site/index.html#wanlong"></iframe><iframe title="手机" id="mobile" width="390" height="844" src="site/index.html#shixuechuan"></iframe><output id="report"></output></main>
 <div id="plates" hidden></div>
 <script>
 const el=key=>document.getElementById(key), frames=[el('desktop'),el('mobile')], failures=[];
 const checks=[],starts=[];
+const directory=fetch('/regions.json').then(response=>response.json()).then(data=>Object.entries(data).flatMap(([label,items])=>{
+  const slugs=items.map(item=>typeof item==='string'?item:item[0]);
+  return slugs.map(slug=>({label,slug,slugs}));
+}));
+function change(doc,id,value){
+  const picker=doc.getElementById(id);
+  picker.value=value;check(picker.value===value,'选项缺失 '+value);
+  picker.dispatchEvent(new doc.defaultView.Event('change'));
+}
 window.addEventListener('error',event=>failures.push(event.message));
 window.addEventListener('unhandledrejection',event=>failures.push(String(event.reason)));
 const next=async()=>{for(const frame of frames) frame.contentWindow.draw();};
@@ -33,7 +42,7 @@ function canvasStats(canvas) {
   return {count,colors:colors.size,hash};
 }
 function loaded(doc,slug) {
-  const ready=()=>doc.getElementById('status').hidden && doc.querySelector('nav [aria-current]')?.hash==='#'+slug && doc.querySelector('.row');
+  const ready=()=>doc.getElementById('status').hidden && doc.getElementById('resorts').value===slug && doc.getElementById('sheet').href.endsWith('/'+slug+'.svg') && doc.querySelector('.row');
   if (ready()) return Promise.resolve();
   return new Promise((resolve,reject)=>{
     const observe=new MutationObserver(()=>{if(ready()){observe.disconnect();clearTimeout(timeout);resolve();}});
@@ -49,9 +58,12 @@ async function test(frame) {
   win.addEventListener('unhandledrejection',event=>failures.push(String(event.reason)));
   const originalError=win.console.error;
   win.console.error=(...args)=>{failures.push(args.join(' '));originalError(...args);};
-  for(const link of doc.querySelectorAll('nav a')){
-    const slug=link.hash.slice(1);document.title=`${width} ${slug} 地物`;link.click();await loaded(doc,slug);await enhanced(doc);await next();
+  for(const {slug,label,slugs} of await directory){
+    if(get('region').value!==label){change(doc,'region',label);await loaded(doc,slug);}
+    assert([...get('resorts').options].map(option=>option.value).join()===slugs.join(),'区域串场');
+    document.title=`${width} ${slug} 地物`;change(doc,'resorts',slug);await loaded(doc,slug);await enhanced(doc);await next();
     const data=await (await fetch('site/maps/'+slug+'.json')).json();
+    assert(win.location.hash==='#'+slug&&get('region').value===label&&get('name').textContent===data.name,'区域或场名');
     assert(get('sheet').href.endsWith('/maps/'+slug+'.svg'),'高清图指向');
     document.title=`${width} ${slug} 高清图`;
     const image=new Image();image.src=get('sheet').href;await image.decode();assert(image.naturalWidth===3000 && image.naturalHeight===2160,'高清尺寸');sheets++;
@@ -140,8 +152,8 @@ async function test(frame) {
     checks.push({slug,width,rows:rows.length,sheet:[image.naturalWidth,image.naturalHeight],terrain:stats.hash,overflow:doc.documentElement.scrollWidth-doc.documentElement.clientWidth});
     note(`${width} ${data.short} ${rows.length} 项 ✓`);
   }
-  assert(hashes.size===8&&count===246,'地形去重或总数');
-  const slug=width===390?'shixuechuan':'wanlong';doc.querySelector(`nav a[href="#${slug}"]`).click();await loaded(doc,slug);await next();
+  assert(hashes.size===39&&count===1035,'地形去重或总数');
+  const slug=width===390?'shixuechuan':'wanlong';win.location.hash=slug;await loaded(doc,slug);await next();
   if(width===390) {doc.querySelector('.row').click();win.scrollTo(0,0);}
   if(width===1440) {get('reset').click();win.scrollTo(0,0);}
   return `${width}px：${count} 项，${sheets} 图，${hit} 命中`;
@@ -153,11 +165,13 @@ function openFrame(path){
   });
 }
 async function cold(){
-  for(const slug of ['',...Array.from(frames[0].contentDocument.querySelectorAll('nav a'),link=>link.hash.slice(1)),'unknown']){
+  const places=await directory;
+  for(const slug of ['',...places.map(place=>place.slug),'unknown']){
     const wanted=!slug||slug==='unknown'?'wanlong':slug;
     const temp=await openFrame('/direct-'+(slug||'root')+'/site/#'+slug);
     const doc=temp.contentDocument,win=temp.contentWindow;
     await loaded(doc,wanted);win.draw();
+    check(doc.getElementById('region').value===places.find(place=>place.slug===wanted).label,'直达区域 '+wanted);
     const requests=win.performance.getEntriesByType('resource').map(entry=>entry.name);
     check(requests[0]?.includes('/data/'+wanted+'.')&&requests.every(url=>url.includes('/data/'+wanted+'.')||url.includes('/data/'+wanted+'-detail.')),wanted+' 首屏 '+requests.join(','));
     check(canvasStats(doc.getElementById('surface')).colors>20 && canvasStats(doc.getElementById('ink')).count>20,wanted+' 空画布');
@@ -187,17 +201,23 @@ async function cold(){
   doc.getElementById('retry').click();await loaded(doc,'xueruyi');broken.contentWindow.draw();
   check(doc.querySelectorAll('.row').length===36 && canvasStats(doc.getElementById('surface')).colors>20,'原始数据重试');broken.remove();
   const race=await openFrame('/race/site/#wanlong');const other=race.contentDocument;
-  other.querySelector('[href="#fulong"]').click();await loaded(other,'fulong');
-  other.querySelector('[href="#wanlong"]').click();
+  change(other,'resorts','fulong');await loaded(other,'fulong');
+  change(other,'resorts','wanlong');
   await new Promise(resolve=>race.contentWindow.addEventListener('hashchange',resolve,{once:true}));
-  other.querySelector('[href="#fulong"]').click();await loaded(other,'fulong');
-  check(other.querySelectorAll('.row').length===47&&other.getElementById('sheet').href.endsWith('fulong.svg'),'快速切换串场');race.remove();
+  change(other,'resorts','fulong');await loaded(other,'fulong');
+  check(other.querySelectorAll('.row').length===47&&other.getElementById('sheet').href.endsWith('fulong.svg'),'快速切换串场');
+  change(other,'region','吉林');await loaded(other,'beidahu');change(other,'resorts','wanda');await loaded(other,'wanda');
+  change(other,'region','新疆');await loaded(other,'keketuohai');race.contentWindow.history.back();await loaded(other,'wanda');
+  check(other.getElementById('region').value==='吉林','返回地区');race.contentWindow.history.forward();await loaded(other,'keketuohai');
+  const reloaded=new Promise(resolve=>race.addEventListener('load',resolve,{once:true}));race.contentWindow.location.reload();await reloaded;
+  await loaded(race.contentDocument,'keketuohai');check(race.contentDocument.getElementById('region').value==='新疆','刷新地区');race.remove();
+  for(const file of ['runs','sections','coverage']){const response=await fetch('/site/'+file+'.csv');check(response.ok&&response.headers.get('Content-Type').includes('text/csv')&&(await response.text()).length>500,'CSV '+file);}
 }
 el('start').onclick=async()=>{
   el('start').disabled=true;el('summary').textContent='校验中';
-  try {document.title='缓存与回退';await cold();window.scrollTo(0,0);const result=await Promise.race([Promise.all(frames.map(test)),new Promise((resolve,reject)=>setTimeout(()=>reject(Error('超时：'+document.title)),45000))]);await next();check(!failures.length,failures.join(';'));el('summary').textContent='通过 '+result.join(' / ')+'；捕获错误 0';}
+  try {document.title='缓存与回退';await cold();window.scrollTo(0,0);const result=await Promise.race([Promise.all(frames.map(test)),new Promise((resolve,reject)=>setTimeout(()=>reject(Error('超时：'+document.title)),95000))]);await next();check(!failures.length,failures.join(';'));el('summary').textContent='通过 '+result.join(' / ')+'；捕获错误 0';}
   catch(error){failures.push(error.stack);el('summary').textContent='未通过 '+error.message;note(error.stack);}
-  document.title='崇礼本地双端验收 / '+el('summary').textContent;
+  document.title='图集本地双端验收 / '+el('summary').textContent;
   const mobile=el('mobile');const preview=await openFrame('/site/#shixuechuan');preview.id='detail';preview.title='手机下半页';
   el('report').style.display='none';const main=document.querySelector('main');
   main.style.zoom=Math.min(1,(innerWidth-56)/2220,(innerHeight-75)/925);
@@ -216,9 +236,9 @@ el('view').onclick=()=>{
   const mobile=el('mobile');mobile.contentWindow.scrollTo(0,0);mobile.height=1650;
   el('desktop').style.display='none';document.querySelector('main').style.zoom=Math.min(1,(innerHeight-95)/1650);
 };
-el('large').onclick=()=>{
+el('large').onclick=async()=>{
   const plates=el('plates');plates.hidden=!plates.hidden;document.querySelector('main').style.display=plates.hidden?'flex':'none';
-  if(!plates.children.length) for(const link of el('desktop').contentDocument.querySelectorAll('nav a')){const image=new Image();image.src='site/maps/'+link.hash.slice(1)+'.svg';plates.append(image);}
+  if(!plates.children.length) for(const {slug} of await directory){const image=new Image();image.src='site/maps/'+slug+'.svg';plates.append(image);}
 };
 el('initial').onclick=()=>location.reload();
 if (location.search==='?test') window.addEventListener('load',()=>el('start').click());

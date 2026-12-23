@@ -11,6 +11,8 @@ from PIL import Image
 from shapely.geometry import LineString, Point, Polygon
 
 from sheets import sheet
+from regions import destinations
+from tiles import sampler
 
 root = Path(__file__).resolve().parents[1]
 source = root / 'source'
@@ -30,6 +32,7 @@ resorts = [
 ]
 types = {'magic_carpet': '魔毯', 'chair_lift': '吊椅', 'gondola': '吊厢', 'mixed_lift': '混合缆车', 'drag_lift': '拖牵', 'rope_tow': '绳牵'}
 license_text = 'Contains modified Copernicus DEM data. Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.'
+types.update({'t-bar': 'T 杆拖牵', 'platter': '圆盘拖牵'})
 
 
 def read(name):
@@ -76,7 +79,27 @@ def order(entry):
 def build(slug, short, name, area_id, location, website):
     area = areas[area_id]
     polygon = Polygon(ways[area_id][1]).buffer(0)
-    lon, lat = area['viewportHint']['center']
+    rows = [(oid, info, *ways[oid]) for oid, info in belongs[area['id']].items() if oid != 846769091]
+    assert all(LineString(coords).distance(polygon) < .0003 for _, _, _, coords in rows)
+    return render(slug, short, name, area_id, location, website, area['id'], area['viewportHint']['center'], rows, sample)
+
+
+def regional(slug, area):
+    rows = []
+    for oid, info, tags, coords in read(slug)['rows']:
+        if oid == 1353603433 or tags.get('piste:difficulty') == 'freeride' or tags.get('piste:grooming') == 'backcountry':
+            continue
+        if tags.get('access') in ('private', 'no') or re.search('废弃|高危|预估|严禁|规划|封闭', tags.get('name', '')):
+            continue
+        if oid == 761204297:
+            tags = {'aerialway': 'unspecified'}
+        rows.append((oid, info, tags, coords))
+    key = area['key'] if '/' in area['key'] else {'tianchi': 'node/9407570806', 'jizhou': 'way/194294972'}.get(slug)
+    return render(slug, area['short'], area['name'], key, area['location'], '', area['area'], area['center'], rows, sampler(slug), area['region'])
+
+
+def render(slug, short, name, area_id, location, website, area, center, rows, sample, region=None):
+    lon, lat = center
     east, north = 111320 * cos(radians(lat)), 111060
 
     def local(point):
@@ -84,29 +107,29 @@ def build(slug, short, name, area_id, location, website):
 
     routes = []
     stations = []
-    for oid, info in belongs[area['id']].items():
-        tags, coords = ways[oid]
-        if oid == 846769091:
-            continue
-        assert LineString(coords).distance(polygon) < 0.0003, (slug, oid)
+    nodes = {oid: set(map(tuple, coords)) for oid, _, _, coords in rows}
+    for oid, info, tags, coords in rows:
         lift = tags.get('aerialway')
-        assert (lift in types and info['type'] == 'lift') or (tags.get('piste:type') == 'downhill' and info['type'] == 'run')
+        assert (lift and info['type'] == 'lift') or (tags.get('piste:type') == 'downhill' and info['type'] == 'run')
+        kind = types.get(lift, '索道') if lift else '高山滑雪'
         xy = np.array([local(point) for point in coords])
         distance = np.r_[0, np.linalg.norm(np.diff(xy, axis=0), axis=1).cumsum()]
         along = np.unique(np.r_[distance, np.linspace(0, distance[-1], int(np.ceil(distance[-1] / 15)) + 1)])
         xx, yy = [np.interp(along, distance, values) for values in xy.T]
         heights = sample(lon + xx / east, lat - yy / north)
-        assert 900 < heights.min() <= heights.max() < 2450
+        assert 0 < heights.min() <= heights.max() < 5000 and distance[-1] > 1, (slug, oid)
         points = np.stack((xx, yy, heights), axis=1)
         if (heights[0] > heights[-1]) == bool(lift):
             points = points[::-1]
-        label = tags.get('name:zh') or tags.get('name') or tags.get('ref')
-        label = label.replace(' - ', ' ') if label else ('未命名' + (types[lift] if lift else '雪道'))
+        label = tags.get('name:zh') or tags.get('name') or tags.get('ref') or tags.get('piste:ref')
+        label = label.replace(' - ', ' ') if label else ('未命名' + (kind if lift else '雪道'))
         metric = round(distance[-1])
         drop = abs(heights[0] - heights[-1])
         entry = dict(id=oid, name=label, level='lift' if lift else tags.get('piste:difficulty', 'unknown'),
-                     kind=types[lift] if lift else '高山滑雪', length=metric, delta=round(drop), angle=round(degrees(atan2(drop, metric)), 1),
+                     kind=kind, length=metric, delta=round(drop), angle=round(degrees(atan2(drop, metric)), 1),
                      points=points.round().astype(int).tolist(), tags={key: value for key, value in tags.items() if key in ['name:en', 'name', 'lit', 'piste:grooming', 'width', 'piste:width'] or key.startswith('aerialway:')})
+        if region:
+            entry['tags'].update({key: tags[key] for key in ['ref', 'piste:ref', 'alt_name'] if key in tags})
         if lift:
             ends = [entry['points'][0], entry['points'][-1]]
             stops = [{'point': point, 'title': title, 'source': ''} for point, title in zip(ends, ['低端', '高端'])]
@@ -141,7 +164,7 @@ def build(slug, short, name, area_id, location, website):
         top = entry['points'][0]
         choices = sorted((round(hypot(top[0] - stop['point'][0], top[1] - stop['point'][1])), oid, stop['title']) for oid, stop in stations if abs(top[2] - stop['point'][2]) <= 45)
         entry['near'] = [choice for choice in choices if choice[0] <= 150][:3]
-        entry['joins'] = [other['id'] for other in routes if other['level'] != 'lift' and other is not entry and set(map(tuple, ways[entry['id']][1])) & set(map(tuple, ways[other['id']][1]))]
+        entry['joins'] = [other['id'] for other in routes if other['level'] != 'lift' and other is not entry and nodes[entry['id']] & nodes[other['id']]]
     runs = [entry for entry in routes if entry['level'] != 'lift']
     all_points = np.array([point for entry in routes for point in entry['points']])
     mid = (all_points.min(axis=0) + all_points.max(axis=0)) / 2
@@ -150,13 +173,15 @@ def build(slug, short, name, area_id, location, website):
     half = int(np.ceil(span * .88 / step))
     grid = np.arange(-half, half + 1) * step
     heights = sample(lon + (mid[0] + grid[None, :]) / east, lat - (mid[1] + grid[:, None]) / north)
-    assert heights.min() > 900 and heights.max() < 2500
+    assert heights.min() > 0 and heights.max() < 5000 and runs, slug
     vectors = np.array([np.subtract(entry['points'][0], entry['points'][-1]) for entry in routes if entry['level'] == 'lift'])
-    mean = np.sum(vectors * -vectors[:, 2:3], axis=0)
+    mean = np.sum(vectors * -vectors[:, 2:3], axis=0) if len(vectors) else [0, 1]
     angle = round(degrees(atan2(mean[0], mean[1])))
-    meta = dict(slug=slug, short=short, name=name, location=location, website=website, osm=area_id, area=area['id'], center=[lon, lat],
+    meta = dict(slug=slug, short=short, name=name, location=location, website=website, osm=area_id, area=area, center=[lon, lat],
                 count=len(runs), lifts=len(routes) - len(runs), angle=angle, mid=mid.tolist(), step=step, size=len(grid), scale=[round(east, 3), north],
                 bounds=[int(all_points[:, 2].min()), int(all_points[:, 2].max())], date='2026-12-23')
+    if region:
+        meta['region'] = region
     grid_data = base64.b64encode(np.rint(heights).astype('<u2').tobytes()).decode('ascii')
     write(output / (slug + '.json'), {**meta, 'routes': routes, 'grid': grid_data, 'notice': '© OpenStreetMap contributors, ODbL 1.0 / OpenSkiMap. ' + license_text})
     sheet(output / (slug + '.svg'), meta, routes, heights, license_text)
@@ -167,5 +192,6 @@ def build(slug, short, name, area_id, location, website):
 if __name__ == '__main__':
     summary = [build(*args) for args in resorts]
     assert sum(entry['count'] for entry in summary) == 192 and sum(entry['lifts'] for entry in summary) == 54
+    summary.extend(regional(slug, area) for slug, area in destinations().items())
     write(root / 'qa/summary.json', summary)
     write(root / 'qa/source-digests.json', {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in source.glob('*') if path.is_file() and path.stat().st_size < 150000000})
