@@ -1,0 +1,225 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>崇礼图集本地验收</title><link rel="icon" href="data:,">
+<style>body{margin:10px;background:#c8cecc;color:#142f31;font:16px system-ui}header{display:flex;align-items:center;gap:16px;padding:8px 0}button,a{font:inherit;padding:8px}iframe{border:0;background:white;display:block;flex:none;transform-origin:top left}main{display:flex;gap:12px;align-items:flex-start}output{white-space:pre-wrap}#report{font-size:14px;max-width:460px;overflow-wrap:anywhere}img{max-width:100%;display:block}</style>
+<header><button id="start">验证八场</button><button id="view">手机完整页</button><button id="large">高清图检查</button><button id="initial">初始布局</button><output id="summary">待核验</output></header>
+<main><iframe title="电脑" id="desktop" width="1440" height="900" src="site/index.html#wanlong"></iframe><iframe title="手机" id="mobile" width="390" height="844" src="site/index.html#shixuechuan"></iframe><output id="report"></output></main>
+<div id="plates" hidden></div>
+<script>
+const el=key=>document.getElementById(key), frames=[el('desktop'),el('mobile')], failures=[];
+const checks=[],starts=[];
+window.addEventListener('error',event=>failures.push(event.message));
+window.addEventListener('unhandledrejection',event=>failures.push(String(event.reason)));
+const next=async()=>{for(const frame of frames) frame.contentWindow.draw();};
+const note=value=>el('report').textContent+=value+'\n';
+function layout() {
+  const zoom=Math.min(1,(innerWidth-50)/(1440+390+320));
+  document.querySelector('main').style.zoom=zoom;
+}
+layout();
+function check(truth,context) {if (!truth) throw Error(context);}
+function enhanced(doc){
+  return new Promise((resolve,reject)=>{
+    const status=doc.getElementById('gaps');
+    const ready=()=>status.textContent.includes('段有雪带');
+    if(ready())return resolve();
+    const timer=setTimeout(()=>{observer.disconnect();reject(Error('缺少地物 '+status.textContent));},6000);
+    const observer=new MutationObserver(()=>{if(ready()){observer.disconnect();clearTimeout(timer);resolve();}});
+    observer.observe(status,{childList:true,subtree:true});
+  });
+}
+function canvasStats(canvas) {
+  const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+  let count=0, hash=0;const colors=new Set();
+  for(let index=0;index<data.length;index+=124){if(data[index+3]){count++;colors.add(data[index]);hash=(hash*31+data[index]+data[index+1]*17+data[index+2]*29)>>>0;}}
+  return {count,colors:colors.size,hash};
+}
+function loaded(doc,slug) {
+  const ready=()=>doc.getElementById('status').hidden && doc.querySelector('nav [aria-current]')?.hash==='#'+slug && doc.querySelector('.row');
+  if (ready()) return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const observe=new MutationObserver(()=>{if(ready()){observe.disconnect();clearTimeout(timeout);resolve();}});
+    const timeout=setTimeout(()=>{observe.disconnect();reject(Error(slug+' 读取失败'));},8000);
+    observe.observe(doc.body,{subtree:true,childList:true,attributes:true});
+  });
+}
+async function test(frame) {
+  const doc=frame.contentDocument, win=frame.contentWindow, get=id=>doc.getElementById(id);
+  const width=Number(frame.width), hashes=new Set();let count=0, sheets=0, hit=0;
+  const assert=(ok,message)=>check(ok,`${width} / ${get('name').textContent} / ${message}`);
+  win.addEventListener('error',event=>failures.push(event.message||'资源加载错误'),true);
+  win.addEventListener('unhandledrejection',event=>failures.push(String(event.reason)));
+  const originalError=win.console.error;
+  win.console.error=(...args)=>{failures.push(args.join(' '));originalError(...args);};
+  for(const link of doc.querySelectorAll('nav a')){
+    const slug=link.hash.slice(1);document.title=`${width} ${slug} 地物`;link.click();await loaded(doc,slug);await enhanced(doc);await next();
+    const data=await (await fetch('site/maps/'+slug+'.json')).json();
+    assert(get('sheet').href.endsWith('/maps/'+slug+'.svg'),'高清图指向');
+    document.title=`${width} ${slug} 高清图`;
+    const image=new Image();image.src=get('sheet').href;await image.decode();assert(image.naturalWidth===3000 && image.naturalHeight===2160,'高清尺寸');sheets++;
+    assert(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth&&doc.documentElement.clientWidth===width,'页面宽度');
+    assert(get('legend').scrollWidth<=get('legend').clientWidth+1,'图例溢出');
+    const stats=canvasStats(get('surface'));assert(stats.colors>20&&canvasStats(get('ink')).count>20,'空图');hashes.add(stats.hash);
+    get('nature').click();win.draw();assert(canvasStats(get('surface')).hash!==stats.hash,'地物未渲染');get('nature').click();win.draw();
+    assert(get('values').rows.length===data.count,'雪道表混入索道');
+    const body=get('values'),firstName=body.rows[0].querySelector('span').textContent;
+    assert(body.rows[0].cells[4].getBoundingClientRect().right<=width+1,'手机首屏未显示最大坡');
+    for(const [key,col] of [['slope',1],['width',2],['angle',3],['peak',4]]){
+      const sort=()=>doc.querySelector(`[data-order="${key}"]`).click();
+      for(const direction of [-1,1]){
+        sort();const numbers=[...body.rows].map(row=>parseFloat(row.cells[col].innerText.replace('≈',''))).filter(Number.isFinite);
+        assert(numbers.every((number,pos)=>!pos||(number-numbers[pos-1])*direction>=0),'表格排序 '+key);
+      }
+    }
+    const search=get('findRun');search.value=firstName;search.dispatchEvent(new win.Event('input'));assert([...body.rows].some(row=>row.innerText.includes(firstName)),'表格搜索');
+    search.value='';search.dispatchEvent(new win.Event('input'));
+    const menu=get('difficulty');menu.selectedIndex=1;menu.dispatchEvent(new win.Event('change'));assert(body.rows.length>0&&body.rows.length<=data.count,'表格筛选');get('reset').click();
+    for(const row of body.rows){row.querySelector('button').click();assert(get('inspect').querySelector('h3').textContent===row.querySelector('span').textContent&&row.getAttribute('aria-current')==='true'&&get('facts').textContent.includes('坡面长'),'逐行联动');}
+    win.draw();const selection=get('inspect').querySelector('h3').textContent,anchor=win.project(data.routes[0].points[0]);
+    const sheet=get('sheet'),dialog=get('viewer'),stage=get('stage'),plate=get('plate');
+    document.title=`${width} ${slug} 弹窗`;sheet.focus({preventScroll:true});const savedY=win.scrollY;sheet.click();await plate.decode();
+    assert(dialog.open&&plate.naturalWidth===3000&&get('original').href===sheet.href&&get('save').href===sheet.href&&doc.documentElement.classList.contains('locked'),'弹窗或原图');
+    assert(dialog.scrollWidth<=dialog.clientWidth+1&&dialog.scrollHeight<=dialog.clientHeight+1,'弹窗溢出');
+    get('bigger').click();assert(get('zoomLevel').value==='150%','按钮放大');get('recenter').click();
+    stage.dispatchEvent(new win.WheelEvent('wheel',{deltaY:-160,cancelable:true}));assert(parseInt(get('zoomLevel').value)>100,'滚轮');get('recenter').click();
+    stage.setPointerCapture=()=>{};
+    const rectStage=stage.getBoundingClientRect();const finger=(type,id,xx)=>stage.dispatchEvent(new win.PointerEvent('pointer'+type,{pointerId:id,pointerType:'touch',clientX:rectStage.left+xx,clientY:rectStage.top+100}));
+    finger('down',1,100);finger('down',2,145);finger('move',2,300);finger('up',2,300);const transform=plate.style.transform;
+    finger('move',1,50);finger('up',1,50);delete stage.setPointerCapture;
+    assert(parseInt(get('zoomLevel').value)>300&&transform!==plate.style.transform,'双指及拖移');
+    get('recenter').click();assert(get('zoomLevel').value==='100%','复位');
+    const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+    if(checks.length%3===0)dialog.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Escape'}));else if(checks.length%3===1)dialog.dispatchEvent(new win.MouseEvent('click',{clientX:0,clientY:0}));else get('dismiss').click();
+    document.title=`${width} ${slug} 退出`;assert(!dialog.open,'退出失败');await closed;
+    assert(Math.abs(win.scrollY-savedY)<2&&doc.activeElement===sheet&&!doc.documentElement.classList.contains('locked')&&get('inspect').querySelector('h3').textContent===selection&&JSON.stringify(anchor)===JSON.stringify(win.project(data.routes[0].points[0])),'退出后现场丢失');get('reset').click();
+    for (const part of ['header','.bar','.workspace','.map','aside','.search','footer']){
+      const section=doc.querySelector(part);assert(section.scrollWidth<=section.clientWidth+1,'横向溢出 '+part);
+    }
+    assert(get('north').querySelector('path').getBBox().width>0,'指北针');
+    assert(doc.querySelector('footer').innerText.includes('不能用于滑行导航'),'安全声明');
+    const rows=[...doc.querySelectorAll('.row')];assert(rows.length===data.routes.length,'目录条数');
+    for(const row of rows){
+      row.click();const route=data.routes.find(item=>item.id===Number(row.dataset.route));
+      assert(get('inspect').querySelector('h3').textContent===route.name && get('inspect').querySelector('polyline').getAttribute('points').length>6 && row.hasAttribute('aria-current'),'目录与剖面不匹配');
+      assert(get('inspect').querySelector('.profile').getBoundingClientRect().height>0 && get('inspect').querySelector('polyline').getBBox().width===320,'剖面图越界');
+      assert(get('inspect').scrollWidth<=get('inspect').clientWidth+1,'详情横向溢出');count++;
+    }
+    get('reset').click();await next();
+    const canvas=get('ink'), ctx=canvas.getContext('2d'), pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    const rect=canvas.getBoundingClientRect();let clicked=false;
+    for(let index=0;index<pixels.length&&!clicked;index+=4){
+      if (pixels[index+3]===255 && pixels[index]<200 && pixels[index+2]<210 && pixels[index+1]<140) {
+        const clientX=rect.left+(index/4%canvas.width)*rect.width/canvas.width,clientY=rect.top+Math.floor(index/4/canvas.width)*rect.height/canvas.height;
+        if (clientY<rect.top+12||clientX>rect.right-76) continue;
+        const choice=win.pick(clientX-rect.left,clientY-rect.top);
+        if(choice){win.select(choice);clicked=!!get('inspect').querySelector('h3')&&get('inspect').querySelector('h3').textContent===choice.name;}
+      }
+    }
+    assert(clicked,'线位命中');hit++;
+    get('reset').click();win.draw();
+    const send=(type,id,xx,yy)=>canvas.dispatchEvent(new win.PointerEvent('pointer'+type,{pointerType:'touch',pointerId:id,clientX:rect.left+xx,clientY:rect.top+yy,bubbles:true}));
+    canvas.setPointerCapture=()=>{};
+    const first=win.project(data.routes[0].points[0]);
+    send('down',21,100,115);send('move',21,139,130);send('up',21,139,130);win.draw();
+    const rotated=win.project(data.routes[0].points[0]);assert(Math.hypot(rotated[0]-first[0],rotated[1]-first[1])>0.01,'单指旋转');
+    send('down',22,50,90);send('down',23,120,90);send('move',23,195,97);send('up',22,50,90);send('up',23,195,97);win.draw();
+    const zoomed=win.project(data.routes[0].points[0]);assert(Math.hypot(zoomed[0]-rotated[0],zoomed[1]-rotated[1])>0.01,'双指缩放');
+    delete canvas.setPointerCapture;
+    canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowRight'}));assert(Math.abs(win.project(data.routes[0].points[0])[0]-zoomed[0]-32)<.001,'键盘');
+    get('reset').click();get('flat').click();await next();assert(canvasStats(get('surface')).hash!==stats.hash,'俯视无变化');
+    get('globe').click();get('in').click();get('north').click();get('out').click();get('reset').click();
+    for(const button of doc.querySelectorAll('[data-key]:not([hidden])')){
+      button.click();const key=button.dataset.key;
+      const expected=data.routes.filter(item=>item.level==='lift'||key==='all'||item.level===key||key==='easy'&&item.level==='novice');
+      assert(doc.querySelectorAll('.row').length===expected.length,'难度筛选 '+key);
+    }
+    get('reset').click();get('lifts').click();assert(doc.querySelectorAll('.row').length===data.count,'索道切换');get('lifts').click();
+    const query=get('query');query.value=data.routes[0].name;query.dispatchEvent(new win.Event('input'));assert(doc.querySelector('.row')?.dataset.route===String(data.routes[0].id),'检索');
+    query.value='不可能命中的测试';query.dispatchEvent(new win.Event('input'));assert(!!get('clear'),'空结果');get('clear').click();
+    get('about').click();assert(get('notes').open && get('sources').textContent.includes(data.name),'出处');
+    assert(get('sources').querySelector('[download]').href.endsWith('/maps/'+slug+'.json')&&get('notes').textContent.includes('ODbL 1.0'),'数据授权');
+    assert(get('notes').scrollWidth<=get('notes').clientWidth+1,'弹窗');get('notes').close();
+    checks.push({slug,width,rows:rows.length,sheet:[image.naturalWidth,image.naturalHeight],terrain:stats.hash,overflow:doc.documentElement.scrollWidth-doc.documentElement.clientWidth});
+    note(`${width} ${data.short} ${rows.length} 项 ✓`);
+  }
+  assert(hashes.size===8&&count===246,'地形去重或总数');
+  const slug=width===390?'shixuechuan':'wanlong';doc.querySelector(`nav a[href="#${slug}"]`).click();await loaded(doc,slug);await next();
+  if(width===390) {doc.querySelector('.row').click();win.scrollTo(0,0);}
+  if(width===1440) {get('reset').click();win.scrollTo(0,0);}
+  return `${width}px：${count} 项，${sheets} 图，${hit} 命中`;
+}
+function openFrame(path){
+  return new Promise(resolve=>{
+    const temp=document.createElement('iframe');temp.width=390;temp.height=844;temp.src=path;
+    temp.addEventListener('load',()=>resolve(temp),{once:true});document.body.append(temp);
+  });
+}
+async function cold(){
+  for(const slug of ['',...Array.from(frames[0].contentDocument.querySelectorAll('nav a'),link=>link.hash.slice(1)),'unknown']){
+    const wanted=!slug||slug==='unknown'?'wanlong':slug;
+    const temp=await openFrame('/direct-'+(slug||'root')+'/site/#'+slug);
+    const doc=temp.contentDocument,win=temp.contentWindow;
+    await loaded(doc,wanted);win.draw();
+    const requests=win.performance.getEntriesByType('resource').map(entry=>entry.name);
+    check(requests[0]?.includes('/data/'+wanted+'.')&&requests.every(url=>url.includes('/data/'+wanted+'.')||url.includes('/data/'+wanted+'-detail.')),wanted+' 首屏 '+requests.join(','));
+    check(canvasStats(doc.getElementById('surface')).colors>20 && canvasStats(doc.getElementById('ink')).count>20,wanted+' 空画布');
+    starts.push({slug,wanted,requests});temp.remove();
+  }
+  const missing=await openFrame('/fail/site/#wanlong');
+  await loaded(missing.contentDocument,'wanlong');missing.contentWindow.draw();
+  check(missing.contentDocument.querySelectorAll('.row').length===43&&canvasStats(missing.contentDocument.getElementById('surface')).colors>20,'404 自动回退');
+  check(missing.contentWindow.performance.getEntriesByType('resource').some(item=>item.name.endsWith('/maps/wanlong.json')),'原版回退缺失');
+  const fallback=missing.contentDocument;
+  if(!fallback.getElementById('retryDetails'))await new Promise((resolve,reject)=>{
+    const alarm=setTimeout(()=>reject(Error('未展示地物重试')),5500);
+    const observer=new MutationObserver(()=>{if(fallback.getElementById('retryDetails')){clearTimeout(alarm);observer.disconnect();resolve();}});
+    observer.observe(fallback.body,{childList:true,subtree:true});
+  });
+  fallback.getElementById('retryDetails').click();await enhanced(fallback);
+  fallback.getElementById('sheet').click();
+  await new Promise(resolve=>fallback.getElementById('plate').addEventListener('error',resolve,{once:true}));
+  check(fallback.getElementById('imageState').textContent.includes('未能加载')&&fallback.getElementById('save').href.endsWith('wanlong.svg'),'原图错误回退');missing.remove();
+  const broken=await openFrame('/outage/site/#xueruyi'),doc=broken.contentDocument;
+  if(!doc.getElementById('retry'))await new Promise((resolve,reject)=>{
+    const alarm=setTimeout(()=>reject(Error('未展示重试')),3500);
+    const observer=new MutationObserver(()=>{if(doc.getElementById('retry')) {clearTimeout(alarm);observer.disconnect();resolve();}});
+    observer.observe(doc.body,{childList:true,subtree:true});
+  });
+  check(doc.querySelector('#status a').href.endsWith('/maps/xueruyi.svg'),'高清回退');
+  doc.getElementById('retry').click();await loaded(doc,'xueruyi');broken.contentWindow.draw();
+  check(doc.querySelectorAll('.row').length===36 && canvasStats(doc.getElementById('surface')).colors>20,'原始数据重试');broken.remove();
+  const race=await openFrame('/race/site/#wanlong');const other=race.contentDocument;
+  other.querySelector('[href="#fulong"]').click();await loaded(other,'fulong');
+  other.querySelector('[href="#wanlong"]').click();
+  await new Promise(resolve=>race.contentWindow.addEventListener('hashchange',resolve,{once:true}));
+  other.querySelector('[href="#fulong"]').click();await loaded(other,'fulong');
+  check(other.querySelectorAll('.row').length===47&&other.getElementById('sheet').href.endsWith('fulong.svg'),'快速切换串场');race.remove();
+}
+el('start').onclick=async()=>{
+  el('start').disabled=true;el('summary').textContent='校验中';
+  try {document.title='缓存与回退';await cold();window.scrollTo(0,0);const result=await Promise.race([Promise.all(frames.map(test)),new Promise((resolve,reject)=>setTimeout(()=>reject(Error('超时：'+document.title)),45000))]);await next();check(!failures.length,failures.join(';'));el('summary').textContent='通过 '+result.join(' / ')+'；捕获错误 0';}
+  catch(error){failures.push(error.stack);el('summary').textContent='未通过 '+error.message;note(error.stack);}
+  document.title='崇礼本地双端验收 / '+el('summary').textContent;
+  const mobile=el('mobile');const preview=await openFrame('/site/#shixuechuan');preview.id='detail';preview.title='手机下半页';
+  el('report').style.display='none';const main=document.querySelector('main');
+  main.style.zoom=Math.min(1,(innerWidth-56)/2220,(innerHeight-75)/925);
+  preview.style.position='absolute';preview.style.left='1854px';preview.style.top='0';
+  main.style.position='relative';
+  preview.style.zoom=main.style.zoom;preview.style.left=(main.offsetLeft+1854)+'px';preview.style.top=(main.getBoundingClientRect().top/Number(main.style.zoom))+'px';
+  if(!failures.length){
+    const doc=preview.contentDocument;await loaded(doc,'shixuechuan');doc.querySelector('.row').click();preview.contentWindow.draw();preview.contentWindow.scrollTo(0,doc.documentElement.scrollHeight);
+    frames[0].height=Math.max(900,frames[0].contentDocument.documentElement.scrollHeight);
+    mobile.contentWindow.scrollTo(0,0);
+  }
+  window.scrollTo(0,0);
+  await fetch('/done',{method:'POST',body:JSON.stringify({result:el('summary').textContent,errors:failures,checks,starts,agent:navigator.userAgent,mobileHeight:mobile.contentDocument.documentElement.scrollHeight,desktopHeight:frames[0].contentDocument.documentElement.scrollHeight})});
+};
+el('view').onclick=()=>{
+  const mobile=el('mobile');mobile.contentWindow.scrollTo(0,0);mobile.height=1650;
+  el('desktop').style.display='none';document.querySelector('main').style.zoom=Math.min(1,(innerHeight-95)/1650);
+};
+el('large').onclick=()=>{
+  const plates=el('plates');plates.hidden=!plates.hidden;document.querySelector('main').style.display=plates.hidden?'flex':'none';
+  if(!plates.children.length) for(const link of el('desktop').contentDocument.querySelectorAll('nav a')){const image=new Image();image.src='site/maps/'+link.hash.slice(1)+'.svg';plates.append(image);}
+};
+el('initial').onclick=()=>location.reload();
+if (location.search==='?test') window.addEventListener('load',()=>el('start').click());
+</script></html>

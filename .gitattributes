@@ -1,0 +1,7 @@
+layers/*.csv -text whitespace=cr-at-eol
+assets/figtree-OFL.txt -text -whitespace
+assets/maps/*.json -text
+assets/maps/*.svg -text
+layers/*.json -text
+*.ttf binary
+*.png binary
