@@ -6,14 +6,44 @@ const pressed = (id,value) => byId(id).setAttribute('aria-pressed',String(value)
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const frame = byId('viewport'), ink = byId('ink'), pen = ink.getContext('2d');
 const regionPicker=byId('region'), resortPicker=byId('resorts');
-const groups=[...resortPicker.children];
+const groups=[...byId('directory').content.querySelector('select').children];
 const places=new Map(groups.flatMap(area=>[...area.children].map(option=>[option.value,area])));
 const lastPlace=new Map([['崇礼','wanlong']]);
 regionPicker.onchange=()=>{
   const area=groups[regionPicker.selectedIndex];
   location.hash=lastPlace.get(area.label)||area.firstElementChild.value;
 };
-resortPicker.onchange=()=>{location.hash=resortPicker.value;};
+function revealTab(tab){
+  const box=tab.getBoundingClientRect(),rail=resortPicker.getBoundingClientRect();
+  if(box.left<rail.left||box.right>rail.right)resortPicker.scrollLeft+=box.left-rail.left+(box.width-rail.width)/2;
+}
+function showTabs(area,slug){
+  const active=resortPicker.contains(document.activeElement);
+  if(resortPicker.dataset.area!==area.label){
+    resortPicker.dataset.area=area.label;
+    resortPicker.setAttribute('aria-label',area.label+'雪场');
+    resortPicker.innerHTML=[...area.children].map(option=>`<button role="tab" id="tab-${option.value}" value="${option.value}" aria-controls="resortPanel">${esc(option.textContent)}</button>`).join('');
+  }
+  for(const tab of resortPicker.children){
+    const current=tab.value===slug;
+    tab.setAttribute('aria-selected',String(current));tab.tabIndex=current?0:-1;
+  }
+  const tab=byId('tab-'+slug);byId('resortPanel').setAttribute('aria-labelledby',tab.id);
+  if(active)tab.focus({preventScroll:true});
+  revealTab(tab);return tab.textContent;
+}
+resortPicker.onclick=event=>{
+  const tab=event.target.closest('[role=tab]');
+  if(tab){revealTab(tab);location.hash=tab.value;}
+};
+resortPicker.onkeydown=event=>{
+  const tabs=[...resortPicker.children],index=tabs.indexOf(event.target);
+  const next={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:tabs.length-1}[event.key];
+  if(next==null||event.altKey||event.metaKey||event.ctrlKey)return;
+  event.preventDefault();const tab=tabs[(next+tabs.length)%tabs.length];
+  tab.focus({preventScroll:true});tab.click();
+};
+new ResizeObserver(()=>{const tab=resortPicker.querySelector('[aria-selected=true]');if(tab)revealTab(tab);}).observe(resortPicker);
 const keys = [...document.querySelectorAll('[data-key]')];
 const degrees = Math.PI/180;
 const levels = {novice:'入门',easy:'初级',intermediate:'中级',advanced:'高级',expert:'专家',unknown:'未分级',lift:'索道'};
@@ -289,8 +319,7 @@ async function load(original=false) {
   const current=++ticket;
   const hash=location.hash.slice(1),slug=places.has(hash)?hash:'wanlong',area=places.get(slug);
   regionPicker.value=area.label;
-  if(resortPicker.firstElementChild!==area||resortPicker.children.length!==1)resortPicker.replaceChildren(area);
-  resortPicker.value=slug;lastPlace.set(area.label,slug);
+  const tabName=showTabs(area,slug);lastPlace.set(area.label,slug);
   const advisory={alpine:'雪飞燕含竞赛线位。公众开放区域与预约要求请向雪场确认。',jizhou:'仅收录 1 段雪道和 1 条魔毯，并非完整场图。',panshan:'未取得索道线位，不表示现场没有上山设施。'}[slug];
   byId('advisory').hidden=!advisory;text('advisory',advisory||'');
   byId('sheet').href=`maps/${slug}.svg`;
@@ -305,7 +334,7 @@ async function load(original=false) {
   pen.clearRect(0,0,ink.width,ink.height);
   const surface=byId('surface'),terrain=surface.getContext('2d',{alpha:false});
   terrain.fillStyle=shade('mist');terrain.fillRect(0,0,surface.width,surface.height);
-  text('scale','');text('inspect','');text('catalog','');text('results','');text('totals','');text('sources','');text('name',resortPicker.selectedOptions[0].textContent);
+  text('scale','');text('inspect','');text('catalog','');text('results','');text('totals','');text('sources','');text('name',tabName);
   document.title=`${byId('name').textContent}｜${area.label} · 雪道图集`;
   try {
     if (!cache.has(slug)) {

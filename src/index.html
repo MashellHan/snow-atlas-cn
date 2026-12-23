@@ -16,12 +16,12 @@
     <h1>雪道图集</h1>
     <nav aria-label="按地区选择雪场">
       <label>地区<select id="region" autocomplete="off">REGION_OPTIONS</select></label>
-      <span aria-hidden="true">→</span>
-      <label>雪场<select id="resorts" autocomplete="off">RESORT_OPTIONS</select></label>
+      <template id="directory"><select>RESORT_OPTIONS</select></template>
+      <div id="resorts" role="tablist" aria-label="地区内雪场"></div>
     </nav>
     <button id="about" aria-haspopup="dialog">依据与限制</button>
   </header>
-  <main>
+  <main id="resortPanel" role="tabpanel" tabindex="0">
     <div class="bar">
       <div class="title" aria-live="polite"><h2 id="name">雪场地图</h2><span id="totals"></span></div>
       <div class="modes"><button id="globe" aria-pressed="true">立体</button><button id="flat" aria-pressed="false">俯视</button><a id="sheet" aria-haspopup="dialog" href="maps/wanlong.svg">高清图</a></div>
