@@ -150,7 +150,8 @@ function painter(canvas,land,ground){
     const focal=Math.max(width*.68,height*.63);
     const horizon=height*clamp(.405+look-clamp(slope,-.18,.65)*focal/height*.58,-.34,.92);
     if(!background||Math.abs(background.yaw-angle)>.001||Math.abs(background.horizon-horizon)>.5){
-      const image=document.createElement('canvas');image.width=width;image.height=height;
+      const image=background?.image||document.createElement('canvas');
+      if(!background){image.width=width;image.height=height;}
       sky(image.getContext('2d'),width,height,horizon,angle,focal);background={image,yaw:angle,horizon};
     }
     brush.drawImage(background.image,0,0);pixels.fill(0);depth.fill(3000);
@@ -170,14 +171,16 @@ function painter(canvas,land,ground){
         const woods=mask?.[offset]||0;
         const fog=Math.min(1,range/850),light=ground.light[offset];
         const ripple=Math.sin(xx*.27+yy*.14)*Math.sin(yy*.073+xx*.07);
-        const drift=outside*(19+woods*57+21*ripple)+light*48+(1-outside)*ripple*5;
+        const drift=outside*(32+woods*54+23*ripple)+light*48+(1-outside)*ripple*5;
         const glow=clamp(.58+ray-forwardY*.25,0,1)*(1-fog);
         const red=mix(202+glow*40-drift,101,fog),green=mix(217+glow*13-drift*.9,119,fog),blue=mix(238-glow*9-drift*.69,148,fog);
         const cord=range<40&&edge<12?Math.cos(edge*57)*4*(1-range/40):0;
+        const trailMark=range<85&&edge<11?Math.abs(edge+.9*Math.sin((xx+yy)*.16)-4):10;
+        const track=trailMark<.24?(trailMark<.13?-10:6)*(1-range/85):0;
         const alpha=range>1250?Math.max(0,255*(1950-range)/700):255;
         while(ceiling>row){
           const index=(--ceiling)*width+col;
-          const grain=cord+(hash(index)-.5)*(range<70?11:4);
+          const grain=cord+track+(hash(index)-.5)*(range<70?11:4);
           pixels[index]=(alpha<<24)|((blue+grain)<<16)|((green+grain)<<8)|(red+grain);
           depth[index]=range;
         }
@@ -206,10 +209,22 @@ function painter(canvas,land,ground){
         let bottom=Math.min(height,Math.floor(foot));
         while(bottom>0&&bottom>foot-span&&depth[(bottom-1)*width+column]<forward*.93)bottom--;
         if(bottom<=foot-span)continue;
-        visible.push({seed,forward,left,foot,bottom,span});
+        visible.push({seed,forward,left,foot,bottom,span,side});
       }
     }
     visible.sort((first,second)=>second.forward-first.forward);
+    brush.fillStyle='#4e608a33';
+    for(const {forward,left,foot,bottom,span,side} of visible){
+      if(forward>185||foot-bottom>3)continue;
+      const shadowX=east+forward*forwardX-side*forwardY-12;
+      const shadowY=south+forward*forwardY+side*forwardX-4;
+      const endRange=forward-12*forwardX-4*forwardY;
+      if(endRange<4)continue;
+      const endX=width*.5+(side+12*forwardY-4*forwardX)*focal/endRange;
+      const endY=horizon+(eye-land.elevation(shadowX,shadowY))*focal/endRange;
+      brush.beginPath();brush.moveTo(left,foot);brush.lineTo(mix(left,endX,.35)-span*.12,mix(foot,endY,.35));
+      brush.lineTo(endX,endY);brush.lineTo(mix(left,endX,.35)+span*.12,mix(foot,endY,.35));brush.fill();
+    }
     for(const {seed,forward,left,foot,bottom,span} of visible){
       brush.globalAlpha=.96-.77*(forward/950);
       const sprite=sprites[seed%sprites.length],crop=clamp((bottom-foot+span)/span,.001,1);
@@ -245,7 +260,7 @@ export function enter(scene,ground,runs,active){
     const view=paint(path,position,turn,look,budget);
     if(playing&&performance.now()-start>37&&++slow>=3){budget=Math.max(170000,budget*.59);slow=0;}
     dialog.dataset.trees=view.trees;dialog.dataset.eye=view.eye.toFixed(2);
-    slider.value=Math.round(10000*position/path.length);
+    if(!playing||!slider.matches(':active'))slider.value=Math.round(10000*position/path.length);
     get('Altitude').textContent=`海拔约 ${Math.round(path.sample(position)[2])} m`;
     get('Distance').textContent=`${Math.round(position)} / ${Math.round(path.length)} m`;
     slider.setAttribute('aria-valuetext',get('Distance').textContent);
@@ -256,6 +271,7 @@ export function enter(scene,ground,runs,active){
   get('Exit').onclick=()=>dialog.close();
   picker.onchange=()=>{path=pathFor(runs[picker.selectedIndex]);reset();seek(0);};
   slider.oninput=()=>seek(slider.value/10000*path.length);
+  slider.onpointerdown=pause;
   get('Next').onclick=()=>seek(position+30);get('Back').onclick=()=>seek(position-30);
   get('Reset').onclick=reset;
   play.onclick=()=>{
