@@ -52,16 +52,20 @@ for(const line of csvRows('widths').slice(1)){
   const rows=references[slug]??=[];
   const ids=ways?ways.split(' ').map(Number):[];
   rows.push({name,width:+width,kind,length,drop,ids,scope,source,link,season});
-  for(const id of ids){assert(!lookup.has(id));lookup.set(id,[slug,name,scope]);}
+  const comparable=ids.length===1&&!/差异|末端|另有/.test(scope);
+  for(const id of ids){
+    assert(!lookup.has(id));
+    lookup.set(id,[slug,name,scope,comparable?width:'',comparable?kind:'',source?'Skivista 转述 L'+source:'用户改编图（非官方）',season]);
+  }
 }
 function extend(name,head,fields){
   const [header,...lines]=csvRows(name);
   writeFileSync(`site/${name}.csv`,[header+','+head,...lines.map(line=>line+','+fields(line.split(',')).join(','))].join('\r\n')+'\r\n');
 }
-extend('runs','关联资料道名（非本段宽度）,关联限制',row=>{
+extend('runs','关联资料道名（非本段宽度）,关联限制,可对照的资料道宽m（非本段）,资料口径,来源索引见widths.csv,资料雪季',row=>{
   const record=lookup.get(Number(row[14].split('/').pop()));
   const count=counts.get(row[0])||[0,0];counts.set(row[0],count);
-  if(!record)return ['',''];
+  if(!record)return Array(6).fill('');
   assert.equal(record[0],row[19]);count[0]++;if(!row[5])count[1]++;
   return record.slice(1);
 });
