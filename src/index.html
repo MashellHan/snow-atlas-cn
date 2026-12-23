@@ -60,7 +60,8 @@
     </div>
     <section id="runs" aria-labelledby="table-title">
       <div class="runhead"><h2 id="table-title">雪道参数</h2><span id="runCount"></span><select id="difficulty" aria-label="筛选雪道难度"></select><input type="search" id="findRun" aria-label="搜索线路" placeholder="雪道名或编号" autocomplete="off"></div>
-      <p id="method">均为估算。宽度指三期卫星影像中可辨雪带的有效断面均宽，并非可滑宽度；最大坡取连续 90 米。点表头排序，点行看剖面。</p>
+      <p id="method">雪带宽是卫星断面估算，最大坡取连续 90 米。整道资料仅供对照，不代表本段可滑宽度。点表头排序，点行看剖面。</p>
+      <details id="widthNotes" hidden><summary id="widthTitle"></summary><div id="widthList"></div></details>
       <div class="scrollgrid" role="region" tabindex="0" aria-label="雪道参数，左右滑动查看落差和来源">
         <table aria-describedby="method"><thead><tr id="columns"></tr></thead><tbody id="values"></tbody></table>
       </div>
@@ -80,6 +81,7 @@
     <p>平距为沿线水平长度；高差取两端海拔之差的绝对值，平均倾角为高差与平距比值的反正切，不是最陡坡度。剖面按高端至低端显示雪道，索道相反。无标记的站名以高、低端代称，不表示可上下客。</p>
     <p>相交仅指共用地图节点；邻站为雪道高端周围平距 150 米、高差 45 米以内的站点或端点，至多列三处。两者均不保证互通，不能据此穿林、跨场或进入封闭区。</p>
     <h3>数据出处</h3>
+    <p>整道参考值来自用户提供的雪如意改编图与 GitHub 社区资料 Skivista，核对日为 2026-12-24。未独立核实原始发布者。平均宽、约宽和未注明口径的宽度分开保留。<a href="widths.csv" download>下载宽度资料及引文</a></p>
     <p>非官方自制图。未核实当季开放和逐道官方参数。按线段而非整道比较：同名相接段可有不同难度；五彩龙道两段间有约 15 米缺口。跨场连接只计算本场记录。检索蓝刺头也可用迪桑特挑战之道。</p>
     <p>坡面长沿剖面约每 15 米累计三维距离。最大坡为顺线每 1 米起算、水平连续 90 米的最大净下降倾角，短段不算；并非瞬时陡坡。坡度百分比 = tan(倾角) × 100。相对平均坡的微小反差可能来自格网和取整。</p>
     <p>雪带均宽来自 2026 年 11–12 月分场选取的 Sentinel-2 光谱及雪分类，像元 10–20 米。每隔 40 米横切，去除交汇、雪边不清或三期不一致处。至少 3 个合格断面，求均值并取整至 10 米。仅代表样本，边缘可能偏差数十米。缺数不代表窄。</p>

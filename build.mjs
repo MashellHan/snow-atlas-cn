@@ -42,7 +42,32 @@ const regions=JSON.parse(readFileSync('geo/regions.json','utf8'));
 mkdirSync('qa',{recursive:true});
 cpSync('assets','site',{recursive:true});
 mkdirSync('site/data',{recursive:true});
-for(const csv of ['runs','sections','coverage'])copyFileSync(`layers/${csv}.csv`,`site/${csv}.csv`);
+for(const csv of ['sections','widths'])copyFileSync(`layers/${csv}.csv`,`site/${csv}.csv`);
+const csvRows=name=>readFileSync(`layers/${name}.csv`,'utf8').trimEnd().split(/\r?\n/);
+const references={},lookup=new Map(),counts=new Map();
+for(const line of csvRows('widths').slice(1)){
+  const [slug,name,width,kind,length,drop,ways,scope,source,link,season]=line.split(',');
+  assert(season&&Number.isInteger(+width)&&+width>0&&/^(均宽|约宽|宽度)$/.test(kind));
+  assert(slug==='xueruyi'?!source&&!link:/^\d+$/.test(source)&&/^https:\/\//.test(link));
+  const rows=references[slug]??=[];
+  const ids=ways?ways.split(' ').map(Number):[];
+  rows.push({name,width:+width,kind,length,drop,ids,scope,source,link,season});
+  for(const id of ids){assert(!lookup.has(id));lookup.set(id,[slug,name,scope]);}
+}
+function extend(name,head,fields){
+  const [header,...lines]=csvRows(name);
+  writeFileSync(`site/${name}.csv`,[header+','+head,...lines.map(line=>line+','+fields(line.split(',')).join(','))].join('\r\n')+'\r\n');
+}
+extend('runs','关联资料道名（非本段宽度）,关联限制',row=>{
+  const record=lookup.get(Number(row[14].split('/').pop()));
+  const count=counts.get(row[0])||[0,0];counts.set(row[0],count);
+  if(!record)return ['',''];
+  assert.equal(record[0],row[19]);count[0]++;if(!row[5])count[1]++;
+  return record.slice(1);
+});
+extend('coverage','有资料关联段,缺雪带但有关联段,两类均缺段',row=>{
+  const [linked,added]=counts.get(row[0]);return [linked,added,+row[1]-row[2]-added];
+});
 for(const filename of readdirSync('assets/maps').filter(name=>name.endsWith('.json'))){
   const raw=readFileSync('site/maps/'+filename);
   const original=JSON.parse(raw),slug=original.slug;
@@ -55,7 +80,12 @@ for(const filename of readdirSync('assets/maps').filter(name=>name.endsWith('.js
   assert.deepEqual(JSON.parse(JSON.stringify(test)),original);
   files[slug]=`data/${slug}.${sha(encoded).slice(0,16)}.json`;
   manifest[slug]=[files[slug],'sha256-'+createHash('sha256').update(raw).digest('base64')];
-  const detail=readFileSync(`layers/${slug}.json`),data=JSON.parse(detail);
+  let detail=readFileSync(`layers/${slug}.json`);
+  const data=JSON.parse(detail);
+  if(references[slug]){
+    for(const row of references[slug])for(const id of row.ids)assert(data.metrics[id]);
+    detail=Buffer.from(JSON.stringify({...data,references:references[slug]}));
+  }
   assert.equal(slug,data.slug);
   assert.deepEqual(Object.keys(data.metrics).sort(),original.routes.slice(0,original.count).map(item=>String(item.id)).sort());
   assert.equal(Buffer.from(data.wood,'base64').length,Math.ceil(original.size**2/8));

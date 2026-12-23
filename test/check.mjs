@@ -13,6 +13,17 @@ const groups=Object.entries(regions).flatMap(([name,items])=>items.map(item=>[ty
 assert.deepEqual(Object.values(regions).map(items=>items.length),[8,9,6,9,7]);
 assert.deepEqual(groups.map(([slug])=>slug).sort(),Object.keys(files).sort());
 const runs=csv('runs'),sections=csv('sections'),coverage=csv('coverage');
+const widthsByRun=csv('widths');
+assert.equal(widthsByRun.length,129);
+assert.equal(new Set(widthsByRun.map(row=>row[0])).size,13);
+assert.equal(runs.filter(row=>row[20]).length,126);
+assert.equal(runs.filter(row=>!row[5]&&row[20]).length,101);
+assert.equal(runs.filter(row=>!row[5]&&!row[20]).length,602);
+assert.equal(coverage.reduce((sum,row)=>sum+Number(row[16]),0),602);
+assert.equal(widthsByRun.filter(row=>row[0]==='xueruyi').length,23);
+assert.equal(widthsByRun.find(row=>row[0]==='xueruyi'&&row[1]==='C2')[2],'45');
+assert.equal(widthsByRun.find(row=>row[0]==='wanlong')[1],'大奔头');
+assert(runs.filter(row=>row[0]==='蓟州').every(row=>!row[20]));
 const seen=new Set(),ids=new Set();
 const paired=runInNewContext(read('src/runs.js')+'\npaired');
 let count=0,peaks=0,widths=0,forest=0,observations=0;
@@ -21,6 +32,11 @@ assert.doesNotMatch(read('site/index.html'),/<script[^>]*src=|<link[^>]+styleshe
 for(const [slug,compressed] of Object.entries(files)){
   const scene=json(`assets/maps/${slug}.json`),extra=json('site/'+layers[slug]);
   const {size,mid,step,routes,short}=scene;
+  for(const ref of extra.references||[]){
+    assert(ref.width>0&&ref.width<=200);
+    assert.equal(ref.source==='',slug==='xueruyi');
+    for(const id of ref.ids)assert(runs.some(row=>row[19]===slug&&row[20]===ref.name&&row[14].endsWith('/'+id)));
+  }
   const region=groups.find(([key])=>key===slug)[1];
   assert.equal(scene.region||'崇礼',region);
   assert(scene.count>0&&scene.bounds[1]>scene.bounds[0]);
