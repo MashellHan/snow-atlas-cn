@@ -54,6 +54,7 @@ async function loadDetails(target){
     if(data.slug!==target.slug||target.routes.slice(0,target.count).some(item=>!data.metrics[item.id]))throw Error('线位不匹配');
     ground.setDetail(data);
     target.detail=data;
+    window.dispatchEvent(new Event('skiDetail'));
     requestDraw();
   }catch(error){
     if(target!==scene||controller!==detailRequest)return;

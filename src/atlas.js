@@ -286,6 +286,7 @@ function mode(flat) {
 }
 
 async function load(original=false) {
+  byId('skiView')?.close();byId('ride').disabled=true;
   const current=++ticket;
   const hash=location.hash.slice(1),slug=places.has(hash)?hash:'wanlong',area=places.get(slug);
   regionPicker.value=area.label;
@@ -329,6 +330,7 @@ async function load(original=false) {
     if (byId('notes').open) showSources();
     clearFilters();resize(false);mode(camera.flat);catalog();byId('catalog').scrollTop=0;
     byId('status').hidden=true;
+    byId('ride').disabled=false;
     const target=scene;
     let queued=true;
     const enhance=()=>{if(queued&&current===ticket)loadDetails(target);queued=false;};
@@ -413,6 +415,24 @@ document.querySelector('aside').addEventListener('click',event=>{
   const row=event.target.closest('[data-route]');
   if (row&&scene) select(scene.routes.find(item=>item.id===Number(row.dataset.route)));
 });
+let retries=0;
+byId('ride').onclick=async()=>{
+  if(!scene)return;
+  const current=ticket,button=byId('ride');
+  button.disabled=true;button.textContent='加载中';
+  try{
+    const module=await import('RIDE_MODULE'+(retries?'?v='+retries:''));
+    if(ticket!==current)return;
+    const runs=scene.routes.slice(0,scene.count);
+    const active=selected&&!isLift(selected)?selected:visible.filter(item=>!isLift(item)).sort((first,second)=>second.length-first.length)[0]||runs[0];
+    module.enter(scene,ground,runs,active);
+  }catch(error){
+    retries++;
+    if(ticket===current)text('hint','沉浸画面未能载入，请重新点「沉浸」。');
+  }finally{
+    button.textContent='沉浸';button.disabled=!scene;
+  }
+};
 let ratioLast;
 setupRuns();setupViewer();
 new ResizeObserver(()=>resize()).observe(frame);

@@ -149,6 +149,23 @@ async function test(frame) {
     get('about').click();assert(get('notes').open && get('sources').textContent.includes(data.name),'出处');
     assert(get('sources').querySelector('[download]').href.endsWith('/maps/'+slug+'.json')&&get('notes').textContent.includes('ODbL 1.0'),'数据授权');
     assert(get('notes').scrollWidth<=get('notes').clientWidth+1,'弹窗');get('notes').close();
+    doc.querySelector('.row').click();get('ride').focus({preventScroll:true});get('ride').click();
+    await new Promise((resolve,reject)=>{
+      const timeout=setTimeout(()=>reject(Error(slug+' 沉浸加载失败')),6000);
+      const observer=new MutationObserver(()=>{
+        if(get('skiView')?.dataset.eye){clearTimeout(timeout);observer.disconnect();resolve();}
+      });
+      observer.observe(doc.body,{subtree:true,childList:true,attributes:true});
+    });
+    const ride=get('skiView'),slider=get('skiSeek');
+    assert(ride.open&&ride.scrollWidth<=ride.clientWidth+1&&ride.scrollHeight<=ride.clientHeight+1,'沉浸溢出');
+    assert(get('skiRoute').options.length===data.count&&get('skiRoute').value===String(data.routes[0].id),'沉浸串场');
+    assert(get('skiPlay').textContent==='播放'&&canvasStats(ride.querySelector('canvas')).colors>20,'沉浸首帧');
+    slider.value=10000;slider.dispatchEvent(new win.Event('input'));
+    await new Promise(resolve=>win.requestAnimationFrame(()=>win.requestAnimationFrame(resolve)));
+    assert(get('skiPlay').textContent==='重播'&&get('skiAltitude').textContent.includes(data.routes[0].points.at(-1)[2]),'终点海拔');
+    const exited=new Promise(resolve=>ride.addEventListener('close',resolve,{once:true}));get('skiExit').click();await exited;
+    assert(!get('skiView')&&doc.activeElement===get('ride')&&get('inspect').querySelector('h3').textContent===data.routes[0].name,'漫游退出恢复');
     checks.push({slug,width,rows:rows.length,sheet:[image.naturalWidth,image.naturalHeight],terrain:stats.hash,overflow:doc.documentElement.scrollWidth-doc.documentElement.clientWidth});
     note(`${width} ${data.short} ${rows.length} 项 ✓`);
   }

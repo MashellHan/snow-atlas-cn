@@ -1,0 +1,24 @@
+html:has(#skiView[open]){overflow:hidden}
+#skiView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#293c53;color:white;isolation:isolate;touch-action:manipulation;font-family:var(--body);font-size:15px}
+#skiView canvas{touch-action:none;cursor:grab}
+#skiView canvas:active{cursor:grabbing}
+#skiView :focus-visible{outline:3px solid #ffdf95;outline-offset:-3px}
+#skiView button,#skiView select{font:inherit;color:white;min-height:44px;background:#102234a6;border:1px solid #ffffff52;border-radius:7px;white-space:nowrap}
+#skiView button:hover{background:#19344d}
+#skiView option{color:var(--ink);background:white}
+#skiView select{max-width:100%;min-width:0;padding:0 8px;font-size:16px;text-overflow:ellipsis}
+#skiView .skybar,#skiView .controls{position:absolute;left:0;right:0;display:flex;align-items:center;gap:12px;padding-inline:max(4%,env(safe-area-inset-left),env(safe-area-inset-right))}
+#skiView .skybar{top:0;padding-top:max(20px,env(safe-area-inset-top));padding-bottom:48px;background:linear-gradient(#112137af,transparent);pointer-events:none}
+#skiView .skybar>*{pointer-events:auto}
+#skiView strong{font-size:18px;text-shadow:0 1px 5px #142430}
+#skiExit{margin-left:auto}
+#skiView .controls{bottom:0;flex-direction:column;align-items:stretch;padding-top:60px;padding-bottom:max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#102234b8 36%,#102234e8);pointer-events:none}
+#skiView .controls>*{pointer-events:auto}
+#skiView .progress,#skiView .transport{display:flex;align-items:center;gap:10px}
+#skiView .progress{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 3px #123}
+#skiSeek{flex:1;min-width:44px;margin:0;height:38px;accent-color:#ffe0ab;cursor:ew-resize}
+#skiView #skiPlay{color:#142d40;background:#ffebc6;min-width:84px;font-weight:700}
+#skiView small{font-size:13px;color:#e4ecf4;line-height:1.5}
+#skiView .transport span{margin-left:auto;font-size:14px}
+@media(max-width:620px){#skiView .skybar,#skiView .controls{gap:6px;padding-inline:12px}#skiView strong{font-size:15px;max-width:5em;line-height:1.2;flex:none}#skiView .transport{gap:6px;justify-content:space-between}#skiView .transport span{display:none}#skiView button{padding:0 8px;font-size:14px}#skiView #skiPlay{min-width:57px}#skiView .progress{font-size:12px;gap:6px}#skiView small{font-size:11px}}
+@media(max-height:500px){#skiView .skybar{padding-top:5px;padding-bottom:10px}#skiView .controls{gap:2px;padding-top:16px;padding-bottom:5px}#skiSeek{height:26px}#skiView small{font-size:11px}}
