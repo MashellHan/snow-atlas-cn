@@ -326,7 +326,7 @@ async function load(original=false) {
   byId('sheet').href=`maps/${slug}.svg`;
   if(byId('viewer').open)byId('viewer').close();
   detailRequest?.abort();ordering='';
-  byId('widthNotes').open=false;byId('widthNotes').hidden=true;text('widthList','');
+  byId('notes').open=false;byId('widthNotes').hidden=true;text('widthList','');
   for(const key of ['values','columns','gaps','runCount','difficulty'])text(key,'');
   byId('findRun').value='';
   byId('status').hidden=false;text('status','正在读取山地高程…');
@@ -438,7 +438,7 @@ byId('in').onclick=()=>magnify(1.4);
 byId('out').onclick=()=>magnify(1/1.4);
 byId('lifts').onclick=()=>{if (scene) {showLifts=!showLifts;catalog();}};
 byId('labels').onclick=()=>{labels=!labels;pressed('labels',labels);requestDraw(false);};
-byId('about').onclick=()=>{if (scene) showSources();byId('notes').showModal();};
+byId('notes').ontoggle=()=>{if(scene&&byId('notes').open)showSources();};
 byId('query').oninput=()=>{if (scene) {catalog();fit(selected);}};
 for (const key of keys) key.onclick=()=>{if (scene) {filter=key.dataset.key;catalog();fit(selected);}};
 document.querySelector('aside').addEventListener('click',event=>{

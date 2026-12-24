@@ -19,7 +19,6 @@
       <template id="directory"><select>RESORT_OPTIONS</select></template>
       <div id="resorts" role="tablist" aria-label="地区内雪场"></div>
     </nav>
-    <button id="about" aria-haspopup="dialog">依据与限制</button>
   </header>
   <main id="resortPanel" role="tabpanel" tabindex="0">
     <div class="bar">
@@ -60,27 +59,26 @@
     </div>
     <section id="runs" aria-labelledby="table-title">
       <div class="runhead"><h2 id="table-title">雪道参数</h2><span id="runCount"></span><select id="difficulty" aria-label="筛选雪道难度"></select><input type="search" id="findRun" aria-label="搜索线路" placeholder="雪道名或编号" autocomplete="off"></div>
-      <p id="method">雪带宽是卫星断面估算，最大坡取连续 90 米。整道资料仅供对照，不代表本段可滑宽度。点表头排序，点行看剖面。</p>
-      <details id="widthNotes" hidden><summary id="widthTitle"></summary><div id="widthList"></div></details>
+      <p id="method">雪带宽为卫星估算，资料宽非本段实测。点表头排序，点行看剖面。</p>
       <div class="scrollgrid" role="region" tabindex="0" aria-label="雪道参数，左右滑动查看落差和来源">
         <table aria-describedby="method"><thead><tr id="columns"></tr></thead><tbody id="values"></tbody></table>
       </div>
-      <div class="runfoot"><span id="gaps" role="status"></span><button id="methodLink">数据口径与来源</button><a href="runs.csv" download>下载各场雪道表</a></div>
+      <div class="runfoot"><span id="gaps" role="status"></span><a href="runs.csv" download>下载各场雪道表</a></div>
     </section>
     <footer><strong>非实时，不能用于滑行导航。</strong><span>2026-12-23 数据快照。名称、难度取自开放地图；开放情况以现场为准。</span><a href="https://github.com/MashellHan/snow-atlas-cn" rel="noopener" target="_blank">GitHub 源码 ↗</a></footer>
     <noscript><p>交互地图需要 JavaScript。可直接打开各场高清平面索引图：</p>
       SHEET_LINKS
     </noscript>
-  </main>
-  <dialog id="notes" aria-labelledby="notes-title">
-    <div class="dialogtop"><h2 id="notes-title">依据与限制</h2><form method="dialog"><button>关闭</button></form></div>
+  <details id="notes">
+    <summary>资料与出处</summary>
     <div id="sources"></div>
+    <section id="widthNotes" hidden aria-labelledby="widthTitle"><h3 id="widthTitle"></h3><div id="widthList"></div></section>
     <h3>如何读图</h3>
     <p>ATLAS_TOTALS。按开放地图的独立线段计，同名分段用〔 〕区分，不等于雪场公布的雪道总数。高清图的圆点编号仅为本图索引。黑线为专家级，虚线为索道或魔毯，方框为站点或端点。初级筛选包含入门。</p>
     <p>高程来自约 30 米格网的地表模型，非雪面测量。立体视图垂直放大 1.25 倍，线路置顶便于看清，可能透过山脊显示。俯视可核对平面走向。等高距 50 米；比例尺仅指画面横向平距。</p>
     <p>平距为沿线水平长度；高差取两端海拔之差的绝对值，平均倾角为高差与平距比值的反正切，不是最陡坡度。剖面按高端至低端显示雪道，索道相反。无标记的站名以高、低端代称，不表示可上下客。</p>
     <p>相交仅指共用地图节点；邻站为雪道高端周围平距 150 米、高差 45 米以内的站点或端点，至多列三处。两者均不保证互通，不能据此穿林、跨场或进入封闭区。</p>
-    <h3>数据出处</h3>
+    <h3>依据与限制</h3>
     <p>整道参考值来自用户提供的雪如意改编图与 GitHub 社区资料 Skivista，核对日为 2026-12-24。未独立核实原始发布者。平均宽、约宽和未注明口径的宽度分开保留。<a href="widths.csv" download>下载宽度资料及引文</a></p>
     <p>非官方自制图。未核实当季开放和逐道官方参数。按线段而非整道比较：同名相接段可有不同难度；五彩龙道两段间有约 15 米缺口。跨场连接只计算本场记录。检索蓝刺头也可用迪桑特挑战之道。</p>
     <p>坡面长沿剖面约每 15 米累计三维距离。最大坡为顺线每 1 米起算、水平连续 90 米的最大净下降倾角，短段不算；并非瞬时陡坡。坡度百分比 = tan(倾角) × 100。相对平均坡的微小反差可能来自格网和取整。</p>
@@ -90,7 +88,8 @@
     <p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 贡献者</a>，线网衍生数据按 <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> 提供。<a href="https://download.geofabrik.de/asia/china.html">京津冀、吉林、新疆提取包</a>（2026-12-22 21:21 UTC）；场区归属及站点交叉参考 <a href="https://openskimap.org/">OpenSkiMap</a>（12 月 23 日）。</p>
     <p><a href="https://registry.opendata.aws/copernicus-dem/">Copernicus DEM GLO-30</a>，双线性插值，原地形可能早于雪场建设。<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM">产品与许可</a>。</p>
     <p lang="en">Contains modified Copernicus DEM data. Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</p>
-  </dialog>
+  </details>
+  </main>
   <dialog id="viewer" aria-labelledby="sheetTitle">
     <div class="dialogtop"><h2 id="sheetTitle">高清图</h2><button id="dismiss" autofocus>关闭</button></div>
     <div id="stage" tabindex="0" aria-label="高清雪道图。双指或滚轮缩放，拖动或方向键平移。"><img id="plate" draggable="false" alt=""><span id="imageState" role="status"></span></div>
