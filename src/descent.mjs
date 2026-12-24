@@ -50,12 +50,21 @@ export function viewpoint(path,land,at){
 }
 
 const angleDelta=angle=>Math.atan2(Math.sin(angle),Math.cos(angle));
-export function advance(path,land,previous,elapsed,reduced){
+export function advance(path,land,previous,elapsed,reduced,multiplier=1){
   const seconds=clamp(elapsed,0,.05);
   if(!seconds)return previous;
   const ahead=viewpoint(path,land,Math.min(path.length,previous.position+12));
   const turn=Math.abs(angleDelta(ahead.yaw-previous.yaw));
-  const cruise=(reduced?2.2:4.6)/Math.max(1,turn*2.7);
+  const base=reduced?2.2:4.6,factor=clamp(multiplier,.5,reduced?1:2);
+  let cruise=base*factor/Math.max(1,turn*2.7*Math.max(1,factor));
+  if(factor>1){
+    for(const distance of [18,24,30,36,42,48]){
+      const future=viewpoint(path,land,Math.min(path.length,previous.position+distance));
+      const bend=Math.abs(angleDelta(future.yaw-previous.yaw));
+      const limit=base/Math.max(1/factor,bend*2.7);
+      cruise=Math.min(cruise,Math.sqrt(limit*limit+2.8*(distance-15)));
+    }
+  }
   const change=1.4*seconds,brakingSpeed=Math.sqrt(2.8*(path.length-previous.position));
   const target=Math.min(cruise,Math.max(0,brakingSpeed-change));
   const speed=previous.speed+clamp(target-previous.speed,-change,change);
@@ -529,26 +538,41 @@ export function enter(scene,ground,runs,active){
     <canvas tabindex="0" aria-label="雪道视角，拖动环视。左右键穿梭，空格播放，回车回正，退出按 Esc。"></canvas>
     <div class="skybar"><strong></strong><select id="skiRoute" aria-label="漫游雪道"></select><button id="skiExit" autofocus>退出</button></div>
     <div class="controls"><div class="progress"><span id="skiAltitude"></span><input id="skiSeek" type="range" min="0" max="10000" value="0" aria-label="漫游进度"><span id="skiDistance"></span></div>
-    <div class="transport"><button id="skiBack">退 30 米</button><button id="skiPlay">播放</button><button id="skiNext">进 30 米</button><button id="skiReset">回正</button><span>拖动暂停环视 · 方向键分段 · 空格播放</span></div>
-    <small>地形与防护设施均为模拟，非实拍，不可用于导航或安全判断。　© OSM 贡献者 / Copernicus / ESA</small></div>`;
+    <div class="transport"><button id="skiBack">退 30 米</button><button id="skiPlay">播放</button><button id="skiNext">进 30 米</button><button id="skiReset">回正</button>
+      <div class="pace" role="radiogroup" aria-label="巡航速度"><span id="skiSpeed">速度</span>
+        ${[.5,1,1.5,2].map(value=>`<label><input type="radio" name="skiPace" value="${value}" ${value===1?'checked':''}><span>${value}×</span></label>`).join('')}
+      </div><span>拖动暂停环视 · 方向键分段 · 空格播放</span></div>
+    <small>地形与防护设施为模拟，非实拍。勿据此导航或判断安全。 <span>© OSM 贡献者 / Copernicus / ESA</span></small></div>`;
   const get=key=>dialog.querySelector('#ski'+key),canvas=dialog.querySelector('canvas');
   dialog.querySelector('strong').textContent=scene.short;
   const picker=get('Route'),slider=get('Seek'),play=get('Play');
   for(const route of runs)picker.add(new Option(`${route.index} · ${route.name}`,route.id,false,route===active));
   const land=terrain(scene),paint=painter(canvas,land,ground,runs);
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const speeds=dialog.querySelectorAll('input[name="skiPace"]');
+  let multiplier=1;
+  for(const radio of speeds)radio.onchange=()=>{multiplier=Number(radio.value);};
+  function syncMotion(){
+    if(motion.matches&&multiplier>1)multiplier=1;
+    for(const radio of speeds){
+      radio.disabled=motion.matches&&Number(radio.value)>1;
+      radio.checked=Number(radio.value)===multiplier;
+    }
+    get('Speed').textContent=motion.matches?'减弱动态':'速度';
+    pause();
+  }
   let path=pathFor(active),camera=viewpoint(path,land,0),turn=0,look=0,playing=false,frame=0,last=0,drag,scrubbing=false;
   let budget=navigator.hardwareConcurrency<=4?300000:760000,slow=0;
   function pause(){
     playing=false;camera.speed=camera.yawRate=0;
     play.textContent=camera.position===path.length?'重播':'播放';
-    play.setAttribute('aria-label',play.textContent+(motion.matches?'（减速）':'（慢速）'));
+    play.setAttribute('aria-label',play.textContent+(motion.matches?'（减弱动态）':''));
   }
   function request(){if(!frame&&dialog.open)frame=requestAnimationFrame(draw);}
   function draw(now){
     frame=0;if(!dialog.open)return;
     const elapsed=now-last;
-    if(playing){camera=advance(path,land,camera,elapsed/1000,motion.matches);last=now;}
+    if(playing){camera=advance(path,land,camera,elapsed/1000,motion.matches,multiplier);last=now;}
     const {position}=camera;
     if(position===path.length)pause();
     const start=performance.now();
@@ -609,13 +633,13 @@ export function enter(scene,ground,runs,active){
   const refresh=()=>request();
   dialog.onclose=()=>{
     cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener('visibilitychange',onHide);
-    motion.removeEventListener('change',pause);window.removeEventListener('pagehide',pause);
+    motion.removeEventListener('change',syncMotion);window.removeEventListener('pagehide',pause);
     window.removeEventListener('skiDetail',refresh);dialog.remove();
     if(location.hash===initialHash){
       document.getElementById('ride').focus({preventScroll:true});window.scrollTo(0,scroll);
     }
   };
   document.body.append(dialog);dialog.showModal();observer.observe(canvas);
-  pause();motion.addEventListener('change',pause);window.addEventListener('pagehide',pause);
+  syncMotion();motion.addEventListener('change',syncMotion);window.addEventListener('pagehide',pause);
   document.addEventListener('visibilitychange',onHide);window.addEventListener('skiDetail',refresh);request();
 }
