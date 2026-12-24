@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {pathFor,terrain,viewpoint,stands,advance,corridor} from '../src/descent.mjs';
+import {pathFor,terrain,viewpoint,stands,advance,corridor,protection} from '../src/descent.mjs';
 
 const read=path=>JSON.parse(readFileSync(path));
 const {files,layers}=read('qa/roundtrip.json');
@@ -10,13 +10,29 @@ const [,name,digest]=html.match(/import\(["']\.\/(data\/ride\.([a-f0-9]{16})\.js
 const source=readFileSync('site/'+name);
 assert.equal(createHash('sha256').update(source).digest('hex').slice(0,16),digest);
 assert(!source.includes('RIDE_STYLE')&&!html.includes('RIDE_MODULE'));
-let count=0,samples=0,snowSamples=0;
+const crossing=[{id:1,points:[[-250,0],[250,0]]},{id:2,points:[[0,-250],[0,250]]}];
+const flat={elevation:()=>1000};
+const fences=protection(crossing,flat);
+assert.deepEqual(fences,protection(crossing,flat));
+assert(fences.some(panel=>panel.rail)&&fences.some(panel=>!panel.rail));
+for(const {from,to} of fences){
+  for(const axis of [0,1])assert(Math.min(Math.abs(from[axis]),Math.abs(to[axis]))>=13&&from[axis]*to[axis]>0);
+}
+let count=0,samples=0,snowSamples=0,panelCount=0;
 for(const slug of Object.keys(files)){
   const scene=read(`assets/maps/${slug}.json`),wood=Buffer.from(read('site/'+layers[slug]).wood,'base64');
   scene.grid=new Uint16Array(Uint8Array.from(Buffer.from(scene.grid,'base64')).buffer);
   const land=terrain(scene),mask=Uint8Array.from(scene.grid,(_,index)=>wood[index>>3]>>(index&7)&1);
   const trees=stands(land,mask);
   assert(trees.every(tree=>mask[tree.seed]&&Number.isFinite(tree.base)));
+  assert(trees.every(tree=>tree.height>=16&&tree.height<=24&&tree.density>=4&&tree.density<=9));
+  const panels=protection(scene.routes.slice(0,scene.count),land);
+  assert(panels.some(panel=>panel.first)&&panels.some(panel=>panel.rail)&&panels.some(panel=>!panel.rail));
+  for(const {from,to} of panels){
+    const span=Math.hypot(to[0]-from[0],to[1]-from[1]);
+    assert(span>=2.5&&span<=6);
+    panelCount++;
+  }
   for(const route of scene.routes){
     if(route.level==='lift'){assert.throws(()=>pathFor(route));continue;}
     count++;
@@ -56,7 +72,7 @@ for(const slug of Object.keys(files)){
     }
   }
 }
-assert.equal(count,754);console.log({count,samples,snowSamples});
+assert.equal(count,754);console.log({count,samples,snowSamples,panelCount});
 
 for(const [slug,number,centre] of [['wanlong',3,660],['jikepulin',56,217],['alpine',13,3546],['jiangjunshan',18,1592]]){
   const scene=read(`assets/maps/${slug}.json`);
