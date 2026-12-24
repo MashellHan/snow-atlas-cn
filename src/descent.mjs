@@ -56,9 +56,10 @@ export function advance(path,land,previous,elapsed,reduced){
   const ahead=viewpoint(path,land,Math.min(path.length,previous.position+12));
   const turn=Math.abs(angleDelta(ahead.yaw-previous.yaw));
   const cruise=(reduced?2.2:4.6)/Math.max(1,turn*2.7);
-  const target=Math.min(cruise,Math.sqrt(2.8*(path.length-previous.position)));
-  const speed=previous.speed+clamp(target-previous.speed,-1.4*seconds,1.4*seconds);
-  const position=Math.min(path.length,previous.position+(previous.speed+speed)*seconds*.5);
+  const change=1.4*seconds,brakingSpeed=Math.sqrt(2.8*(path.length-previous.position));
+  const target=Math.min(cruise,Math.max(0,brakingSpeed-change));
+  const speed=previous.speed+clamp(target-previous.speed,-change,change);
+  const position=brakingSpeed<=change?path.length:Math.min(path.length,previous.position+(previous.speed+speed)*seconds*.5);
   const view=viewpoint(path,land,position);
   const limit=reduced ? .1 : .2,rate=clamp(angleDelta(view.yaw-previous.yaw)*2.4,-limit,limit);
   const yawRate=previous.yawRate+clamp(rate-previous.yawRate,-.44*seconds,.44*seconds);
