@@ -176,6 +176,23 @@ async function test(frame) {
     assert(ride.open&&ride.scrollWidth<=ride.clientWidth+1&&ride.scrollHeight<=ride.clientHeight+1,'沉浸溢出');
     assert(get('skiRoute').options.length===data.count&&get('skiRoute').value===String(data.routes[0].id),'沉浸串场');
     assert(get('skiPlay').textContent==='播放'&&canvasStats(ride.querySelector('canvas')).colors>20,'沉浸首帧');
+    if(slug==='wanlong'){
+      const tick=()=>new Promise(resolve=>win.requestAnimationFrame(resolve));
+      const canvas=ride.querySelector('canvas'),initial=canvasStats(canvas).hash;
+      await tick();assert(slider.value==='0'&&canvasStats(canvas).hash===initial,'未经操作移动');
+      get('skiNext').click();await tick();assert(get('skiDistance').textContent.startsWith('30 /'),'定点前移');
+      get('skiBack').click();await tick();assert(slider.value==='0','定点退回');
+      get('skiPlay').click();
+      for(let index=0;index<45;index++)await tick();
+      assert(get('skiPlay').textContent==='暂停'&&ride.dataset.eye&&canvasStats(canvas).hash!==initial,'播放未推进');
+      get('skiPlay').click();const stopped=slider.value;await tick();await tick();
+      assert(slider.value===stopped&&get('skiPlay').textContent==='播放','暂停漂移');
+      slider.dispatchEvent(new win.PointerEvent('pointerdown'));slider.value=6500;slider.dispatchEvent(new win.Event('input'));
+      const fixed=canvasStats(canvas).hash;await tick();assert(canvasStats(canvas).hash===fixed,'拖动中画面突跳');
+      slider.dispatchEvent(new win.PointerEvent('pointerup'));await tick();
+      assert(slider.value==='6500'&&canvasStats(canvas).hash!==fixed,'松手未换景');
+      get('skiPlay').click();get('skiReset').click();await tick();assert(get('skiPlay').textContent==='播放','回正未暂停');
+    }
     slider.value=10000;slider.dispatchEvent(new win.Event('input'));
     await new Promise(resolve=>win.requestAnimationFrame(()=>win.requestAnimationFrame(resolve)));
     assert(get('skiPlay').textContent==='重播'&&get('skiAltitude').textContent.includes(data.routes[0].points.at(-1)[2]),'终点海拔');

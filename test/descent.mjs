@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {pathFor,terrain,viewpoint,stands,advance} from '../src/descent.mjs';
+import {pathFor,terrain,viewpoint,stands,advance,corridor} from '../src/descent.mjs';
 
 const read=path=>JSON.parse(readFileSync(path));
 const {files,layers}=read('qa/roundtrip.json');
@@ -10,7 +10,7 @@ const [,name,digest]=html.match(/import\(["']\.\/(data\/ride\.([a-f0-9]{16})\.js
 const source=readFileSync('site/'+name);
 assert.equal(createHash('sha256').update(source).digest('hex').slice(0,16),digest);
 assert(!source.includes('RIDE_STYLE')&&!html.includes('RIDE_MODULE'));
-let count=0,samples=0;
+let count=0,samples=0,snowSamples=0;
 for(const slug of Object.keys(files)){
   const scene=read(`assets/maps/${slug}.json`),wood=Buffer.from(read('site/'+layers[slug]).wood,'base64');
   scene.grid=new Uint16Array(Uint8Array.from(Buffer.from(scene.grid,'base64')).buffer);
@@ -24,6 +24,26 @@ for(const slug of Object.keys(files)){
     assert.deepEqual(path.sample(-10),route.points[0]);
     assert.deepEqual(path.sample(path.length+10),route.points.at(-1));
     assert(path.sample(0)[2]>=path.sample(path.length)[2]);
+    const surface={},snow=corridor(path,land);
+    for(let index=0;index<=Math.ceil(path.length/2);index++){
+      const [east,south]=path.sample(Math.min(index*2,path.length));
+      const level=land.elevation(east,south),base=snow(east,south,level,surface);
+      assert(Math.abs(base-level)<=1.633&&Math.abs(surface.edge)<8&&surface.distance<8,`${slug} ${route.name} @ ${index*2} m`);
+      assert(Math.abs(snow(east,south,level+1.78,surface)-base-1.78)<1e-6);
+      snowSamples++;
+    }
+    assert.equal(snow(land.west-1,land.north,500,surface),500);
+    if(slug==='beidahu'&&['D10','D27'].includes(route.name)){
+      const centre=route.name==='D10'?545:46;
+      for(const at of [centre-.1,centre]){
+        const [east,south]=path.sample(at),[nextX,nextY]=path.sample(at+.01);
+        const angle=Math.atan2(nextY-south,nextX-east);
+        for(const offset of [-4.3,0,4.3]){
+          snow(east-offset*Math.sin(angle),south+offset*Math.cos(angle),0,surface);
+          assert(Math.abs(surface.edge-offset)<.05&&surface.distance<8,`${route.name} @ ${at} m, offset ${offset}`);
+        }
+      }
+    }
     for(let index=0;index<=Math.ceil(path.length/5);index++){
       const camera=viewpoint(path,land,Math.min(index*5,path.length));
       assert(Object.values(camera).every(Number.isFinite));
@@ -36,7 +56,7 @@ for(const slug of Object.keys(files)){
     }
   }
 }
-assert.equal(count,754);console.log({count,samples});
+assert.equal(count,754);console.log({count,samples,snowSamples});
 
 for(const [slug,number,centre] of [['wanlong',3,660],['jikepulin',56,217],['alpine',13,3546],['jiangjunshan',18,1592]]){
   const scene=read(`assets/maps/${slug}.json`);
