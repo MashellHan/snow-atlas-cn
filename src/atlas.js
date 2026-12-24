@@ -326,6 +326,7 @@ async function load(original=false) {
   byId('sheet').href=`maps/${slug}.svg`;
   if(byId('viewer').open)byId('viewer').close();
   detailRequest?.abort();ordering='';
+  byId('widthNotes').open=false;byId('widthNotes').hidden=true;text('widthList','');
   for(const key of ['values','columns','gaps','runCount','difficulty'])text(key,'');
   byId('findRun').value='';
   byId('status').hidden=false;text('status','正在读取山地高程…');
@@ -352,7 +353,7 @@ async function load(original=false) {
     }
     if (ticket!==current) return;
     scene=cache.get(slug);ground=new Mountain(scene,byId('surface'));
-    if(scene.detail)ground.setDetail(scene.detail);
+    if(scene.detail){ground.setDetail(scene.detail);widthNotes();}
     text('name',scene.name);text('totals',`${scene.count} 段雪道 / ${scene.lifts} 条索道及魔毯`);
     document.title=`${scene.name}｜${area.label} · 雪道图集`;
     byId('lifts').hidden=!scene.lifts;

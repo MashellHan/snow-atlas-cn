@@ -78,7 +78,14 @@ async function test(frame) {
     assert(get('values').rows.length===data.count,'雪道表混入索道');
     const body=get('values'),firstName=body.rows[0].querySelector('span').textContent;
     assert(body.rows[0].cells[4].getBoundingClientRect().right<=width+1,'手机首屏未显示最大坡');
-    for(const [key,col] of [['slope',1],['width',2],['angle',3],['peak',4]]){
+    if(slug==='xueruyi'){
+      const ref=body.rows[0].querySelector('[data-ref]');ref.click();
+      assert(get('widthNotes').open&&get('widthList').textContent.includes('均宽 36 米')&&get('widthList').textContent.includes('用户提供'),'宽度索引');get('widthNotes').open=false;
+    }
+    for(const key of ['slope','width','angle','peak','reference']){
+      const header=doc.querySelector(`[data-order="${key}"]`);
+      if(!header&&key==='reference')continue;
+      const col=header.parentElement.cellIndex;
       const sort=()=>doc.querySelector(`[data-order="${key}"]`).click();
       for(const direction of [-1,1]){
         sort();const numbers=[...body.rows].map(row=>parseFloat(row.cells[col].innerText.replace('≈',''))).filter(Number.isFinite);
