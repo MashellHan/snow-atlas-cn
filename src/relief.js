@@ -1,5 +1,36 @@
 'use strict';
 
+function grove(seed){
+  let bits=Math.imul(seed+17,0x9e3779b1);
+  bits=Math.imul(bits^(bits>>>16),0x45d9f3b);
+  return (bits^(bits>>>16))>>>0;
+}
+
+let winterCrowns;
+function fir(variant){
+  const tile=document.createElement('canvas');tile.width=52;tile.height=88;
+  const brush=tile.getContext('2d'),layers=10+variant%6;
+  brush.fillStyle='#49515b';brush.fillRect(25,8,2,80);
+  for(let level=layers;level>0;level--){
+    const fraction=level/layers,base=65*fraction;
+    for(const side of [-1,1]){
+      const noise=grove(variant*50+level*2+side);
+      const width=side*(3+fraction*(12+variant%4*2))*(.73+(noise%28)/100);
+      const lift=6+fraction*10+noise%5;
+      for(const snow of [false,true]){
+        brush.fillStyle=snow?(side<0?'#fffaf0':'#bdcfdf'):(side<0?'#546f7c':'#284859');
+        brush.beginPath();brush.moveTo(26,base-5);
+        brush.quadraticCurveTo(26+width*.35,base+lift*.65,26+width,base+lift);
+        brush.lineTo(26+width*.68,base+lift+(snow?-1:5));
+        brush.lineTo(26+width*.5,base+lift-2);
+        brush.lineTo(26+width*.32,base+lift+(snow?-2:4));
+        brush.lineTo(26,base+lift*(snow?.45:1));brush.fill();
+      }
+    }
+  }
+  return tile;
+}
+
 class Mountain {
   constructor(scene, canvas) {
     this.canvas = canvas;
@@ -27,6 +58,16 @@ class Mountain {
     this.detail=data;
     const packed=Uint8Array.from(atob(data.wood),char=>char.charCodeAt(0));
     this.forest=Uint8Array.from(this.heights,(_,index)=>(packed[index>>3]>>(index&7))&1);
+    this.groves=[];
+    this.canopy=Float32Array.from(this.forest);
+    for(let index=this.side;index<this.forest.length-this.side;index++){
+      if(index%this.side===0||index%this.side===this.side-1)continue;
+      const seed=grove(index),neighbors=this.forest[index-1]+this.forest[index+1]+this.forest[index-this.side]+this.forest[index+this.side];
+      if(!this.forest[index])continue;
+      this.canopy[index]=.22+neighbors*.13+(seed%101)*.0026;
+      if(neighbors<3&&seed%5>neighbors)continue;
+      this.groves.push({index,seed,neighbors});
+    }
     const position=([east,south])=>{
       const along=(value,axis)=>clamp((value-this.origin[axis])/this.step+(this.side-1)/2,0,this.side-1);
       const col=along(east,0),row=along(south,1),first=Math.floor(row)*this.side+Math.floor(col);
@@ -45,6 +86,36 @@ class Mountain {
       const col=Math.round(xx*ratio),row=Math.round(yy*ratio);
       return col>=0&&col<cols&&row>=0&&row<rows&&this.depth[row*cols+col]<=altitude+10;
     };
+    if(tiltSin>.1){
+      winterCrowns??=Array.from({length:12},(_,index)=>fir(index));
+      const shade=new Path2D(),trees=[],budget=cols/ratio<550?4400:11300;
+      const density=Math.min(1,budget/this.groves.length*Math.max(1,zoom*this.step/7));
+      for(const {index,seed,neighbors} of this.groves){
+        if((seed&65535)>density*65535)continue;
+        const xx=this.screenX[index]/ratio,yy=this.screenY[index]/ratio;
+        if(!visibleAt(xx,yy,this.heights[index]))continue;
+        const repeats=neighbors>=3&&zoom*this.step>5?2+(seed%3):1;
+        const dx=(this.screenX[index+1]-this.screenX[index-1])/(2*ratio*this.step);
+        const dy=(this.screenY[index+1]-this.screenY[index-1])/(2*ratio*this.step);
+        const sx=(this.screenX[index+this.side]-this.screenX[index-this.side])/(2*ratio*this.step);
+        const sy=(this.screenY[index+this.side]-this.screenY[index-this.side])/(2*ratio*this.step);
+        for(let child=0;child<repeats;child++){
+          const bits=grove(seed+child),east=bits%11-5,south=(bits>>>8)%11-5;
+          const left=xx+east*dx+south*sx,foot=yy+east*dy+south*sy;
+          const metres=10+neighbors+(bits>>>16)%12;
+          const span=clamp(zoom*metres*tiltSin*1.75,3.2,48);
+          shade.moveTo(left-span*.2,foot);shade.lineTo(left+metres*(dx+.6*sx),foot+metres*(dy+.6*sy));shade.lineTo(left+span*.2,foot);shade.closePath();
+          trees.push({left,foot,span,bits,index});
+        }
+      }
+      ctx.fillStyle='rgba(47,74,112,.29)';ctx.fill(shade);
+      trees.sort((first,second)=>first.foot-second.foot);
+      for(const {left,foot,span,bits,index} of trees){
+        ctx.globalAlpha=clamp(.68+this.light[index]*.24+foot*ratio/rows*.13,.55,1);
+        ctx.drawImage(winterCrowns[bits%12],left-span*.32,foot-span,span*.64,span);
+      }
+      ctx.globalAlpha=1;
+    }
     for(const [index,layer] of this.features.entries()){
       ctx.strokeStyle=['#6998a6','#a39885','#756858'][index];ctx.lineWidth=index===1?clamp(zoom*5,.85,4):.8;
       for(const shape of layer){
@@ -58,23 +129,6 @@ class Mountain {
         }
         ctx.stroke(path);if(roof)ctx.translate(0,roof);
       }
-    }
-    if(tiltSin>.1){
-      const stride=Math.max(1,Math.ceil(4/(zoom*this.step)));
-      const silhouettes=[new Path2D(),new Path2D(),new Path2D()];
-      for(let row=1;row<this.side-1;row+=stride){
-        for(let col=1;col<this.side-1;col+=stride){
-          const index=row*this.side+col;
-          if(!this.forest[index])continue;
-          const xx=this.screenX[index]/ratio,yy=this.screenY[index]/ratio;
-          if(!visibleAt(xx,yy,this.heights[index]))continue;
-          const variety=(index*2654435761)>>>0;
-          const span=clamp(zoom*(11+variety%7)*tiltSin,2,25),half=span*.27;
-          const path=silhouettes[variety%3];
-          path.moveTo(xx-half,yy);path.lineTo(xx,yy-span);path.lineTo(xx+half,yy);path.closePath();
-        }
-      }
-      silhouettes.forEach((path,index)=>{ctx.fillStyle=['#2f5b54','#426f60','#547764'][index];ctx.fill(path);});
     }
     ctx.strokeStyle='#483f37';ctx.lineWidth=1.2;
     for(const point of this.towers){
@@ -96,7 +150,7 @@ class Mountain {
       this.depth = new Float32Array(cols*rows);
     }
     const {screenX,screenY,heights,side,light,depth,pixels} = this;
-    const wood=showDetails&&this.forest;
+    const wood=showDetails&&this.canopy;
     const {sine,cosine,tiltCos,tiltSin,zoom,tx,ty} = camera;
     const unit = zoom*ratio;
     pixels.fill(0xffeee9e1);
@@ -138,7 +192,8 @@ class Mountain {
           const contour=Math.abs(altitude-50*Math.round(altitude/50));
           const tint=shade+lightU*weightU+lightV*weightV+(contour<contourWidth ? .19*(1-contour/contourWidth) : 0);
           const leaf=start+weightU*greenU+weightV*greenV;
-          pixels[offset]=0xff000000 | ((250-59*tint-74*leaf)<<16) | ((252-82*tint-59*leaf)<<8) | (252-114*tint-95*leaf);
+          const frost=leaf*(.9+.1*((grove(offset)>>>24)/255));
+          pixels[offset]=0xff000000 | ((250-44*tint-63*frost)<<16) | ((252-74*tint-82*frost)<<8) | (252-100*tint-108*frost);
         }
       }
     }
