@@ -179,10 +179,16 @@ async function test(frame) {
     if(slug==='wanlong'){
       const tick=()=>new Promise(resolve=>win.requestAnimationFrame(resolve));
       const canvas=ride.querySelector('canvas'),initial=canvasStats(canvas).hash;
+      const speeds=[...ride.querySelectorAll('input[name="skiPace"]')];
+      assert(speeds.length===4&&speeds[1].checked&&speeds.every(radio=>radio.offsetWidth>=44&&radio.offsetHeight>=44),'速度选择');
+      const fill=option=>win.getComputedStyle(option.nextElementSibling).backgroundColor;
+      assert(fill(speeds[0])!==fill(speeds[1]),'速度选中态不可辨识');
+      speeds[0].click();await tick();assert(speeds[0].checked&&get('skiPlay').textContent==='播放','选速后自动播放');
       await tick();assert(slider.value==='0'&&canvasStats(canvas).hash===initial,'未经操作移动');
       get('skiNext').click();await tick();assert(get('skiDistance').textContent.startsWith('30 /'),'定点前移');
       get('skiBack').click();await tick();assert(slider.value==='0','定点退回');
       get('skiPlay').click();
+      speeds[1].click();assert(speeds[1].checked&&get('skiPlay').textContent==='暂停','切速中断播放');
       for(let index=0;index<45;index++)await tick();
       assert(get('skiPlay').textContent==='暂停'&&ride.dataset.eye&&canvasStats(canvas).hash!==initial,'播放未推进');
       get('skiPlay').click();const stopped=slider.value;await tick();await tick();

@@ -78,25 +78,26 @@ for(const [slug,number,centre] of [['wanlong',3,660],['jikepulin',56,217],['alpi
   const scene=read(`assets/maps/${slug}.json`);
   scene.grid=new Uint16Array(Uint8Array.from(Buffer.from(scene.grid,'base64')).buffer);
   const path=pathFor(scene.routes[number-1]),land=terrain(scene);
-  for(const reduced of [false,true]){
+  for(const reduced of [false,true])for(const multiplier of [.5,1,1.5,2]){
+    const maximum=reduced?2.2*Math.min(1,multiplier):4.6*multiplier;
     let camera=viewpoint(path,land,centre-65);
     for(let frame=0;camera.position<centre+65;frame++){
       assert(frame<20000,'camera stalled');
       const dt=frame%60===0 ? .6 : 1/60,step=Math.min(.05,dt);
-      const next=advance(path,land,camera,dt,reduced);
-      assert(next.position>=camera.position&&next.position-camera.position<=4.6*step+1e-8);
-      assert(Math.abs(next.speed-camera.speed)<=1.4*step+1e-8&&next.speed<=(reduced?2.2:4.6));
+      const next=advance(path,land,camera,dt,reduced,multiplier);
+      assert(next.position>=camera.position&&next.position-camera.position<=maximum*step+1e-8);
+      assert(Math.abs(next.speed-camera.speed)<=1.4*step+1e-8&&next.speed<=maximum);
       assert(Math.abs(next.yaw-camera.yaw)<=(reduced ? .1 : .2)*step+1e-8);
       assert(Math.abs(next.yawRate-camera.yawRate)<=.44*step+1e-8);
       assert(Math.abs(next.slope-camera.slope)<=.075*step+1e-8);
       camera=next;
     }
     for(const rate of [30,60,120]){
-      let end=viewpoint(path,land,path.length-20);
+      let end=viewpoint(path,land,path.length-80);
       for(let frame=0;end.position<path.length;frame++){
-        assert(frame<rate*60,'braking stalled');
+        assert(frame<rate*240,'braking stalled');
         const elapsed=frame%37===0 ? .6 : 1/rate;
-        const next=advance(path,land,end,elapsed,reduced);
+        const next=advance(path,land,end,elapsed,reduced,multiplier);
         assert(Math.abs(next.speed-end.speed)<=1.4*Math.min(.05,elapsed)+1e-8);
         end=next;
       }
@@ -105,3 +106,23 @@ for(const [slug,number,centre] of [['wanlong',3,660],['jikepulin',56,217],['alpi
     }
   }
 }
+
+const runway=pathFor({points:[[0,0,1200],[900,0,1200],[900,300,1200]]});
+const plateau={elevation:()=>1200};
+for(const multiplier of [.5,1,1.5,2]){
+  let camera=viewpoint(runway,plateau,0);
+  for(let frame=0;frame<600;frame++)camera=advance(runway,plateau,camera,1/60,false,multiplier);
+  assert.equal(camera.speed,4.6*multiplier);
+  const start=camera.position;
+  for(let frame=0;frame<300;frame++)camera=advance(runway,plateau,camera,1/60,false,multiplier);
+  assert(Math.abs(camera.position-start-23*multiplier)<1e-6);
+  for(const option of [2,.5,1.5,1])for(let frame=0;frame<400;frame++){
+    const next=advance(runway,plateau,camera,1/60,false,option);
+    assert(Math.abs(next.speed-camera.speed)<=1.4/60+1e-8);
+    assert(Math.abs(next.position-camera.position-(next.speed+camera.speed)/120)<1e-8);
+    camera=next;
+  }
+}
+let corner=viewpoint(runway,plateau,760);
+while(corner.position<885)corner=advance(runway,plateau,corner,.05,false,2);
+assert(corner.speed<5,'fast cruise must brake before the turn');
