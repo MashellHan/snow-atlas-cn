@@ -77,6 +77,10 @@ async function test(frame) {
     get('nature').click();win.draw();assert(canvasStats(get('surface')).hash!==stats.hash,'地物未渲染');get('nature').click();win.draw();
     assert(get('values').rows.length===data.count,'雪道表混入索道');
     assert(!get('notes').open&&get('notes')===get('resortPanel').lastElementChild&&get('values').clientHeight>0,'出处应在表后收起');
+    const uphill=get('uphill'),liftPanel=get('liftInspect');
+    assert(!uphill.open&&uphill.hidden===!data.lifts&&get('runs').nextElementSibling===uphill&&!get('runs').closest('details'),'雪道表、设施顺序或默认状态');
+    assert(!get('catalog').querySelector('.lift')&&get('liftCatalog').querySelectorAll('.lift').length===data.lifts,'设施目录未分离');
+    if(data.lifts)assert(get('runs').getBoundingClientRect().bottom<=uphill.getBoundingClientRect().top+1&&uphill.getBoundingClientRect().bottom<=get('notes').getBoundingClientRect().top+1,'目录重叠');
     const body=get('values'),firstName=body.rows[0].querySelector('span').textContent;
     assert(body.rows[0].cells[4].getBoundingClientRect().right<=width+1,'手机首屏未显示最大坡');
     if(slug==='xueruyi'){
@@ -123,9 +127,11 @@ async function test(frame) {
     const rows=[...doc.querySelectorAll('.row')];assert(rows.length===data.routes.length,'目录条数');
     for(const row of rows){
       row.click();const route=data.routes.find(item=>item.id===Number(row.dataset.route));
-      assert(get('inspect').querySelector('h3').textContent===route.name && get('inspect').querySelector('polyline').getAttribute('points').length>6 && row.hasAttribute('aria-current'),'目录与剖面不匹配');
-      assert(get('inspect').querySelector('.profile').getBoundingClientRect().height>0 && get('inspect').querySelector('polyline').getBBox().width===320,'剖面图越界');
-      assert(get('inspect').scrollWidth<=get('inspect').clientWidth+1,'详情横向溢出');count++;
+      const panel=route.level==='lift'?liftPanel:get('inspect');
+      if(route.level==='lift')assert(uphill.open&&!get('inspect').querySelector('.profile')&&doc.activeElement===liftPanel&&panel.textContent.includes('邻近不代表可通行'),'设施详情位置');
+      assert(panel.querySelector('h3').textContent===route.name && panel.querySelector('polyline').getAttribute('points').length>6 && row.hasAttribute('aria-current'),'目录与剖面不匹配');
+      assert(panel.querySelector('.profile').getBoundingClientRect().height>0 && panel.querySelector('polyline').getBBox().width===320,'剖面图越界');
+      assert(panel.scrollWidth<=panel.clientWidth+1&&doc.querySelectorAll('.profile').length===1,'详情横向溢出或重复');count++;
     }
     get('reset').click();await next();
     const canvas=get('ink'), ctx=canvas.getContext('2d'), pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
@@ -135,7 +141,7 @@ async function test(frame) {
         const clientX=rect.left+(index/4%canvas.width)*rect.width/canvas.width,clientY=rect.top+Math.floor(index/4/canvas.width)*rect.height/canvas.height;
         if (clientY<rect.top+12||clientX>rect.right-76) continue;
         const choice=win.pick(clientX-rect.left,clientY-rect.top);
-        if(choice){win.select(choice);clicked=!!get('inspect').querySelector('h3')&&get('inspect').querySelector('h3').textContent===choice.name;}
+        if(choice){win.select(choice);clicked=get(choice.level==='lift'?'liftInspect':'inspect').querySelector('h3')?.textContent===choice.name;}
       }
     }
     assert(clicked,'线位命中');hit++;
@@ -156,7 +162,26 @@ async function test(frame) {
       const expected=data.routes.filter(item=>item.level==='lift'||key==='all'||item.level===key||key==='easy'&&item.level==='novice');
       assert(doc.querySelectorAll('.row').length===expected.length,'难度筛选 '+key);
     }
-    get('reset').click();get('lifts').click();assert(doc.querySelectorAll('.row').length===data.count,'索道切换');get('lifts').click();
+    get('reset').click();get('lifts').click();win.draw();
+    assert(get('lifts').getAttribute('aria-pressed')==='false'&&doc.querySelectorAll('.row').length===data.routes.length&&get('values').rows.length===data.count,'隐藏地图索道不应清空目录');get('lifts').click();
+    if(slug==='huaibei'){
+      change(doc,'difficulty','intermediate');win.draw();
+      const chair=data.routes[13],spot=chair.points.map(win.project).find(point=>win.pick(...point)?.id===chair.id);
+      assert(spot&&chair.name==='双人吊椅'&&chair.length===654,'怀北图 14 地图定位');
+      win.select(win.pick(...spot));
+      const filtered=()=>get('difficulty').value==='intermediate'&&body.rows.length===8&&get('runCount').textContent==='8 / 13 段';
+      assert(filtered()&&uphill.open&&!get('notes').open&&liftPanel.querySelector('h3').textContent===chair.name&&liftPanel.querySelector('a').href.endsWith('/'+chair.id),'怀北中级与双人吊椅');
+      assert(liftPanel.querySelector('.metrics').textContent.includes('76 m')&&liftPanel.querySelector('summary').textContent.includes('（1）')&&liftPanel.getBoundingClientRect().top>=-1&&liftPanel.getBoundingClientRect().top<win.innerHeight,'吊椅指标与定位');
+      liftPanel.querySelector('summary').click();liftPanel.querySelector('.related').click();
+      assert(filtered()&&!uphill.open&&get('inspect').querySelector('h3').textContent==='5'&&doc.activeElement===get('ink'),'邻近雪道返回');
+      uphill.querySelector('summary').click();liftPanel.querySelector(`[data-route="${chair.id}"]`).click();
+      const facility=get('findLift');facility.value='四人';facility.dispatchEvent(new win.Event('input'));
+      assert(get('liftCatalog').children.length===1&&filtered(),'设施搜索影响雪道');get('liftCatalog').firstElementChild.click();
+      assert(liftPanel.querySelector('h3').textContent==='四人吊椅'&&filtered(),'切换吊椅');
+      get('toRuns').click();assert(!uphill.open&&filtered()&&doc.activeElement===get('difficulty'),'返回参数表');
+      search.value='连接道';search.dispatchEvent(new win.Event('input'));uphill.querySelector('summary').click();get('liftCatalog').firstElementChild.click();
+      assert(body.rows.length===2&&search.value==='连接道'&&get('difficulty').value==='intermediate','雪道筛选和搜索丢失');get('reset').click();
+    }
     const query=get('query');query.value=data.routes[0].name;query.dispatchEvent(new win.Event('input'));assert(doc.querySelector('.row')?.dataset.route===String(data.routes[0].id),'检索');
     query.value='不可能命中的测试';query.dispatchEvent(new win.Event('input'));assert(!!get('clear'),'空结果');get('clear').click();
     const toggled=new Promise(resolve=>get('notes').addEventListener('toggle',resolve,{once:true}));
@@ -226,13 +251,20 @@ async function cold(){
     const temp=await openFrame('/direct-'+(slug||'root')+'/site/#'+slug);
     const doc=temp.contentDocument,win=temp.contentWindow;
     await loaded(doc,wanted);win.draw();
-    check(!doc.getElementById('notes').open,'直达时出处未折叠 '+wanted);
+    check(!doc.getElementById('notes').open&&!doc.getElementById('uphill').open,'直达时设施或出处未折叠 '+wanted);
     check(doc.getElementById('region').value===places.find(place=>place.slug===wanted).label,'直达区域 '+wanted);
     const requests=win.performance.getEntriesByType('resource').map(entry=>entry.name);
     check(requests[0]?.includes('/data/'+wanted+'.')&&requests.every(url=>url.includes('/data/'+wanted+'.')||url.includes('/data/'+wanted+'-detail.')),wanted+' 首屏 '+requests.join(','));
     check(canvasStats(doc.getElementById('surface')).colors>20 && canvasStats(doc.getElementById('ink')).count>20,wanted+' 空画布');
     starts.push({slug,wanted,requests});temp.remove();
   }
+  const chairPage=await openFrame('/site/#huaibei');await loaded(chairPage.contentDocument,'huaibei');
+  change(chairPage.contentDocument,'difficulty','intermediate');chairPage.contentDocument.querySelector('#liftCatalog .row').click();
+  const restored=new Promise(resolve=>chairPage.addEventListener('load',resolve,{once:true}));chairPage.contentWindow.location.reload();await restored;
+  const fresh=chairPage.contentDocument;await loaded(fresh,'huaibei');
+  check(!fresh.getElementById('uphill').open&&!fresh.getElementById('notes').open&&fresh.getElementById('difficulty').value==='intermediate'&&fresh.getElementById('values').rows.length===8,'怀北刷新未还原中级或折叠');
+  fresh.querySelector('#liftCatalog .row').click();change(fresh,'resorts','nanshan');await loaded(fresh,'nanshan');
+  check(!fresh.getElementById('uphill').open&&!fresh.querySelector('#liftInspect h3')&&!fresh.querySelector('[data-route="761204303"]')&&fresh.getElementById('values').clientHeight>0,'切场残留设施');chairPage.remove();
   const missing=await openFrame('/fail/site/#wanlong');
   await loaded(missing.contentDocument,'wanlong');missing.contentWindow.draw();
   check(missing.contentDocument.querySelectorAll('.row').length===43&&canvasStats(missing.contentDocument.getElementById('surface')).colors>20,'404 自动回退');

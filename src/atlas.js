@@ -215,19 +215,21 @@ function related(id,suffix='') {
 }
 
 function inspect() {
-  const panel=byId('inspect'), item=selected;
-  if (!item) {
-    panel.innerHTML=`<h3>海拔 ${scene.bounds[0]}–${scene.bounds[1]} 米</h3><p>点线路看剖面，或<button class="related" id="toTable">比较雪道参数 ↓</button></p><p class="caption">目录为平距估算。林区来自卫星分类，树形仅示意。</p>`;
+  const item=selected, lift=item&&isLift(item);
+  text('liftInspect','');
+  if (!item||lift) {
+    byId('inspect').innerHTML=`<h3>海拔 ${scene.bounds[0]}–${scene.bounds[1]} 米</h3><p>点雪道看剖面，或<button class="related" id="toTable">比较雪道参数 ↓</button></p><p class="caption">目录为平距估算。林区来自卫星分类，树形仅示意。</p>`;
     byId('toTable').onclick=()=>byId('runs').scrollIntoView();
-    return;
+    if(!item)return;
   }
-  const tags=item.tags, lift=isLift(item);
+  const tags=item.tags, panel=byId(lift?'liftInspect':'inspect');
   let extra='', links='';
   if (lift) {
     const specs=[['occupancy','人 / 车'],['duration','分钟'],['capacity','人 / 小时']].map(([key,unit])=>tags['aerialway:'+key]?esc(tags['aerialway:'+key])+' '+unit:'').filter(Boolean);
     if (tags['aerialway:heating']==='yes') specs.push('座椅加热');
     if (tags['aerialway:bubble']==='yes') specs.push('防风罩');
-    extra=`<p>${item.stations.map(stop=>esc(stop.title)+' '+fmt(stop.point[2])).join(' / ')}</p><p>${specs.join('，')||'运力和乘坐时间未标注'}</p>`;
+    const stations=item.stations.filter(stop=>stop.title!=='低端'&&stop.title!=='高端');
+    extra=`${stations.length?`<p>${stations.map(stop=>esc(stop.title)+' '+fmt(stop.point[2])).join(' / ')}</p>`:''}<p>${specs.join('，')||'运力和乘坐时间未标注'}</p>`;
     const near=scene.routes.filter(row=>row.near?.some(pair=>pair[1]===item.id));
     if (near.length) links=`<details><summary>高端邻近本站的雪道（${near.length}）</summary>${near.map(row=>related(row.id)).join('')}</details>`;
   } else {
@@ -235,7 +237,9 @@ function inspect() {
     if (tags['piste:grooming']==='mogul') info.push('蘑菇道标记');
     if (tags.lit) info.push(tags.lit==='yes'?'有照明标记，不代表开夜场':'无照明标记');
     const near=item.near.map(([distance,id,stop])=>related(id,` ${stop} ${distance} m`));
-    extra=`<p id="facts">${scene.failed?'参数暂不可用':'正在读取断面…'}</p>${info.length?`<p>${info.join('，')}</p>`:''}<p>高端邻站（估算）：${near.join(' ')||'150 米内无匹配'}</p>`;
+    if(!visible.includes(item))info.push('这条雪道不在当前筛选结果中');
+    extra=`<p id="facts">${scene.failed?'参数暂不可用':'正在读取断面…'}</p>${info.length?`<p>${info.join('，')}</p>`:''}`;
+    if(scene.lifts)byId('liftInspect').innerHTML=`<h3>${esc(item.name)} · 高端邻站</h3><p>${near.join(' ')||'150 米内无匹配'}</p><p class="caption">地表模型估算，非实测。邻近不代表可通行。</p>`;
     if (item.joins.length) links=`<details><summary>共用节点的雪道（${item.joins.length}）</summary>${item.joins.map(id=>related(id)).join('')}</details>`;
   }
   panel.innerHTML=`<div class="detailhead"><h3>${esc(item.name)}</h3><button id="close" aria-label="取消选择">×</button></div>
@@ -244,47 +248,71 @@ function inspect() {
     ${chart(item)}${extra}${links}<p class="caption">地表模型估算，非实测。邻近不代表可通行。</p><a class="source" target="_blank" rel="noopener" href="https://www.openstreetmap.org/way/${item.id}">查看线位记录 ↗</a>`;
   panel.scrollTop=0;
   if(!lift)updateFacts(item);
-  byId('close').onclick=()=>select(null);
+  byId('close').onclick=()=>{select(null);if(lift)byId('findLift').focus();};
+}
+
+function matchesRoute(item,query){
+  return [item.name,item.tags.name,item.tags['name:en'],item.tags.ref,item.tags['piste:ref'],item.tags.alt_name,item.kind,'#'+item.index].join(' ').toLowerCase().includes(query);
+}
+
+function routeButton(item){
+  return `<button class="row" data-route="${item.id}" aria-label="${esc(item.name)}，${isLift(item)?item.kind:levels[item.level]}，平距约 ${item.length} 米" ${selected===item?'aria-current="true"':''}><i class="${item.level}"></i><span>${esc(item.name)}${isLift(item)&&!item.name.includes(item.kind)?' / '+item.kind:''}</span><em>${fmt(item.length)}</em></button>`;
+}
+
+function liftRows(){
+  const query=byId('findLift').value.trim().toLowerCase();
+  const lifts=scene.routes.slice(scene.count).filter(item=>matchesRoute(item,query));
+  byId('liftCatalog').innerHTML=lifts.map(routeButton).join('')||'<p>没有匹配的设施。</p>';
 }
 
 function catalog() {
   const query=byId('query').value.trim().toLowerCase();
-  visible=scene.routes.filter(item=>{
-    const matches=[item.name,item.tags.name,item.tags['name:en'],item.tags.ref,item.tags['piste:ref'],item.tags.alt_name,item.kind,'#'+item.index].join(' ').toLowerCase().includes(query);
-    return matches && (isLift(item)?showLifts:filter==='all'||group(item)===filter);
-  });
+  visible=scene.routes.filter(item=>isLift(item)?showLifts:(filter==='all'||group(item)===filter)&&matchesRoute(item,query));
   if (selected && !visible.includes(selected)) {selected=null;fit();}
   for (const key of keys) {
     key.setAttribute('aria-pressed',String(key.dataset.key===filter));
     key.hidden=key.dataset.key!=='all'&&!scene.routes.some(item=>group(item)===key.dataset.key);
   }
   pressed('lifts',showLifts);pressed('labels',labels);
-  text('results',`${visible.length} 项`);
-  byId('catalog').innerHTML=visible.map(item=>`<button class="row" data-route="${item.id}" aria-label="${esc(item.name)}，${isLift(item)?item.kind:levels[item.level]}，平距约 ${item.length} 米" ${selected===item?'aria-current="true"':''}><i class="${item.level}"></i><span>${esc(item.name)}${isLift(item)&&!item.name.includes(item.kind)?' / '+item.kind:''}</span><em>${fmt(item.length)}</em></button>`).join('')||'<p>没有匹配的线路。<button id="clear">清除筛选</button></p>';
+  const runs=visible.filter(item=>!isLift(item));
+  text('results',`${runs.length} 段`);
+  byId('catalog').innerHTML=runs.map(routeButton).join('')||'<p>没有匹配的雪道。<button id="clear">清除筛选</button></p>';
   if (byId('clear')) byId('clear').onclick=()=>{clearFilters();catalog();fit();};
-  runRows();inspect();requestDraw(false);
+  liftRows();runRows();inspect();requestDraw(false);
 }
 
-function clearFilters() {
-  filter='all';showLifts=true;byId('query').value='';selected=null;
+function clearFilters(restore=false) {
+  const saved=history.state?.skiFilter;
+  filter=restore&&saved?.slug===scene.slug&&keys.some(key=>key.dataset.key===saved.level)?saved.level:'all';
+  if(!restore&&saved)history.replaceState({...history.state,skiFilter:null},'');
+  showLifts=true;byId('query').value='';byId('findLift').value='';selected=null;
+  byId('uphill').open=false;
 }
 
 function select(item) {
   if (!scene) return;
-  if (item&&!visible.includes(item)) {clearFilters();catalog();}
+  const lift=item&&isLift(item);
+  if(lift){
+    if(!showLifts){showLifts=true;catalog();}
+    if(!byId('liftCatalog').querySelector(`[data-route="${item.id}"]`)){byId('findLift').value='';liftRows();}
+    byId('uphill').open=true;
+  }
   selected=item||null;
-  for (const button of byId('catalog').querySelectorAll('.row')) {
+  for (const button of document.querySelectorAll('.row')) {
     if (Number(button.dataset.route)===selected?.id) {
       button.setAttribute('aria-current','true');
       const list=byId('catalog');
-      list.scrollTop+=button.getBoundingClientRect().top-list.getBoundingClientRect().top-list.clientHeight/2+20;
+      if(!lift)list.scrollTop+=button.getBoundingClientRect().top-list.getBoundingClientRect().top-list.clientHeight/2+20;
     } else button.removeAttribute('aria-current');
   }
   for(const row of byId('values').querySelectorAll('[data-route]')){
     if(Number(row.dataset.route)===selected?.id)row.setAttribute('aria-current','true');else row.removeAttribute('aria-current');
   }
   inspect();fit(selected);
-  if (matchMedia('(max-width:850px)').matches && selected) {
+  if(lift){
+    byId('liftInspect').focus({preventScroll:true});
+    byId('liftInspect').scrollIntoView({block:'start'});
+  }else if (matchMedia('(max-width:850px)').matches && selected) {
     const top=frame.getBoundingClientRect().top;
     if (top<0 || byId('inspect').getBoundingClientRect().bottom>innerHeight) window.scrollBy(0,top-6);
   }
@@ -326,6 +354,8 @@ async function load(original=false) {
   byId('sheet').href=`maps/${slug}.svg`;
   if(byId('viewer').open)byId('viewer').close();
   detailRequest?.abort();ordering='';
+  byId('uphill').open=false;byId('uphill').hidden=true;
+  for(const key of ['liftInspect','liftCatalog','liftCount'])text(key,'');
   byId('notes').open=false;byId('widthNotes').hidden=true;text('widthList','');
   for(const key of ['values','columns','gaps','runCount','difficulty'])text(key,'');
   byId('findRun').value='';
@@ -357,8 +387,9 @@ async function load(original=false) {
     text('name',scene.name);text('totals',`${scene.count} 段雪道 / ${scene.lifts} 条索道及魔毯`);
     document.title=`${scene.name}｜${area.label} · 雪道图集`;
     byId('lifts').hidden=!scene.lifts;
+    byId('uphill').hidden=!scene.lifts;text('liftCount',`${scene.lifts} 条`);
     if (byId('notes').open) showSources();
-    clearFilters();resize(false);mode(camera.flat);catalog();byId('catalog').scrollTop=0;
+    clearFilters(true);resize(false);mode(camera.flat);catalog();byId('catalog').scrollTop=0;
     byId('status').hidden=true;
     byId('ride').disabled=false;
     const target=scene;
@@ -440,7 +471,25 @@ byId('lifts').onclick=()=>{if (scene) {showLifts=!showLifts;catalog();}};
 byId('labels').onclick=()=>{labels=!labels;pressed('labels',labels);requestDraw(false);};
 byId('notes').ontoggle=()=>{if(scene&&byId('notes').open)showSources();};
 byId('query').oninput=()=>{if (scene) {catalog();fit(selected);}};
-for (const key of keys) key.onclick=()=>{if (scene) {filter=key.dataset.key;catalog();fit(selected);}};
+for (const key of keys) key.onclick=()=>{
+  if(!scene)return;
+  filter=key.dataset.key;
+  history.replaceState({...history.state,skiFilter:{slug:scene.slug,level:filter}},'');
+  catalog();fit(selected);
+};
+byId('findLift').oninput=()=>{if(scene)liftRows();};
+byId('toRuns').onclick=()=>{
+  byId('uphill').open=false;byId('difficulty').focus({preventScroll:true});byId('runs').scrollIntoView();
+};
+function returnToMap(){ink.focus({preventScroll:true});frame.scrollIntoView();}
+byId('toMap').onclick=returnToMap;
+byId('uphill').addEventListener('click',event=>{
+  const row=event.target.closest('[data-route]');
+  if(!row||!scene)return;
+  const item=scene.routes.find(route=>route.id===Number(row.dataset.route));
+  select(item);
+  if(!isLift(item)){byId('uphill').open=false;returnToMap();}
+});
 document.querySelector('aside').addEventListener('click',event=>{
   const row=event.target.closest('[data-route]');
   if (row&&scene) select(scene.routes.find(item=>item.id===Number(row.dataset.route)));

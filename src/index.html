@@ -51,10 +51,10 @@
         </div>
         <div class="hints"><span id="hint"></span><button id="nature" aria-pressed="true">实景地物</button><button id="labels" aria-pressed="true">显示名称</button></div>
       </section>
-      <aside aria-label="路线查询与配置">
-        <section id="inspect" aria-live="polite"></section>
-        <div class="search"><label for="query">找线路</label><input type="search" id="query" placeholder="名称、编号或索道" autocomplete="off"><span id="results"></span></div>
-        <div id="catalog" aria-label="可选线路"></div>
+      <aside aria-label="雪道查询与详情">
+        <section id="inspect" class="inspection" aria-live="polite"></section>
+        <div class="search"><label for="query">找雪道</label><input type="search" id="query" placeholder="雪道名或编号" autocomplete="off"><span id="results"></span></div>
+        <div id="catalog" aria-label="可选雪道"></div>
       </aside>
     </div>
     <section id="runs" aria-labelledby="table-title">
@@ -65,6 +65,13 @@
       </div>
       <div class="runfoot"><span id="gaps" role="status"></span><a href="runs.csv" download>下载各场雪道表</a></div>
     </section>
+    <details id="uphill" hidden>
+      <summary>上山设施 <span id="liftCount"></span></summary>
+      <div class="liftActions"><button id="toRuns">返回雪道参数 ↑</button><button id="toMap">查看地图 ↑</button></div>
+      <section id="liftInspect" class="inspection" tabindex="-1" aria-label="上山设施详情"></section>
+      <input type="search" id="findLift" aria-label="搜索上山设施" placeholder="设施名、类型或图号" autocomplete="off">
+      <div id="liftCatalog" aria-label="上山设施目录"></div>
+    </details>
     <footer><strong>非实时，不能用于滑行导航。</strong><span>2026-12-23 数据快照。名称、难度取自开放地图；开放情况以现场为准。</span><a href="https://github.com/MashellHan/snow-atlas-cn" rel="noopener" target="_blank">GitHub 源码 ↗</a></footer>
     <noscript><p>交互地图需要 JavaScript。可直接打开各场高清平面索引图：</p>
       SHEET_LINKS
