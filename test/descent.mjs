@@ -55,8 +55,17 @@ for(const [slug,number,centre] of [['wanlong',3,660],['jikepulin',56,217],['alpi
       assert(Math.abs(next.slope-camera.slope)<=.075*step+1e-8);
       camera=next;
     }
-    let end=viewpoint(path,land,path.length-2);
-    for(let frame=0;frame<180;frame++)end=advance(path,land,end,1/60,reduced);
-    assert.equal(end.position,path.length);
+    for(const rate of [30,60,120]){
+      let end=viewpoint(path,land,path.length-20);
+      for(let frame=0;end.position<path.length;frame++){
+        assert(frame<rate*60,'braking stalled');
+        const elapsed=frame%37===0 ? .6 : 1/rate;
+        const next=advance(path,land,end,elapsed,reduced);
+        assert(Math.abs(next.speed-end.speed)<=1.4*Math.min(.05,elapsed)+1e-8);
+        end=next;
+      }
+      assert.equal(end.position,path.length);
+      assert(end.speed<1e-5,'stopped before braking finished');
+    }
   }
 }
