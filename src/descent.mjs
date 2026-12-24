@@ -17,8 +17,11 @@ export function pathFor(route){
   if(!length||route.level==='lift')throw Error('需要一条雪道');
   function sample(at){
     const position=clamp(at,0,length);
-    let index=1;
-    while(distances[index]<position)index++;
+    let index=1,end=distances.length-1;
+    while(index<end){
+      const mid=(index+end)>>1;
+      if(distances[mid]<position)index=mid+1;else end=mid;
+    }
     const fraction=(position-distances[index-1])/(distances[index]-distances[index-1]);
     return points[index-1].map((value,axis)=>mix(value,points[index][axis],fraction));
   }
@@ -37,10 +40,30 @@ export function terrain(scene){
 }
 
 export function viewpoint(path,land,at){
-  const [east,south,profile]=path.sample(at),before=path.sample(at-9),after=path.sample(at+22);
-  const dx=after[0]-before[0],dy=after[1]-before[1];
-  const slope=(before[2]-after[2])/Math.max(1,Math.hypot(dx,dy));
-  return {east,south,profile,eye:Math.max(land.elevation(east,south),profile)+2.15,yaw:Math.atan2(dy,dx),slope};
+  const [east,south,profile]=path.sample(at);
+  const before=path.sample(at-16),after=path.sample(at+26);
+  const near=path.sample(at-5),ahead=path.sample(at+12);
+  const dx=after[0]-before[0]+1.5*(ahead[0]-near[0]);
+  const dy=after[1]-before[1]+1.5*(ahead[1]-near[1]);
+  const grade=(land.elevation(...before)-land.elevation(...after))/Math.max(1,Math.min(path.length,at+26)-Math.max(0,at-16));
+  return {position:at,east,south,profile,eye:land.elevation(east,south)+1.78,yaw:Math.atan2(dy,dx),slope:clamp(grade,-.09,.58),speed:0,yawRate:0};
+}
+
+const angleDelta=angle=>Math.atan2(Math.sin(angle),Math.cos(angle));
+export function advance(path,land,previous,elapsed,reduced){
+  const seconds=clamp(elapsed,0,.05);
+  if(!seconds)return previous;
+  const ahead=viewpoint(path,land,Math.min(path.length,previous.position+12));
+  const turn=Math.abs(angleDelta(ahead.yaw-previous.yaw));
+  const cruise=(reduced?2.2:4.6)/Math.max(1,turn*2.7);
+  const target=Math.min(cruise,Math.sqrt(2.8*(path.length-previous.position)));
+  const speed=previous.speed+clamp(target-previous.speed,-1.4*seconds,1.4*seconds);
+  const position=Math.min(path.length,previous.position+(previous.speed+speed)*seconds*.5);
+  const view=viewpoint(path,land,position);
+  const limit=reduced ? .1 : .2,rate=clamp(angleDelta(view.yaw-previous.yaw)*2.4,-limit,limit);
+  const yawRate=previous.yawRate+clamp(rate-previous.yawRate,-.44*seconds,.44*seconds);
+  const tilt=clamp((view.slope-previous.slope)*1.7,-.075,.075);
+  return {...view,speed,yawRate,yaw:previous.yaw+yawRate*seconds,slope:previous.slope+tilt*seconds};
 }
 
 function corridor(path,land){
@@ -135,7 +158,7 @@ function painter(canvas,land,ground){
   const brush=canvas.getContext('2d',{alpha:false});
   const layer=document.createElement('canvas'),snow=layer.getContext('2d');
   let field,pixels,depth,trees=[],mask,trail,across,background;
-  return (path,position,turn,look,budget)=>{
+  return (path,camera,turn,look,budget)=>{
     const scale=Math.min(devicePixelRatio||1,1.5,Math.sqrt(budget/Math.max(1,canvas.clientWidth*canvas.clientHeight)));
     const width=Math.max(2,Math.round(canvas.clientWidth*scale)),height=Math.max(2,Math.round(canvas.clientHeight*scale));
     if(!field||canvas.width!==width||canvas.height!==height){
@@ -145,10 +168,10 @@ function painter(canvas,land,ground){
     }
     if(mask!==ground.forest){mask=ground.forest;trees=stands(land,mask);}
     if(path!==trail){trail=path;across=corridor(path,land);}
-    const {east,south,eye,yaw,slope}=viewpoint(path,land,position);
+    const {east,south,eye,yaw,slope}=camera;
     const angle=yaw+turn,forwardX=Math.cos(angle),forwardY=Math.sin(angle);
-    const focal=Math.max(width*.68,height*.63);
-    const horizon=height*clamp(.405+look-clamp(slope,-.18,.65)*focal/height*.58,-.34,.92);
+    const focal=Math.max(width*.76,height*.72);
+    const horizon=height*clamp(.43-slope*focal/height*.58,.115,.55)+look*height;
     if(!background||Math.abs(background.yaw-angle)>.001||Math.abs(background.horizon-horizon)>.5){
       const image=background?.image||document.createElement('canvas');
       if(!background){image.width=width;image.height=height;}
@@ -241,68 +264,94 @@ export function enter(scene,ground,runs,active){
   dialog.innerHTML=`<style>RIDE_STYLE</style>
     <canvas tabindex="0" aria-label="雪道视角，拖动环视。左右键穿梭，空格播放，回车回正，退出按 Esc。"></canvas>
     <div class="skybar"><strong></strong><select id="skiRoute" aria-label="漫游雪道"></select><button id="skiExit" autofocus>退出</button></div>
-    <div class="controls"><div class="progress"><output id="skiAltitude"></output><input id="skiSeek" type="range" min="0" max="10000" value="0" aria-label="漫游进度"><output id="skiDistance"></output></div>
-    <div class="transport"><button id="skiBack">退 30 米</button><button id="skiPlay">播放</button><button id="skiNext">进 30 米</button><button id="skiReset">回正</button><span>拖动环视 · 方向键穿梭 · 空格播放</span></div>
+    <div class="controls"><div class="progress"><span id="skiAltitude"></span><input id="skiSeek" type="range" min="0" max="10000" value="0" aria-label="漫游进度"><span id="skiDistance"></span></div>
+    <div class="transport"><button id="skiBack">退 30 米</button><button id="skiPlay">播放</button><button id="skiNext">进 30 米</button><button id="skiReset">回正</button><span>拖动暂停环视 · 方向键分段 · 空格播放</span></div>
     <small>沿线地形模拟 · 非实拍，不可导航 · 雪面宽度、远景与光影为示意　© OSM 贡献者 / Copernicus / ESA</small></div>`;
   const get=key=>dialog.querySelector('#ski'+key),canvas=dialog.querySelector('canvas');
   dialog.querySelector('strong').textContent=scene.short;
   const picker=get('Route'),slider=get('Seek'),play=get('Play');
   for(const route of runs)picker.add(new Option(`${route.index} · ${route.name}`,route.id,false,route===active));
   const land=terrain(scene),paint=painter(canvas,land,ground);
-  let path=pathFor(active),position=0,turn=0,look=0,playing=false,frame=0,last=0,drag;
-  let budget=navigator.hardwareConcurrency<=4?320000:880000,slow=0;
-  function pause(){playing=false;play.textContent=position===path.length?'重播':'播放';}
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  let path=pathFor(active),camera=viewpoint(path,land,0),turn=0,look=0,playing=false,frame=0,last=0,drag,scrubbing=false;
+  let budget=navigator.hardwareConcurrency<=4?300000:760000,slow=0;
+  function pause(){
+    playing=false;camera.speed=camera.yawRate=0;
+    play.textContent=camera.position===path.length?'重播':'播放';
+    play.setAttribute('aria-label',play.textContent+(motion.matches?'（减速）':'（慢速）'));
+  }
   function request(){if(!frame&&dialog.open)frame=requestAnimationFrame(draw);}
   function draw(now){
     frame=0;if(!dialog.open)return;
-    if(playing){position=Math.min(path.length,position+Math.min(100,now-last)*.013);last=now;}
+    const elapsed=now-last;
+    if(playing){camera=advance(path,land,camera,elapsed/1000,motion.matches);last=now;}
+    const {position}=camera;
     if(position===path.length)pause();
     const start=performance.now();
-    const view=paint(path,position,turn,look,budget);
-    if(playing&&performance.now()-start>37&&++slow>=3){budget=Math.max(170000,budget*.59);slow=0;}
+    const view=paint(path,camera,turn,look,budget);
+    if(playing){
+      slow=elapsed>42||performance.now()-start>27?slow+1:Math.max(0,slow-1);
+      if(slow>=4){budget=Math.max(180000,budget*.72);slow=0;}
+    }
     dialog.dataset.trees=view.trees;dialog.dataset.eye=view.eye.toFixed(2);
-    if(!playing||!slider.matches(':active'))slider.value=Math.round(10000*position/path.length);
-    get('Altitude').textContent=`海拔约 ${Math.round(path.sample(position)[2])} m`;
-    get('Distance').textContent=`${Math.round(position)} / ${Math.round(path.length)} m`;
-    slider.setAttribute('aria-valuetext',get('Distance').textContent);
+    if(!scrubbing){
+      slider.value=Math.round(10000*position/path.length);
+      updateDistance(position);
+    }
+    const altitude=`海拔约 ${Math.round(camera.profile)} m`;
+    if(get('Altitude').textContent!==altitude)get('Altitude').textContent=altitude;
     if(playing)request();
   }
-  function seek(metres){position=clamp(metres,0,path.length);pause();request();}
-  function reset(){turn=look=0;request();}
+  function updateDistance(metres){
+    const label=`${Math.round(metres)} / ${Math.round(path.length)} m`;
+    if(get('Distance').textContent===label)return;
+    get('Distance').textContent=label;slider.setAttribute('aria-valuetext',label);
+  }
+  function seek(metres){camera=viewpoint(path,land,clamp(metres,0,path.length));pause();request();}
+  function reset(){turn=look=0;seek(camera.position);}
   get('Exit').onclick=()=>dialog.close();
-  picker.onchange=()=>{path=pathFor(runs[picker.selectedIndex]);reset();seek(0);};
-  slider.oninput=()=>seek(slider.value/10000*path.length);
-  slider.onpointerdown=pause;
-  get('Next').onclick=()=>seek(position+30);get('Back').onclick=()=>seek(position-30);
+  picker.onchange=()=>{path=pathFor(runs[picker.selectedIndex]);turn=look=0;seek(0);};
+  slider.onpointerdown=()=>{pause();scrubbing=true;};
+  slider.oninput=()=>{
+    const position=slider.value/10000*path.length;
+    if(scrubbing)updateDistance(position);else seek(position);
+  };
+  slider.onchange=slider.onpointerup=slider.onblur=()=>{if(scrubbing){scrubbing=false;slider.oninput();}};
+  slider.onpointercancel=()=>{scrubbing=false;request();};
+  get('Next').onclick=()=>seek(camera.position+30);get('Back').onclick=()=>seek(camera.position-30);
   get('Reset').onclick=reset;
   play.onclick=()=>{
     if(playing)return pause();
-    if(position===path.length)position=0;
-    playing=true;last=performance.now();play.textContent='暂停';request();
+    if(camera.position===path.length)seek(0);
+    playing=true;last=performance.now();play.textContent='暂停';play.setAttribute('aria-label','暂停');request();
   };
   canvas.onpointerdown=event=>{
     if(!event.isPrimary)return;
-    canvas.setPointerCapture(event.pointerId);drag={left:event.clientX,top:event.clientY,yaw:turn,pitch:look};
+    pause();canvas.setPointerCapture(event.pointerId);drag={left:event.clientX,top:event.clientY,id:event.pointerId};
   };
   canvas.onpointermove=event=>{
-    if(!drag||!event.isPrimary)return;
-    turn=drag.yaw+(drag.left-event.clientX)*3.3/canvas.clientWidth;
-    look=clamp(drag.pitch+(event.clientY-drag.top)/canvas.clientHeight,-.45,.45);request();
+    if(!drag||event.pointerId!==drag.id)return;
+    const gain=motion.matches ? .55 : 1;
+    turn+=gain*clamp((drag.left-event.clientX)*1.5/canvas.clientWidth,-.045,.045);
+    look=clamp(look+gain*clamp((event.clientY-drag.top)*.6/canvas.clientHeight,-.018,.018),-.28,.28);
+    drag.left=event.clientX;drag.top=event.clientY;request();
   };
   canvas.onlostpointercapture=()=>{drag=null;};
   canvas.onkeydown=event=>{
-    const commands={ArrowLeft:()=>seek(position-30),ArrowRight:()=>seek(position+30),' ':()=>play.click(),Enter:reset};
+    const commands={ArrowLeft:()=>get('Back').click(),ArrowRight:()=>get('Next').click(),' ':()=>play.click(),Enter:reset};
     if(Object.hasOwn(commands,event.key)){event.preventDefault();commands[event.key]();}
   };
   const observer=new ResizeObserver(request),onHide=()=>{if(document.hidden)pause();};
   const refresh=()=>request();
   dialog.onclose=()=>{
     cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener('visibilitychange',onHide);
+    motion.removeEventListener('change',pause);window.removeEventListener('pagehide',pause);
     window.removeEventListener('skiDetail',refresh);dialog.remove();
     if(location.hash===initialHash){
       document.getElementById('ride').focus({preventScroll:true});window.scrollTo(0,scroll);
     }
   };
   document.body.append(dialog);dialog.showModal();observer.observe(canvas);
+  pause();motion.addEventListener('change',pause);window.addEventListener('pagehide',pause);
   document.addEventListener('visibilitychange',onHide);window.addEventListener('skiDetail',refresh);request();
 }

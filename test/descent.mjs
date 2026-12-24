@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {pathFor,terrain,viewpoint,stands} from '../src/descent.mjs';
+import {pathFor,terrain,viewpoint,stands,advance} from '../src/descent.mjs';
 
 const read=path=>JSON.parse(readFileSync(path));
 const {files,layers}=read('qa/roundtrip.json');
@@ -27,7 +27,7 @@ for(const slug of Object.keys(files)){
     for(let index=0;index<=Math.ceil(path.length/5);index++){
       const camera=viewpoint(path,land,Math.min(index*5,path.length));
       assert(Object.values(camera).every(Number.isFinite));
-      assert(camera.eye-land.elevation(camera.east,camera.south)>2);
+      assert(Math.abs(camera.eye-land.elevation(camera.east,camera.south)-1.78)<1e-6);
       const col=Math.round((camera.east-land.west)/land.step),row=Math.round((camera.south-land.north)/land.step);
       for(let north=row-1;north<=row+1;north++)for(let west=col-1;west<=col+1;west++){
         if(mask[north*land.size+west])assert(Math.hypot(land.west+west*land.step-camera.east,land.north+north*land.step-camera.south)>30);
@@ -37,3 +37,26 @@ for(const slug of Object.keys(files)){
   }
 }
 assert.equal(count,754);console.log({count,samples});
+
+for(const [slug,number,centre] of [['wanlong',3,660],['jikepulin',56,217],['alpine',13,3546],['jiangjunshan',18,1592]]){
+  const scene=read(`assets/maps/${slug}.json`);
+  scene.grid=new Uint16Array(Uint8Array.from(Buffer.from(scene.grid,'base64')).buffer);
+  const path=pathFor(scene.routes[number-1]),land=terrain(scene);
+  for(const reduced of [false,true]){
+    let camera=viewpoint(path,land,centre-65);
+    for(let frame=0;camera.position<centre+65;frame++){
+      assert(frame<20000,'camera stalled');
+      const dt=frame%60===0 ? .6 : 1/60,step=Math.min(.05,dt);
+      const next=advance(path,land,camera,dt,reduced);
+      assert(next.position>=camera.position&&next.position-camera.position<=4.6*step+1e-8);
+      assert(Math.abs(next.speed-camera.speed)<=1.4*step+1e-8&&next.speed<=(reduced?2.2:4.6));
+      assert(Math.abs(next.yaw-camera.yaw)<=(reduced ? .1 : .2)*step+1e-8);
+      assert(Math.abs(next.yawRate-camera.yawRate)<=.44*step+1e-8);
+      assert(Math.abs(next.slope-camera.slope)<=.075*step+1e-8);
+      camera=next;
+    }
+    let end=viewpoint(path,land,path.length-2);
+    for(let frame=0;frame<180;frame++)end=advance(path,land,end,1/60,reduced);
+    assert.equal(end.position,path.length);
+  }
+}
