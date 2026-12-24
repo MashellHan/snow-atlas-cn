@@ -12,6 +12,7 @@ const directory=fetch('/regions.json').then(response=>response.json()).then(data
 }));
 function change(doc,id,value){
   const picker=doc.getElementById(id);
+  if(id==='resorts'){doc.getElementById('tab-'+value).click();return;}
   picker.value=value;check(picker.value===value,'选项缺失 '+value);
   picker.dispatchEvent(new doc.defaultView.Event('change'));
 }
@@ -42,7 +43,7 @@ function canvasStats(canvas) {
   return {count,colors:colors.size,hash};
 }
 function loaded(doc,slug) {
-  const ready=()=>doc.getElementById('status').hidden && doc.getElementById('resorts').value===slug && doc.getElementById('sheet').href.endsWith('/'+slug+'.svg') && doc.querySelector('.row');
+  const ready=()=>doc.getElementById('status').hidden && doc.querySelector('#resorts [aria-selected=true]')?.value===slug && doc.getElementById('sheet').href.endsWith('/'+slug+'.svg') && doc.querySelector('.row');
   if (ready()) return Promise.resolve();
   return new Promise((resolve,reject)=>{
     const observe=new MutationObserver(()=>{if(ready()){observe.disconnect();clearTimeout(timeout);resolve();}});
@@ -60,8 +61,11 @@ async function test(frame) {
   win.console.error=(...args)=>{failures.push(args.join(' '));originalError(...args);};
   for(const {slug,label,slugs} of await directory){
     if(get('region').value!==label){change(doc,'region',label);await loaded(doc,slug);}
-    assert([...get('resorts').options].map(option=>option.value).join()===slugs.join(),'区域串场');
+    assert([...get('resorts').children].map(option=>option.value).join()===slugs.join(),'区域串场');
     document.title=`${width} ${slug} 地物`;change(doc,'resorts',slug);await loaded(doc,slug);await enhanced(doc);await next();
+    const active=get('tab-'+slug),tabBox=active.getBoundingClientRect(),rail=get('resorts').getBoundingClientRect();
+    assert(active.tabIndex===0&&tabBox.left>=rail.left-1&&tabBox.right<=rail.right+1&&doc.querySelectorAll('#resorts [tabindex="0"]').length===1,'选中标签不可见');
+    assert(get('resortPanel').getAttribute('aria-labelledby')===active.id,'标签面板');
     const data=await (await fetch('site/maps/'+slug+'.json')).json();
     assert(win.location.hash==='#'+slug&&get('region').value===label&&get('name').textContent===data.name,'区域或场名');
     assert(get('sheet').href.endsWith('/maps/'+slug+'.svg'),'高清图指向');
@@ -227,7 +231,14 @@ async function cold(){
   change(other,'region','新疆');await loaded(other,'keketuohai');race.contentWindow.history.back();await loaded(other,'wanda');
   check(other.getElementById('region').value==='吉林','返回地区');race.contentWindow.history.forward();await loaded(other,'keketuohai');
   const reloaded=new Promise(resolve=>race.addEventListener('load',resolve,{once:true}));race.contentWindow.location.reload();await reloaded;
-  await loaded(race.contentDocument,'keketuohai');check(race.contentDocument.getElementById('region').value==='新疆','刷新地区');race.remove();
+  await loaded(race.contentDocument,'keketuohai');check(race.contentDocument.getElementById('region').value==='新疆','刷新地区');
+  const rail=race.contentDocument.getElementById('resorts');
+  for(const [key,slug] of [['End','langshan'],['ArrowRight','keketuohai'],['ArrowLeft','langshan'],['Home','keketuohai']]){
+    const tab=rail.querySelector('[aria-selected=true]');tab.focus();
+    tab.dispatchEvent(new race.contentWindow.KeyboardEvent('keydown',{key,bubbles:true}));await loaded(race.contentDocument,slug);
+    check(race.contentDocument.activeElement.value===slug,'键盘焦点 '+key);
+  }
+  race.remove();
   for(const file of ['runs','sections','coverage']){const response=await fetch('/site/'+file+'.csv');check(response.ok&&response.headers.get('Content-Type').includes('text/csv')&&(await response.text()).length>500,'CSV '+file);}
 }
 el('start').onclick=async()=>{
