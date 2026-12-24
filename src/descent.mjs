@@ -97,13 +97,14 @@ export function corridor(path,land){
   }
   return (east,south,altitude,surface)=>{
     const col=(east-land.west)/stride,row=(south-land.north)/stride;
-    surface.edge=30;
-    if(col<0||row<0||col>=side-1||row>=side-1||distance[(row|0)*side+(col|0)]===3000)return altitude;
-    const index=(row|0)*side+(col|0);
-    if(Math.abs(distance[index])<2350){
-      const edge=interpolate(distance,side,col,row)*.01;
-      surface.edge=Math.abs(distance[index])>1000&&Math.abs(edge)<5?distance[index]*.01:edge;
-    }
+    surface.edge=surface.distance=30;
+    if(col<0||row<0||col>=side-1||row>=side-1)return altitude;
+    const index=(row|0)*side+(col|0),next=index+side;
+    const nw=distance[index],ne=distance[index+1],sw=distance[next],se=distance[next+1];
+    if(nw===3000&&ne===3000&&sw===3000&&se===3000)return altitude;
+    const weight=col-(col|0),fraction=row-(row|0);
+    surface.edge=mix(mix(nw,ne,weight),mix(sw,se,weight),fraction)*.01;
+    surface.distance=mix(mix(Math.abs(nw),Math.abs(ne),weight),mix(Math.abs(sw),Math.abs(se),weight),fraction)*.01;
     return altitude+interpolate(lift,side,col,row)*.001;
   };
 }
@@ -241,7 +242,7 @@ function painter(canvas,land,ground){
         previousRange=range;previousRow=projected;previousEdge=surface.edge;
         if(row>=ceiling)continue;
         const light=interpolate(shade,size,ax/step,ay/step);
-        const edge=Math.abs(surface.edge),wind=noise(xx*.137,yy*.109)*.35;
+        const edge=surface.distance,wind=noise(xx*.137,yy*.109)*.35;
         const outside=clamp((edge-8+wind*1.7)/9,0,1);
         const ridge=noise(xx*.011,yy*.018)*.26;
         const fog=range/(range+405),valley=clamp((eye-altitude-18)/85,0,1);
@@ -269,7 +270,7 @@ function painter(canvas,land,ground){
             const lateral=trace+(ceiling+.5-projected)*edgeStep;
             const mark=Math.min(Math.abs(lateral+2.7),Math.abs(lateral-4.3));
             const rut=clamp(1-mark*5,0,1)-clamp(1-Math.abs(mark-.22)*8,0,1)*.45;
-            grain=texture*(flecks[patch]*.65+flecks[((groundX*61)&255)+(((groundY*61)&255)<<8)]*.4-7*rut);
+            grain=texture*(flecks[patch]*.65+flecks[((groundX*61)&255)+(((groundY*61)&255)<<8)]*.4-7*rut*(1-outside));
           }
           const remaining=ceiling-row;
           pixels[index]=(alpha<<24)|((blue+grain+remaining*blueStep)<<16)|((green+grain+remaining*greenStep)<<8)|(red+grain+remaining*redStep);
@@ -295,7 +296,7 @@ function painter(canvas,land,ground){
         const left=width*.5+side*focal/forward;
         const treeX=tree.east+shiftX,treeY=tree.south+shiftY;
         const base=across(treeX,treeY,land.elevation(treeX,treeY),surface);
-        if(Math.abs(surface.edge)<19)continue;
+        if(surface.distance<19)continue;
         const foot=horizon+(eye-base)*focal/forward;
         const metres=5+hash(seed+5)*11+hash(tree.seed)*4;
         const span=metres*focal/forward;
