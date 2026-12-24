@@ -21,7 +21,7 @@ window.addEventListener('unhandledrejection',event=>failures.push(String(event.r
 const next=async()=>{for(const frame of frames) frame.contentWindow.draw();};
 const note=value=>el('report').textContent+=value+'\n';
 function layout() {
-  const zoom=Math.min(1,(innerWidth-50)/(1440+390+320));
+  const zoom=Math.max(.1,Math.floor(Math.min(1,(innerWidth-50)/(1440+390+320))*10)/10);
   document.querySelector('main').style.zoom=zoom;
 }
 layout();
