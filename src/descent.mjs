@@ -110,6 +110,141 @@ export function corridor(path,land){
   };
 }
 
+export function protection(runs,land){
+  const cells=new Map(),panels=[];
+  const cell=(east,south)=>Math.floor(east/32)+65536*Math.floor(south/32);
+  for(const {points} of runs){
+    for(let index=1;index<points.length;index++){
+      const [east,south]=points[index-1],[endX,endY]=points[index];
+      const dx=endX-east,dy=endY-south,squared=dx*dx+dy*dy;
+      if(!squared)continue;
+      const segment={east,south,dx,dy,squared};
+      for(let row=Math.floor((Math.min(south,endY)-14)/32);row<=(Math.max(south,endY)+14)/32;row++){
+        for(let col=Math.floor((Math.min(east,endX)-14)/32);col<=(Math.max(east,endX)+14)/32;col++){
+          const key=col+65536*row;
+          if(!cells.has(key))cells.set(key,[]);
+          cells.get(key).push(segment);
+        }
+      }
+    }
+  }
+  function clear(xx,yy){
+    for(const {east,south,dx,dy,squared} of cells.get(cell(xx,yy))||[]){
+      const fraction=clamp(((xx-east)*dx+(yy-south)*dy)/squared,0,1);
+      if((xx-east-dx*fraction)**2+(yy-south-dy*fraction)**2<13**2)return false;
+    }
+    return true;
+  }
+  for(const route of runs){
+    const path=pathFor(route);
+    function edge(at,side){
+      const [east,south]=path.sample(at),before=path.sample(at-9),after=path.sample(at+9);
+      const angle=Math.atan2(after[1]-before[1],after[0]-before[0]);
+      return [east-side*15*Math.sin(angle),south+side*15*Math.cos(angle)];
+    }
+    for(let start=14;start<path.length-24;){
+      const seed=route.id+start,end=Math.min(path.length-12,start+44+4*Math.floor(hash(seed)*13));
+      const mid=(start+end)/2,first=path.sample(start),last=path.sample(end),centre=path.sample(mid);
+      const bend=angleDelta(Math.atan2(last[1]-centre[1],last[0]-centre[0])-Math.atan2(centre[1]-first[1],centre[0]-first[0]));
+      const exposure=land.elevation(...edge(mid,-1))-land.elevation(...edge(mid,1))-bend*12;
+      const side=Math.abs(exposure)<.5?(hash(seed+1)<.5?-1:1):Math.sign(exposure);
+      let posts=[];
+      function finish(){
+        if(posts.length>=4){
+          for(let index=1;index<posts.length;index++){
+            const rail=posts.length>7&&index<=2;
+            panels.push({from:posts[index-1],to:posts[index],rail,first:index===1,pad:rail||index%5===0||index===posts.length-1});
+          }
+        }
+        posts=[];
+      }
+      for(let at=start;at<=end;at+=4){
+        const post=edge(at,side),prior=posts.at(-1);
+        if(!clear(...post)){finish();continue;}
+        if(prior){
+          const span=Math.hypot(post[0]-prior[0],post[1]-prior[1]);
+          if(span<2.5)continue;
+          if(span>6||!clear((post[0]+prior[0])/2,(post[1]+prior[1])/2))finish();
+        }
+        posts.push(post);
+      }
+      finish();start=end+16+4*Math.floor(hash(seed+2)*6);
+    }
+  }
+  return panels;
+}
+
+function drawPanel(brush,panel,project,depth,width,height){
+  const {from,to,rail,first,pad,forward}=panel;
+  const samples=[],opacity=clamp((205-forward)/80,0,1);
+  for(let index=0;index<=6;index++){
+    const part=index/6;
+    const point=project(mix(from[0],to[0],part),mix(from[1],to[1],part));
+    const {left,foot,scale,range}=point;
+    const column=clamp(Math.floor(left),0,width-1);
+    let bottom=Math.min(height,Math.round(foot)+1);
+    while(bottom>0&&bottom>foot-scale*1.8&&depth[(bottom-1)*width+column]<range*.97)bottom--;
+    point.bottom=bottom;
+    point.top=foot-scale*(rail?1.12:1.39-.13*4*part*(1-part));
+    samples.push(point);
+  }
+  if(samples.every(point=>point.bottom<point.foot-point.scale*1.75))return;
+  const begin=samples[0],end=samples.at(-1),unit=(begin.scale+end.scale)/2;
+  const line=(level,color,weight,alpha=1)=>{
+    brush.beginPath();
+    for(const point of samples)brush.lineTo(point.left,mix(point.foot,point.top,level));
+    brush.strokeStyle=color;brush.lineWidth=Math.max(.65,weight);brush.globalAlpha=opacity*alpha;brush.stroke();
+  };
+  brush.save();
+  if(forward<95&&samples.every(point=>point.bottom>=point.foot-1)){
+    const shadow=project(to[0]-2.15,to[1]-.71);
+    brush.globalAlpha=opacity*(1-forward/95)*.23;brush.strokeStyle='#283a60';
+    brush.lineWidth=Math.max(.7,end.scale*(pad ? .19 : .06));
+    brush.beginPath();brush.moveTo(end.left,end.foot);brush.lineTo(shadow.left,shadow.foot);brush.stroke();
+  }
+  brush.beginPath();
+  for(const point of samples)brush.lineTo(point.left,point.bottom);
+  brush.lineTo(end.left,height*-2);brush.lineTo(begin.left,height*-2);brush.clip();
+  if(rail){
+    for(const level of [.52,1]){
+      line(level,'#612e34',unit*.145);line(level+.03,'#ce5235',unit*.092);line(level+.065,'#f9ddd0',unit*.03,.9);
+    }
+  }else{
+    const detail=clamp((Math.min(Math.abs(end.left-begin.left)/29,unit*.13)-1)/2,0,1);
+    brush.beginPath();
+    for(const point of samples)brush.lineTo(point.left,point.top);
+    for(let index=6;index>=0;index--)brush.lineTo(samples[index].left,samples[index].foot);
+    brush.fillStyle='#e5341c';brush.globalAlpha=opacity*(.37-.19*detail);brush.fill();
+    if(detail>0){
+      for(let row=1;row<10;row++)line(row/10,'#c8291e',unit*.013,detail*.72);
+      brush.beginPath();
+      for(let index=1;index<30;index++){
+        const part=index/5,previous=samples[Math.floor(part)],next=samples[Math.floor(part)+1];
+        const weight=(part%1)*previous.range/mix(next.range,previous.range,part%1);
+        const left=mix(previous.left,next.left,weight);
+        brush.moveTo(left,mix(previous.top,next.top,weight));brush.lineTo(left,mix(previous.foot,next.foot,weight));
+      }
+      brush.stroke();
+    }
+    line(.04,'#bb3025',unit*.035,.8);line(1,'#ea4724',unit*.045);line(1.014,'#ffac62',unit*.014,.86);
+  }
+  brush.restore();
+  function pole({left,foot,bottom,scale},padded){
+    const top=foot-scale*1.58,wide=Math.max(1,scale*(padded ? .26 : .065));
+    if(bottom<=top)return;
+    brush.globalAlpha=opacity;brush.fillStyle=padded?'#892937':'#aa3524';
+    brush.fillRect(left-wide*.5,top,wide,bottom-top);
+    brush.fillStyle=padded?'#df4e35':'#fe8042';brush.fillRect(left-wide*.4,top,wide*.58,bottom-top);
+    brush.fillStyle='#ffdfbc';brush.fillRect(left-wide*.5,top,wide,Math.min(bottom-top,scale*.055));
+    if(padded&&bottom>top+scale*.38){
+      brush.fillStyle='#ffad63';brush.fillRect(left-wide*.5,top+scale*.25,wide,scale*.07);
+      brush.fillStyle='#712835';brush.fillRect(left-wide*.5,top+scale*.35,wide,scale*.025);
+    }
+  }
+  if(first)pole(begin,true);
+  pole(end,pad);
+}
+
 function skyline(angle,seed){
   const phase=angle/(2*Math.PI)+2;
   let height=0,weight=1;
@@ -147,34 +282,60 @@ function sky(brush,width,height,horizon,yaw,focal){
 }
 
 function frost(seed){
-  const sprite=document.createElement('canvas');sprite.width=168;sprite.height=300;
+  const sprite=document.createElement('canvas');sprite.width=224;sprite.height=460;
   const brush=sprite.getContext('2d');brush.lineCap='round';
   const line=(start,top,end,bottom,weight,color)=>{
     brush.beginPath();brush.moveTo(start,top);brush.lineTo(end,bottom);brush.lineWidth=weight;brush.strokeStyle=color;brush.stroke();
   };
-  let step=seed*9000;
+  let step=seed*32000;
   const random=()=>hash(++step);
-  const larch=seed%4===0,lean=random()*16-8,crown=202+random()*60;
-  const spread=.17+random()*.12,cover=.28+random()*.6;
-  const tint=seed%3===1?'#eddad1':'#d2d7e4';
-  line(84,300,84+lean,12,4,'#272837');line(85,298,85+lean,8,1.2,'#978790');
-  for(let level=0;level<82;level++){
-    const part=1-level/82,top=10+part*crown,side=level%2?1:-1;
-    const stem=84+lean*(1-top/300),reach=larch?Math.sin(part*2.75):part**.74;
-    const span=side*(4+reach*spread*230)*(.5+random()*.65);
-    const drop=(larch?-19:13)*part+random()*17-7;
-    const dark=level%5===0?'#3d455b':'#242e41';
-    line(stem,top,stem+span,top+drop,1.2+part,dark);
-    for(let twig=0;twig<16;twig++){
-      const amount=random(),left=stem+span*amount,base=top+drop*amount+Math.sin(amount*Math.PI)*5;
-      const end=left+side*(random()-.35)*(6+part*14),tip=base-3-random()*(larch?25:13);
-      const size=larch?1.2:2+random()*4;
-      line(left,base+3,end,tip+4,size+1,amount<.6?dark:'#526078');
-      if(random()<cover)line(left,base,end,tip,size,random()+side*.12>.62?tint:'#94a2ba');
-      if(larch)line(end,tip,end+side*(random()-.5)*16,tip-random()*9,.95,tint);
+  const bare=seed%4===0,lean=random()*23-11,crown=bare?255+random()*105:295+random()*110;
+  const spread=62+random()*26,cover=.38+random()*.57;
+  const light=seed%3===1?'#f4dfce':'#e5e6ed',shadow=seed%3===0?'#313944':'#232f40';
+  const stem=top=>112+lean*(1-top/460)+Math.sin(top*.021+seed)*(bare?3:1);
+  for(let top=460;top>6;top-=6){
+    const thick=1+top*.015;
+    line(stem(top),top,stem(top-6),top-6,thick,'#2a2730');
+    line(stem(top)+thick*.3,top,stem(top-6)+thick*.3,top-6,thick*.29,random()<.2?'#b2b0bc':'#766874');
+  }
+  if(bare){
+    function fork(left,top,angle,length,order){
+      const right=left+Math.sin(angle)*length,bottom=top-Math.cos(angle)*length;
+      line(left,top,right,bottom,.64+order*.47,order>1?'#383745':'#555569');
+      if(random()<cover)line(left,top-1,right,bottom-1,.58+order*.36,random()<.45?light:'#acb6cb');
+      if(order)for(const side of [-1,1])fork(right,bottom,angle*.72+side*(.1+random()*.64),length*(.53+random()*.35),order-1);
+    }
+    for(let branch=0;branch<35;branch++){
+      const part=1-branch/35,top=32+crown*part+random()*12;
+      fork(stem(top),top,(branch%2?1:-1)*(.3+random()*1.18),9+Math.sin(part*2.4)*(12+random()*23),4);
+    }
+  }else for(let tier=24;tier>=0;tier--){
+    const part=tier/24,top=10+part*crown,reach=5+spread*part**.71*(.8+random()*.24);
+    for(let branch=0;branch<5;branch++){
+      const angle=branch*1.257+tier*2.4+random()*.48,side=Math.sin(angle);
+      const span=reach*side*(.65+random()*.42),drop=(7+part*20)*(.46+random()*.72)+Math.cos(angle)*12;
+      const left=stem(top),base=top+random()*9;
+      line(left,base,left+span,base+drop,1+part*2,shadow);
+      for(let twig=0;twig<17;twig++){
+        const amount=twig/17,xx=left+span*amount,yy=base+drop*amount+Math.sin(amount*Math.PI)*(3+part*8);
+        const end=xx+side*(3+random()*11)+(random()-.5)*12,tip=yy+random()*11-6;
+        const tuft=(.6+random()*.55)*(2+part*7)*(1-amount*.52);
+        line(xx,yy,end,tip+tuft,tuft*1.32,amount<.4?shadow:'#435263');
+        line(end,tip,end+side*4,tip+tuft*1.9,tuft*.67,shadow);
+        if(random()<cover){
+          line(xx,yy-tuft*.28,end,tip,tuft,random()+side*.1>.54?'#bfc9db':'#899bb5');
+          if(random()<.65)line(xx,yy-tuft*.6,end,tip-tuft*.3,tuft*.48,side>.1?light:'#cdd5e3');
+        }
+      }
     }
   }
-  return sprite;
+  const levels=[sprite];
+  for(const divisor of [4,16]){
+    const small=document.createElement('canvas');small.width=sprite.width/divisor;small.height=Math.round(sprite.height/divisor);
+    const context=small.getContext('2d');context.imageSmoothingQuality='high';
+    context.drawImage(levels.at(-1),0,0,small.width,small.height);levels.push(small);
+  }
+  return levels;
 }
 
 let sprites;
@@ -184,13 +345,15 @@ export function stands(land,mask){
   for(let index=0;index<mask.length;index++){
     if(!mask[index])continue;
     const east=land.west+(index%land.size)*land.step,south=land.north+Math.floor(index/land.size)*land.step;
-    trees.push({east,south,seed:index,base:land.elevation(east,south)});
+    const mature=hash(Math.floor(index%land.size/3)+Math.floor(index/land.size/3)*1024);
+    trees.push({east,south,seed:index,base:land.elevation(east,south),height:16+8*mature,density:4+Math.floor(hash(index)*6)});
   }
   return trees;
 }
 
-function painter(canvas,land,ground){
+function painter(canvas,land,ground,runs){
   const brush=canvas.getContext('2d',{alpha:false});
+  const panels=protection(runs,land);
   const layer=document.createElement('canvas'),snow=layer.getContext('2d');
   const surface={edge:0},shade=new Float32Array(ground.light.length);
   const flecks=Int8Array.from({length:65536},(_,index)=>Math.round((hash(index)-.5)*8));
@@ -280,14 +443,14 @@ function painter(canvas,land,ground){
       }
     }
     snow.putImageData(field,0,0);brush.drawImage(layer,0,0);
-    sprites??=Array.from({length:18},(_,index)=>frost(index));
+    sprites??=Array.from({length:24},(_,index)=>frost(index));
     const visible=[];
     for(const tree of trees){
       const dx=tree.east-east,dy=tree.south-south,range=dx*forwardX+dy*forwardY;
       if(range<=1||range>950)continue;
       const lateral=dy*forwardX-dx*forwardY;
-      if(Math.abs(lateral)>range*width/(2*focal)+16)continue;
-      const count=range<320?5+tree.seed%5:range<600?3:1;
+      if(Math.abs(lateral)>range*width/(2*focal)+30)continue;
+      const count=range<320?tree.density:range<600?3:1;
       for(let child=0;child<count;child++){
         const seed=tree.seed*227+child*17;
         const radius=Math.min(11,step*.47);
@@ -299,7 +462,7 @@ function painter(canvas,land,ground){
         const base=across(treeX,treeY,land.elevation(treeX,treeY),surface);
         if(surface.distance<19)continue;
         const foot=horizon+(eye-base)*focal/forward;
-        const metres=5+hash(seed+5)*11+hash(tree.seed)*4;
+        const metres=tree.height*(.72+.57*hash(seed+5))*(child>2&&hash(seed+6)<.21 ? .56 : 1);
         const span=metres*focal/forward;
         if(foot<0||foot-span>height||left+span*.37<0||left-span*.37>width)continue;
         const column=clamp(Math.round(left),0,width-1);
@@ -310,8 +473,8 @@ function painter(canvas,land,ground){
         visible.push({seed,forward,left,foot,bottom,span,side,metres,fade});
       }
     }
-    visible.sort((first,second)=>second.forward-first.forward);
-    brush.strokeStyle='#253c69';brush.lineCap='round';
+    brush.strokeStyle='#253c69';brush.lineCap='butt';
+    const shadowWidths=[0,.018,.068,.089,.057,.027];
     for(const {forward,left,foot,bottom,span,side,metres} of visible){
       if(forward>190||foot-bottom>3)continue;
       const rootX=east+forward*forwardX-side*forwardY,rootY=south+forward*forwardY+side*forwardX;
@@ -327,19 +490,35 @@ function painter(canvas,land,ground){
         const pixel=Math.floor(endY)*width+Math.floor(endX);
         if(endX<0||endX>=width||endY<0||endY>=height||depth[pixel]<endRange*.94)break;
         brush.globalAlpha=(1-forward/190)*(.13-part*.016);
-        brush.lineWidth=Math.max(1,span*(.14-part*.017));
+        brush.lineWidth=Math.max(1,span*shadowWidths[part]);
         brush.beginPath();brush.moveTo(lastX,lastY);brush.lineTo(endX,endY);brush.stroke();
         lastX=endX;lastY=endY;
       }
     }
-    for(const {seed,forward,left,foot,bottom,span,fade} of visible){
+    const treeCount=visible.length;
+    function project(xx,yy){
+      const dx=xx-east,dy=yy-south,range=dx*forwardX+dy*forwardY,scale=focal/range;
+      const base=across(xx,yy,land.elevation(xx,yy),surface);
+      return {left:width*.5+(dy*forwardX-dx*forwardY)*scale,foot:horizon+(eye-base)*scale,range,scale};
+    }
+    for(const panel of panels){
+      const dx=(panel.from[0]+panel.to[0])*.5-east,dy=(panel.from[1]+panel.to[1])*.5-south;
+      const forward=dx*forwardX+dy*forwardY;
+      if(forward<4||forward>205||Math.abs(dy*forwardX-dx*forwardY)>forward*width/(2*focal)+5)continue;
+      visible.push({...panel,forward});
+    }
+    visible.sort((first,second)=>second.forward-first.forward);
+    for(const item of visible){
+      if(item.from){drawPanel(brush,item,project,depth,width,height);continue;}
+      const {seed,forward,left,foot,bottom,span,fade}=item;
       brush.globalAlpha=fade*(.99-.83*forward/970);
-      const sprite=sprites[Math.floor(hash(seed+7)*sprites.length)],crop=clamp((bottom-foot+span)/span,.001,1);
-      const breadth=span*(.41+.29*hash(seed+11));
+      const levels=sprites[Math.floor(hash(seed+7)*sprites.length)],crop=clamp((bottom-foot+span)/span,.001,1);
+      const sprite=levels[span>150?0:span>39?1:2];
+      const breadth=span*(.36+.22*hash(seed+11));
       brush.drawImage(sprite,0,0,sprite.width,sprite.height*crop,left-breadth*.5,foot-span,breadth,span*crop);
     }
     brush.globalAlpha=1;
-    return {eye,trees:visible.length};
+    return {eye,trees:treeCount};
   };
 }
 
@@ -351,12 +530,12 @@ export function enter(scene,ground,runs,active){
     <div class="skybar"><strong></strong><select id="skiRoute" aria-label="漫游雪道"></select><button id="skiExit" autofocus>退出</button></div>
     <div class="controls"><div class="progress"><span id="skiAltitude"></span><input id="skiSeek" type="range" min="0" max="10000" value="0" aria-label="漫游进度"><span id="skiDistance"></span></div>
     <div class="transport"><button id="skiBack">退 30 米</button><button id="skiPlay">播放</button><button id="skiNext">进 30 米</button><button id="skiReset">回正</button><span>拖动暂停环视 · 方向键分段 · 空格播放</span></div>
-    <small>地形模拟，非实拍、不可导航。雪面与远景为示意。　© OSM 贡献者 / Copernicus / ESA</small></div>`;
+    <small>地形与防护设施均为模拟，非实拍，不可用于导航或安全判断。　© OSM 贡献者 / Copernicus / ESA</small></div>`;
   const get=key=>dialog.querySelector('#ski'+key),canvas=dialog.querySelector('canvas');
   dialog.querySelector('strong').textContent=scene.short;
   const picker=get('Route'),slider=get('Seek'),play=get('Play');
   for(const route of runs)picker.add(new Option(`${route.index} · ${route.name}`,route.id,false,route===active));
-  const land=terrain(scene),paint=painter(canvas,land,ground);
+  const land=terrain(scene),paint=painter(canvas,land,ground,runs);
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let path=pathFor(active),camera=viewpoint(path,land,0),turn=0,look=0,playing=false,frame=0,last=0,drag,scrubbing=false;
   let budget=navigator.hardwareConcurrency<=4?300000:760000,slow=0;
