@@ -32,6 +32,8 @@ const seen=new Set(),ids=new Set();
 const paired=runInNewContext(read('src/runs.js')+'\npaired');
 let count=0,peaks=0,widths=0,forest=0,observations=0;
 assert.equal(digest('site/index.html'),htmlSHA);
+const page=read('site/index.html');
+assert.match(page,/<section id="runs"[^>]*>[\s\S]*?<tbody id="values"><\/tbody>[\s\S]*?<\/section>\s*<details id="uphill" hidden>[\s\S]*?id="liftInspect"[\s\S]*?id="liftCatalog"[\s\S]*?<\/details>[\s\S]*?<details id="notes">[\s\S]*?<\/details>\s*<\/main>/);
 assert.doesNotMatch(read('site/index.html'),/<script[^>]*src=|<link[^>]+stylesheet|<img[^>]+src="https?:/i);
 for(const [slug,compressed] of Object.entries(files)){
   const scene=json(`assets/maps/${slug}.json`),extra=json('site/'+layers[slug]);

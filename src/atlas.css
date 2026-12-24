@@ -75,8 +75,8 @@ i{width:11px;height:11px;flex:none;display:inline-block;background:var(--mark)}
 .hints{padding-right:16px}
 aside{border-left:1px solid var(--rule)}
 #inspect{padding:16px 0 16px 24px;border-bottom:1px solid var(--rule);max-height:63%;overflow:auto;overscroll-behavior:contain}
-#inspect h3{font-size:21px}
-#inspect p{font-size:14px;margin-top:8px}
+.inspection h3{font-size:21px}
+.inspection p{font-size:14px;margin-top:8px}
 .detailhead button{min-width:44px;font-size:20px;padding:0}
 .detailhead{align-items:center}
 .meta,.sub{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -104,8 +104,19 @@ dialog{border:1px solid var(--rule);max-width:min(94%,700px);max-height:88svh;ba
 dialog::backdrop{background:var(--veil)}
 .dialogtop{position:sticky;z-index:2;top:0;background:var(--paper);padding:12px 0;border-bottom:1px solid var(--rule)}
 #notes{margin:0;padding:0 0 16px;border-top:1px solid var(--rule)}
-#notes summary{padding:16px 0;font-size:17px;font-weight:650;color:var(--accent)}
-#notes summary:focus-visible,#widthList p:focus{outline:2px solid var(--accent);outline-offset:-2px}
+#uphill{margin:0;border-bottom:1px solid var(--rule)}
+#uphill>summary,#notes summary{padding:16px 0;font-size:17px;font-weight:650;color:var(--accent)}
+#uphill summary:focus-visible,#notes summary:focus-visible,#widthList p:focus{outline:2px solid var(--accent);outline-offset:-2px}
+#liftCount{margin-left:8px;font-size:14px;font-weight:500;color:var(--muted)}
+.liftActions{display:flex;justify-content:space-between;border-block:1px solid var(--rule);color:var(--accent)}
+.liftActions button{padding:0 4px}
+#liftInspect,#findLift,.liftActions,#liftCatalog{width:100%;max-width:44rem}
+#liftInspect:not(:empty){padding:12px 0;scroll-margin-top:54px}
+#liftInspect:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+#liftInspect summary,#liftInspect .related{min-height:44px;padding-block:11px}
+#findLift{display:block;margin:12px 0}
+#liftCatalog .row{padding-left:0}
+#liftCatalog .row:last-child{border:0}
 #notes h3{margin:24px 0 8px}
 #sources h3{margin-top:0}
 #notes p{max-width:46rem;font-size:15px;line-height:1.75;margin:8px 0;overflow-wrap:anywhere}
@@ -168,8 +179,8 @@ tbody th i{margin-right:7px;width:9px;height:9px}td a{font-size:14px;color:var(-
 @media(max-width:850px){
   #runs{padding-top:16px}.runhead,.runfoot,#method{padding-inline:16px;gap:8px}
   .runhead h2{font-size:21px}.runhead input{flex:1;max-width:none}.runhead select{font-size:15px}
-  .search{display:none}#catalog{max-height:155px}#catalog .row:not(:has(i.lift)){display:none}
-  #catalog .row[data-ski]{display:none}#catalog .row{min-height:44px;font-size:14px;padding-block:8px}
+  .search,#catalog,#inspect:has(#toTable){display:none}
+  #uphill{padding-inline:16px}.inspection h3{font-size:19px}
   .hints{padding-inline:12px}.hints span{max-width:none}.runfoot span{flex-basis:100%}
   th:first-child{min-width:155px}tbody th button{display:grid;gap:3px}thead button{min-height:48px}
   footer a{margin-left:0}#viewer{width:97vw;height:95vh;height:95dvh}#sheetTitle{font-size:16px}
