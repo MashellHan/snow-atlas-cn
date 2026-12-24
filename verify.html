@@ -76,11 +76,13 @@ async function test(frame) {
     const stats=canvasStats(get('surface'));assert(stats.colors>20&&canvasStats(get('ink')).count>20,'空图');hashes.add(stats.hash);
     get('nature').click();win.draw();assert(canvasStats(get('surface')).hash!==stats.hash,'地物未渲染');get('nature').click();win.draw();
     assert(get('values').rows.length===data.count,'雪道表混入索道');
+    assert(!get('notes').open&&get('notes')===get('resortPanel').lastElementChild&&get('values').clientHeight>0,'出处应在表后收起');
     const body=get('values'),firstName=body.rows[0].querySelector('span').textContent;
     assert(body.rows[0].cells[4].getBoundingClientRect().right<=width+1,'手机首屏未显示最大坡');
     if(slug==='xueruyi'){
       const ref=body.rows[0].querySelector('[data-ref]');ref.click();
-      assert(get('widthNotes').open&&get('widthList').textContent.includes('均宽 36 米')&&get('widthList').textContent.includes('用户提供'),'宽度索引');get('widthNotes').open=false;
+      assert(get('notes').open&&doc.activeElement.id===ref.getAttribute('aria-controls')&&doc.activeElement.textContent.includes('均宽 36 米')&&doc.activeElement.textContent.includes('用户提供'),'宽度索引');
+      get('backToRun').click();assert(doc.activeElement===ref&&!get('notes').open,'返回原行');
     }
     for(const key of ['slope','width','angle','peak','reference']){
       const header=doc.querySelector(`[data-order="${key}"]`);
@@ -157,9 +159,11 @@ async function test(frame) {
     get('reset').click();get('lifts').click();assert(doc.querySelectorAll('.row').length===data.count,'索道切换');get('lifts').click();
     const query=get('query');query.value=data.routes[0].name;query.dispatchEvent(new win.Event('input'));assert(doc.querySelector('.row')?.dataset.route===String(data.routes[0].id),'检索');
     query.value='不可能命中的测试';query.dispatchEvent(new win.Event('input'));assert(!!get('clear'),'空结果');get('clear').click();
-    get('about').click();assert(get('notes').open && get('sources').textContent.includes(data.name),'出处');
+    const toggled=new Promise(resolve=>get('notes').addEventListener('toggle',resolve,{once:true}));
+    get('notes').querySelector('summary').click();await toggled;
+    assert(get('notes').open && get('sources').textContent.includes(data.name),'出处');
     assert(get('sources').querySelector('[download]').href.endsWith('/maps/'+slug+'.json')&&get('notes').textContent.includes('ODbL 1.0'),'数据授权');
-    assert(get('notes').scrollWidth<=get('notes').clientWidth+1,'弹窗');get('notes').close();
+    assert(get('notes').scrollWidth<=get('notes').clientWidth+1,'页尾出处');
     doc.querySelector('.row').click();get('ride').focus({preventScroll:true});get('ride').click();
     await new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>reject(Error(slug+' 沉浸加载失败')),6000);
@@ -199,6 +203,7 @@ async function cold(){
     const temp=await openFrame('/direct-'+(slug||'root')+'/site/#'+slug);
     const doc=temp.contentDocument,win=temp.contentWindow;
     await loaded(doc,wanted);win.draw();
+    check(!doc.getElementById('notes').open,'直达时出处未折叠 '+wanted);
     check(doc.getElementById('region').value===places.find(place=>place.slug===wanted).label,'直达区域 '+wanted);
     const requests=win.performance.getEntriesByType('resource').map(entry=>entry.name);
     check(requests[0]?.includes('/data/'+wanted+'.')&&requests.every(url=>url.includes('/data/'+wanted+'.')||url.includes('/data/'+wanted+'-detail.')),wanted+' 首屏 '+requests.join(','));
@@ -237,7 +242,9 @@ async function cold(){
   change(other,'region','吉林');await loaded(other,'beidahu');change(other,'resorts','wanda');await loaded(other,'wanda');
   change(other,'region','新疆');await loaded(other,'keketuohai');race.contentWindow.history.back();await loaded(other,'wanda');
   check(other.getElementById('region').value==='吉林','返回地区');race.contentWindow.history.forward();await loaded(other,'keketuohai');
+  other.getElementById('notes').open=true;
   const reloaded=new Promise(resolve=>race.addEventListener('load',resolve,{once:true}));race.contentWindow.location.reload();await reloaded;
+  check(!race.contentDocument.getElementById('notes').open,'刷新后出处未折叠');
   await loaded(race.contentDocument,'keketuohai');check(race.contentDocument.getElementById('region').value==='新疆','刷新地区');
   const rail=race.contentDocument.getElementById('resorts');
   for(const [key,slug] of [['End','langshan'],['ArrowRight','keketuohai'],['ArrowLeft','langshan'],['Home','keketuohai']]){

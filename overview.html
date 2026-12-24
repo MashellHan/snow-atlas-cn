@@ -28,7 +28,7 @@ async function panel(mode,index){
     byId('sheet').click();await byId('plate').decode();
     if(index){byId('bigger').click();byId('bigger').click();}
   }
-  if(mode==='detail')byId('about').click();
+  if(mode==='detail'){byId('notes').open=true;byId('notes').scrollIntoView();}
   const overflow=doc.documentElement.scrollWidth-doc.documentElement.clientWidth;
   if(overflow>0||!byId('surface').width||!byId('ink').width||!byId('values').rows.length)errors.push(mode);
   checks.push({width:frame.width,mode,overflow,height:doc.documentElement.scrollHeight,y:view.scrollY,rows:byId('values').rows.length});

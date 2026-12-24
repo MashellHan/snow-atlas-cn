@@ -6,7 +6,7 @@ const comparable=ref=>ref?.ids.length===1&&!/差异|末端|另有/.test(ref.scop
 function widthNotes(){
   const records=scene.detail?.references||[],notes=byId('widthNotes');
   notes.hidden=!records.length;
-  if(!records.length){notes.open=false;text('widthList','');return;}
+  if(!records.length){text('widthList','');return;}
   text('widthTitle',`${scene.short} · ${records.length} 条宽度资料与出处`);
   const source='https://github.com/alanxuyiyao-hash/skivista/blob/73051b7fdcd46f9f510e81c97688155b844f66e9/data/trails_lifts.json#L';
   byId('widthList').innerHTML='<p>2026-12-24 核对。按道名或编号关联，不代表同一起止点。改编图列水平长度；转述资料的长度口径未必一致。均非本站核实的官方值。</p>'+records.map((record,index)=>{
@@ -43,7 +43,8 @@ function runRows(){
       const field=value(item,key);
       if(key==='reference'&&referenceFor(item)){
         const ref=referenceFor(item);
-        return `<td><button class="refLink" data-ref="${detail.references.indexOf(ref)}" aria-label="${esc(ref.name)}，查看资料范围">${field==null?'<small>查资料</small>':`${field}<small>${esc(ref.kind)}</small>`}</button></td>`;
+        const index=detail.references.indexOf(ref);
+        return `<td><button class="refLink" data-ref="${index}" aria-controls="ref-${index}" aria-label="${esc(item.name)}，${field==null?'查资料':esc(ref.kind)+field+' 米'}，查看出处">${field==null?'<small>查资料</small>':`${field}<small>${esc(ref.kind)}</small>`}</button></td>`;
       }
       if(field==null)return `<td class="na">${!detail?(scene.failed?'未载入':'…'):key==='peak'?'不足90米':'未查到'}</td>`;
       return `<td>${key==='width'?'≈':''}${field}${key==='angle'||key==='peak'?'°':''}</td>`;
@@ -111,8 +112,16 @@ function setupRuns(){
   byId('values').onclick=event=>{
     const ref=event.target.closest('[data-ref]');
     if(ref){
-      byId('widthNotes').open=true;
-      const record=byId('ref-'+ref.dataset.ref);record.focus({preventScroll:true});record.scrollIntoView({block:'center'});return;
+      const record=byId('ref-'+ref.dataset.ref);
+      byId('notes').open=true;showSources();
+      byId('backToRun')?.remove();
+      const back=document.createElement('button');back.id='backToRun';back.textContent='返回参数表';
+      back.onclick=()=>{
+        const target=ref.isConnected?ref:byId('findRun');
+        target.focus({preventScroll:true});target.scrollIntoView({block:'center',inline:'nearest'});
+        byId('notes').open=false;back.remove();
+      };
+      record.append(back);record.focus({preventScroll:true});record.scrollIntoView({block:'center'});return;
     }
     if(event.target.closest('a'))return;
     const row=event.target.closest('[data-route]');
@@ -124,5 +133,4 @@ function setupRuns(){
   byId('findRun').oninput=event=>{byId('query').value=event.target.value;byId('query').oninput();};
   byId('difficulty').onchange=event=>keys.find(button=>button.dataset.key===event.target.value)?.click();
   byId('nature').onclick=()=>{detailsOn=!detailsOn;pressed('nature',detailsOn);requestDraw();};
-  byId('methodLink').onclick=()=>byId('about').click();
 }
