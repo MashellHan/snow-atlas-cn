@@ -66,77 +66,110 @@ export function advance(path,land,previous,elapsed,reduced){
   return {...view,speed,yawRate,yaw:previous.yaw+yawRate*seconds,slope:previous.slope+tilt*seconds};
 }
 
-function corridor(path,land){
+function interpolate(grid,size,col,row){
+  const offset=(row|0)*size+(col|0),weight=col-(col|0),next=offset+size;
+  return mix(mix(grid[offset],grid[offset+1],weight),mix(grid[next],grid[next+1],weight),row-(row|0));
+}
+
+export function corridor(path,land){
   const stride=land.step/6,side=land.size*6;
-  const nearest=new Uint16Array(side*side),distance=new Float32Array(nearest.length).fill(900);
-  const segments=[null];
+  const distance=new Int16Array(side*side).fill(3000),lift=new Int16Array(distance.length);
   for(let index=1;index<path.points.length;index++){
     const [east,south]=path.points[index-1],next=path.points[index];
     const dx=next[0]-east,dy=next[1]-south,length=Math.hypot(dx,dy);
-    segments.push({east,south,dx:dx/length,dy:dy/length,length});
-    const left=Math.floor((east-land.west-30)/stride),top=Math.floor((south-land.north-30)/stride);
-    const span=Math.ceil((60+length)/stride);
-    for(let row=Math.max(0,top);row<=Math.min(side-1,top+span);row++){
-      for(let col=Math.max(0,left);col<=Math.min(side-1,left+span);col++){
-        const offset=row*side+col,ax=land.west+(col+.5)*stride-east,ay=land.north+(row+.5)*stride-south;
+    const left=Math.max(0,Math.floor((Math.min(east,next[0])-land.west-30)/stride));
+    const top=Math.max(0,Math.floor((Math.min(south,next[1])-land.north-30)/stride));
+    const right=Math.min(side-1,(Math.max(east,next[0])-land.west+30)/stride);
+    const bottom=Math.min(side-1,(Math.max(south,next[1])-land.north+30)/stride);
+    for(let row=top;row<=bottom;row++){
+      for(let col=left;col<=right;col++){
+        const offset=row*side+col,ax=land.west+col*stride-east,ay=land.north+row*stride-south;
         const amount=clamp((ax*dx+ay*dy)/(length*length),0,1);
-        const squared=(ax-dx*amount)**2+(ay-dy*amount)**2;
-        if(squared<distance[offset]){distance[offset]=squared;nearest[offset]=index;}
+        const edge=Math.sqrt((ax-dx*amount)**2+(ay-dy*amount)**2);
+        if(edge*100>=Math.abs(distance[offset]))continue;
+        distance[offset]=Math.round(edge*(dx*ay-dy*ax<0?-100:100));
+        const weight=clamp((21-edge)/12,0,1);
+        const centre=land.elevation(east+amount*dx,south+amount*dy);
+        const rise=centre-land.elevation(east+ax,south+ay);
+        lift[offset]=Math.round(clamp(rise,-2.4,2.4)*680*weight*weight*(3-2*weight));
       }
     }
   }
-  return (east,south)=>{
-    const segment=segments[nearest[Math.floor((south-land.north)/stride)*side+Math.floor((east-land.west)/stride)]];
-    if(!segment)return 32;
-    const ax=east-segment.east,ay=south-segment.south;
-    const along=clamp(ax*segment.dx+ay*segment.dy,0,segment.length);
-    return Math.sqrt((ax-along*segment.dx)**2+(ay-along*segment.dy)**2);
+  return (east,south,altitude,surface)=>{
+    const col=(east-land.west)/stride,row=(south-land.north)/stride;
+    surface.edge=30;
+    if(col<0||row<0||col>=side-1||row>=side-1||distance[(row|0)*side+(col|0)]===3000)return altitude;
+    const index=(row|0)*side+(col|0);
+    if(Math.abs(distance[index])<2350){
+      const edge=interpolate(distance,side,col,row)*.01;
+      surface.edge=Math.abs(distance[index])>1000&&Math.abs(edge)<5?distance[index]*.01:edge;
+    }
+    return altitude+interpolate(lift,side,col,row)*.001;
   };
 }
 
+function skyline(angle,seed){
+  const phase=angle/(2*Math.PI)+2;
+  let height=0,weight=1;
+  for(let period=16;period<=2048;period*=2){
+    const sample=phase*period,index=Math.floor(sample),fraction=sample-index;
+    const first=seed+period;
+    height+=(mix(hash(first+(index&(period-1))),hash(first+((index+1)&(period-1))),fraction)-.5)*weight;
+    weight*=.54;
+  }
+  return height;
+}
+
 function sky(brush,width,height,horizon,yaw,focal){
-  const gradient=brush.createLinearGradient(0,0,0,Math.max(1,horizon+height*.14));
-  for(const [stop,color] of [[0,'#839cba'],[.36,'#f2d9bb'],[.63,'#ffbf77'],[.76,'#f79268'],[.85,'#c89595'],[1,'#8795ad']])gradient.addColorStop(stop,color);
+  const gradient=brush.createLinearGradient(0,horizon-focal*.58,0,horizon+focal*.075);
+  for(const [stop,color] of [[0,'#8da5be'],[.34,'#ded7bf'],[.66,'#ffcf87'],[.78,'#ffa459'],[.84,'#f48667'],[.9,'#c89792'],[1,'#8190a8']])gradient.addColorStop(stop,color);
   brush.fillStyle=gradient;brush.fillRect(0,0,width,height);
-  const sunX=width*.5+Math.tan(.32-yaw)*focal,sunY=horizon-height*.05;
-  if(Math.cos(.32-yaw)>0){
-    const halo=brush.createRadialGradient(sunX,sunY,0,sunX,sunY,height*.32);
-    for(const [stop,color] of [[0,'#fffef1'],[.055,'#fff9d9'],[.065,'#ffdf92ab'],[.45,'#ffd88c51'],[1,'#ffdf9200']])halo.addColorStop(stop,color);
+  const sunX=width*.5+Math.tan(.32-yaw)*focal,sunY=horizon-focal*.06;
+  if(Math.cos(.32-yaw)>0&&Math.abs(sunX-width*.5)<width*.5+focal*.55){
+    const halo=brush.createRadialGradient(sunX,sunY,0,sunX,sunY,focal*.55);
+    for(const [stop,color] of [[0,'#fff4cbd4'],[.18,'#ffcf8660'],[1,'#ffd88c00']])halo.addColorStop(stop,color);
     brush.fillStyle=halo;brush.fillRect(0,0,width,height);
   }
-  for(let ridge=0;ridge<6;ridge++){
+  const colors=['#a09398','#83869a','#687893','#526684','#3d5370','#2c415b','#213654'];
+  for(let ridge=0;ridge<colors.length;ridge++){
     brush.beginPath();brush.moveTo(0,height);
+    const base=horizon+focal*(.001+.022*ridge);
     for(let col=0;col<=width+2;col+=2){
-      const angle=yaw+Math.atan((col-width*.5)/focal)+ridge*4;
-      let wave=0;
-      for(let band=0;band<7;band++)wave+=Math.sin(angle*(7<<band)+ridge*band)*(.56**band);
-      brush.lineTo(col,horizon+height*(.02+.034*ridge+wave*(.009+.0045*ridge)));
+      const angle=yaw+Math.atan((col-width*.5)/focal);
+      brush.lineTo(col,base+focal*(.022+.015*ridge)*skyline(angle,ridge*4096));
     }
-    const mist=brush.createLinearGradient(0,horizon+height*.025*ridge,0,horizon+height*(.135+.04*ridge));
-    mist.addColorStop(0,['#b3989c','#8d8798','#707a93','#586b86','#384e6a','#2c425d'][ridge]);
-    mist.addColorStop(1,'#b8b4be');brush.fillStyle=mist;brush.lineTo(width,height);brush.fill();
+    const mist=brush.createLinearGradient(0,base-.035*focal,0,base+focal*(.055+ridge*.012));
+    mist.addColorStop(0,colors[ridge]);mist.addColorStop(.4,colors[ridge]+'ed');mist.addColorStop(1,'#aca9b6');
+    brush.fillStyle=mist;brush.lineTo(width,height);brush.fill();
   }
 }
 
 function frost(seed){
-  const sprite=document.createElement('canvas');sprite.width=168;sprite.height=336;
+  const sprite=document.createElement('canvas');sprite.width=168;sprite.height=300;
   const brush=sprite.getContext('2d');brush.lineCap='round';
   const line=(start,top,end,bottom,weight,color)=>{
     brush.beginPath();brush.moveTo(start,top);brush.lineTo(end,bottom);brush.lineWidth=weight;brush.strokeStyle=color;brush.stroke();
   };
-  line(84,335,84,30,5,'#313747');
   let step=seed*9000;
   const random=()=>hash(++step);
-  for(let level=0;level<116;level++){
-    const top=285-level*2.37,side=level%2?1:-1;
-    const span=side*(6+top*(.13+.11*random()))*(.6+random()*.53);
-    const droop=(7+top*.092)*(.4+random());
-    line(84,top,84+span,top+droop,3,'#314155');
-    for(let twig=0;twig<25;twig++){
-      const amount=random(),left=84+span*amount,base=top+droop*amount;
-      const end=left+side*(random()-.25)*(4+top*.035),tip=base-3-random()*9;
-      line(left,base+4,end,tip+5,3+random()*3,amount<.45?'#233a50':'#47596e');
-      line(left,base,end,tip,1.5+random()*3,random()<.2?'#fbebe0':side>0?'#cdd5e5':'#95abc4');
+  const larch=seed%4===0,lean=random()*16-8,crown=202+random()*60;
+  const spread=.17+random()*.12,cover=.28+random()*.6;
+  const tint=seed%3===1?'#eddad1':'#d2d7e4';
+  line(84,300,84+lean,12,4,'#272837');line(85,298,85+lean,8,1.2,'#978790');
+  for(let level=0;level<82;level++){
+    const part=1-level/82,top=10+part*crown,side=level%2?1:-1;
+    const stem=84+lean*(1-top/300),reach=larch?Math.sin(part*2.75):part**.74;
+    const span=side*(4+reach*spread*230)*(.5+random()*.65);
+    const drop=(larch?-19:13)*part+random()*17-7;
+    const dark=level%5===0?'#3d455b':'#242e41';
+    line(stem,top,stem+span,top+drop,1.2+part,dark);
+    for(let twig=0;twig<16;twig++){
+      const amount=random(),left=stem+span*amount,base=top+drop*amount+Math.sin(amount*Math.PI)*5;
+      const end=left+side*(random()-.35)*(6+part*14),tip=base-3-random()*(larch?25:13);
+      const size=larch?1.2:2+random()*4;
+      line(left,base+3,end,tip+4,size+1,amount<.6?dark:'#526078');
+      if(random()<cover)line(left,base,end,tip,size,random()+side*.12>.62?tint:'#94a2ba');
+      if(larch)line(end,tip,end+side*(random()-.5)*16,tip-random()*9,.95,tint);
     }
   }
   return sprite;
@@ -157,6 +190,14 @@ export function stands(land,mask){
 function painter(canvas,land,ground){
   const brush=canvas.getContext('2d',{alpha:false});
   const layer=document.createElement('canvas'),snow=layer.getContext('2d');
+  const surface={edge:0},shade=new Float32Array(ground.light.length);
+  const flecks=Int8Array.from({length:65536},(_,index)=>Math.round((hash(index)-.5)*8));
+  const noise=(east,south)=>{
+    const col=east+32768,row=south+32768,west=col&255,north=(row&255)<<8;
+    const next=(north+256)&65535,right=(west+1)&255;
+    const weight=col-(col|0);
+    return mix(mix(flecks[north+west],flecks[north+right],weight),mix(flecks[next+west],flecks[next+right],weight),row-(row|0));
+  };
   let field,pixels,depth,trees=[],mask,trail,across,background;
   return (path,camera,turn,look,budget)=>{
     const scale=Math.min(devicePixelRatio||1,1.5,Math.sqrt(budget/Math.max(1,canvas.clientWidth*canvas.clientHeight)));
@@ -166,9 +207,15 @@ function painter(canvas,land,ground){
       field=snow.createImageData(width,height);pixels=new Uint32Array(field.data.buffer);depth=new Float32Array(width*height);
       background=null;
     }
-    if(mask!==ground.forest){mask=ground.forest;trees=stands(land,mask);}
+    if(!trail||mask!==ground.forest){
+      mask=ground.forest;trees=stands(land,mask);
+      for(let index=0;index<shade.length;index++){
+        shade[index]=ground.light[index]*42+(ground.canopy?.[index]||0)*69;
+      }
+    }
     if(path!==trail){trail=path;across=corridor(path,land);}
-    const {east,south,eye,yaw,slope}=camera;
+    const {east,south,yaw,slope}=camera;
+    const eye=across(east,south,camera.eye,surface);
     const angle=yaw+turn,forwardX=Math.cos(angle),forwardY=Math.sin(angle);
     const focal=Math.max(width*.76,height*.72);
     const horizon=height*clamp(.43-slope*focal/height*.58,.115,.55)+look*height;
@@ -178,80 +225,116 @@ function painter(canvas,land,ground){
       sky(image.getContext('2d'),width,height,horizon,angle,focal);background={image,yaw:angle,horizon};
     }
     brush.drawImage(background.image,0,0);pixels.fill(0);depth.fill(3000);
-    const extent=(land.size-1)*land.step;
+    const extent=(land.size-1)*land.step,step=land.step,size=land.size;
+    const illumination=clamp(.45+.45*Math.cos(angle-.32),0,1);
     for(let col=0;col<width;col++){
       const ray=(col-width*.5)/focal,dx=forwardX-forwardY*ray,dy=forwardY+forwardX*ray;
-      let ceiling=height;
-      for(let range=.85;range<1950&&ceiling>0;range+=.105+range*.029){
+      let ceiling=height,previousRange=0,previousRow=height,oldRed=0,oldGreen=0,oldBlue=0,previousEdge=30;
+      for(let range=1;range<2450&&ceiling>0;range+=.08+range*.031){
         const xx=east+range*dx,yy=south+range*dy;
         const ax=xx-land.west,ay=yy-land.north;
         if(ax<0||ay<0||ax>=extent||ay>=extent)break;
-        const altitude=land.elevation(xx,yy);
-        const row=Math.max(0,Math.round(horizon+(eye-altitude)*focal/range));
+        const altitude=across(xx,yy,land.elevation(xx,yy),surface);
+        const projected=horizon+(eye-altitude)*focal/range;
+        const row=Math.max(0,Math.round(projected));
+        const baseRange=previousRange,baseRow=previousRow,baseEdge=previousEdge;
+        previousRange=range;previousRow=projected;previousEdge=surface.edge;
         if(row>=ceiling)continue;
-        const offset=Math.round(ay/land.step)*land.size+Math.round(ax/land.step);
-        const edge=across(xx,yy),outside=clamp((edge-11)/5,0,1);
-        const woods=mask?.[offset]||0;
-        const fog=Math.min(1,range/850),light=ground.light[offset];
-        const ripple=Math.sin(xx*.27+yy*.14)*Math.sin(yy*.073+xx*.07);
-        const drift=outside*(32+woods*54+23*ripple)+light*48+(1-outside)*ripple*5;
-        const glow=clamp(.58+ray-forwardY*.25,0,1)*(1-fog);
-        const red=mix(202+glow*40-drift,101,fog),green=mix(217+glow*13-drift*.9,119,fog),blue=mix(238-glow*9-drift*.69,148,fog);
-        const cord=range<40&&edge<12?Math.cos(edge*57)*4*(1-range/40):0;
-        const trailMark=range<85&&edge<11?Math.abs(edge+.9*Math.sin((xx+yy)*.16)-4):10;
-        const track=trailMark<.24?(trailMark<.13?-10:6)*(1-range/85):0;
-        const alpha=range>1250?Math.max(0,255*(1950-range)/700):255;
+        const light=interpolate(shade,size,ax/step,ay/step);
+        const edge=Math.abs(surface.edge),wind=noise(xx*.137,yy*.109)*.35;
+        const outside=clamp((edge-8+wind*1.7)/9,0,1);
+        const ridge=noise(xx*.011,yy*.018)*.26;
+        const fog=range/(range+405),valley=clamp((eye-altitude-18)/85,0,1);
+        const drift=light+outside*(32+wind*4+ridge*8)+wind*2+ridge*4;
+        const haze=valley*(.6+.55*ridge)*fog*38;
+        const warmth=illumination*(1-fog)*(.96-light*.009);
+        const red=mix(208+warmth*25-drift,64,fog)+haze;
+        const green=mix(214+warmth*9-drift*.94,78,fog)+haze*.92;
+        const blue=mix(233-warmth*8-drift*.8,106,fog)+haze*.81;
+        const alpha=255*clamp(Math.min(2450-range,ax*6,ay*6,(extent-ax)*6,(extent-ay)*6)/650,0,1);
+        const increment=(range-baseRange)/Math.max(.001,baseRow-projected);
+        const blend=ceiling===height||baseRow>ceiling+1?0:1/(ceiling-row);
+        const redStep=(oldRed-red)*blend,greenStep=(oldGreen-green)*blend,blueStep=(oldBlue-blue)*blend;
+        oldRed=red;oldGreen=green;oldBlue=blue;
+        const texture=clamp(1-range/47,0,1);
+        const trace=texture?surface.edge+noise(xx*.047,yy*.063)*.45:0;
+        const edgeStep=(baseEdge-surface.edge)/Math.max(.001,baseRow-projected);
+        let pixelRange=range-(ceiling-.5-projected)*increment;
         while(ceiling>row){
           const index=(--ceiling)*width+col;
-          const grain=cord+track+(hash(index)-.5)*(range<70?11:4);
-          pixels[index]=(alpha<<24)|((blue+grain)<<16)|((green+grain)<<8)|(red+grain);
-          depth[index]=range;
+          let grain=0;
+          if(texture){
+            const groundX=east+dx*pixelRange,groundY=south+dy*pixelRange;
+            const patch=((groundX*18+groundY*11)&255)+(((groundY*18-groundX*11)&255)<<8);
+            const lateral=trace+(ceiling+.5-projected)*edgeStep;
+            const mark=Math.min(Math.abs(lateral+2.7),Math.abs(lateral-4.3));
+            const rut=clamp(1-mark*5,0,1)-clamp(1-Math.abs(mark-.22)*8,0,1)*.45;
+            grain=texture*(flecks[patch]*.65+flecks[((groundX*61)&255)+(((groundY*61)&255)<<8)]*.4-7*rut);
+          }
+          const remaining=ceiling-row;
+          pixels[index]=(alpha<<24)|((blue+grain+remaining*blueStep)<<16)|((green+grain+remaining*greenStep)<<8)|(red+grain+remaining*redStep);
+          depth[index]=pixelRange;pixelRange+=increment;
         }
       }
     }
     snow.putImageData(field,0,0);brush.drawImage(layer,0,0);
-    sprites??=Array.from({length:9},(_,index)=>frost(index));
+    sprites??=Array.from({length:18},(_,index)=>frost(index));
     const visible=[];
     for(const tree of trees){
       const dx=tree.east-east,dy=tree.south-south,range=dx*forwardX+dy*forwardY;
       if(range<=1||range>950)continue;
       const lateral=dy*forwardX-dx*forwardY;
       if(Math.abs(lateral)>range*width/(2*focal)+16)continue;
-      const count=range<255?6:range<540?3:1;
+      const count=range<320?5+tree.seed%5:range<600?3:1;
       for(let child=0;child<count;child++){
-        const seed=tree.seed*13+child;
-        const shiftX=child?hash(seed)*10-5:0,shiftY=child?hash(seed+3)*10-5:0;
+        const seed=tree.seed*227+child*17;
+        const radius=Math.min(11,step*.47);
+        const shiftX=(hash(seed)*2-1)*radius,shiftY=(hash(seed+3)*2-1)*radius;
         const forward=range+shiftX*forwardX+shiftY*forwardY,side=lateral+shiftY*forwardX-shiftX*forwardY;
         if(forward<2)continue;
         const left=width*.5+side*focal/forward;
-        const base=child?land.elevation(east+forward*forwardX-side*forwardY,south+forward*forwardY+side*forwardX):tree.base;
+        const treeX=tree.east+shiftX,treeY=tree.south+shiftY;
+        const base=across(treeX,treeY,land.elevation(treeX,treeY),surface);
+        if(Math.abs(surface.edge)<19)continue;
         const foot=horizon+(eye-base)*focal/forward;
-        const span=(8+hash(seed+5)*13)*focal/forward;
-        if(foot<0||foot-span>height||left+span*.28<0||left-span*.28>width)continue;
+        const metres=5+hash(seed+5)*11+hash(tree.seed)*4;
+        const span=metres*focal/forward;
+        if(foot<0||foot-span>height||left+span*.37<0||left-span*.37>width)continue;
         const column=clamp(Math.round(left),0,width-1);
         let bottom=Math.min(height,Math.floor(foot));
         while(bottom>0&&bottom>foot-span&&depth[(bottom-1)*width+column]<forward*.93)bottom--;
         if(bottom<=foot-span)continue;
-        visible.push({seed,forward,left,foot,bottom,span,side});
+        const fade=clamp(((child>=3?320:child?600:950)-range)/90,0,1);
+        visible.push({seed,forward,left,foot,bottom,span,side,metres,fade});
       }
     }
     visible.sort((first,second)=>second.forward-first.forward);
-    brush.fillStyle='#4e608a33';
-    for(const {forward,left,foot,bottom,span,side} of visible){
-      if(forward>185||foot-bottom>3)continue;
-      const shadowX=east+forward*forwardX-side*forwardY-12;
-      const shadowY=south+forward*forwardY+side*forwardX-4;
-      const endRange=forward-12*forwardX-4*forwardY;
-      if(endRange<4)continue;
-      const endX=width*.5+(side+12*forwardY-4*forwardX)*focal/endRange;
-      const endY=horizon+(eye-land.elevation(shadowX,shadowY))*focal/endRange;
-      brush.beginPath();brush.moveTo(left,foot);brush.lineTo(mix(left,endX,.35)-span*.12,mix(foot,endY,.35));
-      brush.lineTo(endX,endY);brush.lineTo(mix(left,endX,.35)+span*.12,mix(foot,endY,.35));brush.fill();
+    brush.strokeStyle='#253c69';brush.lineCap='round';
+    for(const {forward,left,foot,bottom,span,side,metres} of visible){
+      if(forward>190||foot-bottom>3)continue;
+      const rootX=east+forward*forwardX-side*forwardY,rootY=south+forward*forwardY+side*forwardX;
+      let lastX=left,lastY=foot;
+      for(let part=1;part<=5;part++){
+        const length=metres*part*.29;
+        const shadowX=rootX-length*.95,shadowY=rootY-length*.315;
+        const endRange=forward-length*(.95*forwardX+.315*forwardY);
+        if(endRange<4)break;
+        const endX=width*.5+(side+length*(.95*forwardY-.315*forwardX))*focal/endRange;
+        const level=across(shadowX,shadowY,land.elevation(shadowX,shadowY),surface);
+        const endY=horizon+(eye-level)*focal/endRange;
+        const pixel=Math.floor(endY)*width+Math.floor(endX);
+        if(endX<0||endX>=width||endY<0||endY>=height||depth[pixel]<endRange*.94)break;
+        brush.globalAlpha=(1-forward/190)*(.13-part*.016);
+        brush.lineWidth=Math.max(1,span*(.14-part*.017));
+        brush.beginPath();brush.moveTo(lastX,lastY);brush.lineTo(endX,endY);brush.stroke();
+        lastX=endX;lastY=endY;
+      }
     }
-    for(const {seed,forward,left,foot,bottom,span} of visible){
-      brush.globalAlpha=.96-.77*(forward/950);
-      const sprite=sprites[seed%sprites.length],crop=clamp((bottom-foot+span)/span,.001,1);
-      brush.drawImage(sprite,0,0,sprite.width,sprite.height*crop,left-span*.25,foot-span,span*.5,span*crop);
+    for(const {seed,forward,left,foot,bottom,span,fade} of visible){
+      brush.globalAlpha=fade*(.99-.83*forward/970);
+      const sprite=sprites[Math.floor(hash(seed+7)*sprites.length)],crop=clamp((bottom-foot+span)/span,.001,1);
+      const breadth=span*(.41+.29*hash(seed+11));
+      brush.drawImage(sprite,0,0,sprite.width,sprite.height*crop,left-breadth*.5,foot-span,breadth,span*crop);
     }
     brush.globalAlpha=1;
     return {eye,trees:visible.length};
@@ -266,7 +349,7 @@ export function enter(scene,ground,runs,active){
     <div class="skybar"><strong></strong><select id="skiRoute" aria-label="漫游雪道"></select><button id="skiExit" autofocus>退出</button></div>
     <div class="controls"><div class="progress"><span id="skiAltitude"></span><input id="skiSeek" type="range" min="0" max="10000" value="0" aria-label="漫游进度"><span id="skiDistance"></span></div>
     <div class="transport"><button id="skiBack">退 30 米</button><button id="skiPlay">播放</button><button id="skiNext">进 30 米</button><button id="skiReset">回正</button><span>拖动暂停环视 · 方向键分段 · 空格播放</span></div>
-    <small>沿线地形模拟 · 非实拍，不可导航 · 雪面宽度、远景与光影为示意　© OSM 贡献者 / Copernicus / ESA</small></div>`;
+    <small>地形模拟，非实拍、不可导航。雪面与远景为示意。　© OSM 贡献者 / Copernicus / ESA</small></div>`;
   const get=key=>dialog.querySelector('#ski'+key),canvas=dialog.querySelector('canvas');
   dialog.querySelector('strong').textContent=scene.short;
   const picker=get('Route'),slider=get('Seek'),play=get('Play');

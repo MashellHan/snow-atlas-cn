@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {pathFor,terrain,viewpoint,stands,advance} from '../src/descent.mjs';
+import {pathFor,terrain,viewpoint,stands,advance,corridor} from '../src/descent.mjs';
 
 const read=path=>JSON.parse(readFileSync(path));
 const {files,layers}=read('qa/roundtrip.json');
@@ -42,6 +42,14 @@ for(const [slug,number,centre] of [['wanlong',3,660],['jikepulin',56,217],['alpi
   const scene=read(`assets/maps/${slug}.json`);
   scene.grid=new Uint16Array(Uint8Array.from(Buffer.from(scene.grid,'base64')).buffer);
   const path=pathFor(scene.routes[number-1]),land=terrain(scene);
+  const surface={},snow=corridor(path,land);
+  for(let at=0;at<path.length;at+=2){
+    const {east,south,eye}=viewpoint(path,land,at);
+    const level=land.elevation(east,south),base=snow(east,south,level,surface);
+    assert(Math.abs(base-level)<=1.633&&Math.abs(surface.edge)<8);
+    assert(Math.abs(snow(east,south,eye,surface)-base-1.78)<1e-6);
+  }
+  assert.equal(snow(land.west-1,land.north,500,surface),500);
   for(const reduced of [false,true]){
     let camera=viewpoint(path,land,centre-65);
     for(let frame=0;camera.position<centre+65;frame++){
