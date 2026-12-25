@@ -73,6 +73,9 @@ assert.equal(runs.find(row=>row[19]==='alpine'&&row[2]==='岩石')[22],'38');
 let count=0,peaks=0,widths=0,forest=0,observations=0;
 assert.equal(digest('site/index.html'),htmlSHA);
 const page=read('site/index.html');
+const chongli=page.match(/<optgroup label="崇礼">(.*?)<\/optgroup>/)[1];
+assert.deepEqual([...chongli.matchAll(/<option value="([a-z]+)">/g)].map(match=>match[1]),
+  ['wanlong','yunding','thaiwoo','xueruyi','fulong','duolemeidi','cuiyunshan','shixuechuan']);
 const icons=[...page.matchAll(/<link rel="icon"[^>]*href="([^"]+)"/g)].map(match=>match[1]);
 assert.deepEqual(icons.map(name=>name.split('.').pop()),['png','svg']);
 for(const name of icons){
