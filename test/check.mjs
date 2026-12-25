@@ -96,11 +96,12 @@ for(const [slug,compressed] of Object.entries(files)){
   };
   const view=runInNewContext(read('src/runs.js')+'\n({widthNotes,runRows,updateFacts,widthExplanation})',{
     scene:{...scene,detail:extra},byId,esc:String,text:(id,value)=>{byId(id).textContent=value;},
-    visible:routes,isLift:route=>route.level==='lift',levels:{},keys:[],filter:'all',selected:null,related:String
+    visible:routes,isLift:route=>route.level==='lift',levels:{},colors:{},keys:[],filter:'all',selected:null,related:String
   });
   view.widthNotes();view.runRows();
-  const widthCells=[...byId('values').innerHTML.matchAll(/<button class="refLink" .*?<\/button>/g)].map(match=>match[0]);
-  assert.equal(widthCells.length,scene.count);
+  const widthCells=new Map([...byId('values').innerHTML.matchAll(/<tr data-route="(\d+)"[^>]*>(.*?)<\/tr>/g)].map(([,id,row])=>[Number(id),row.match(/<button class="refLink" .*?<\/button>/)[0]]));
+  assert.equal(widthCells.size,scene.count);
+  if(slug==='songhuahu')assert.deepEqual([...widthCells.keys()].slice(-5),[18,19,25,47,48].map(index=>routes[index-1].id));
   assert.equal(byId('trailData').hidden,false);
   assert(byId('trailTitle').textContent.startsWith(short+' · '));
   assert(!/undefined|NaN/.test(byId('widthList').innerHTML||''));
@@ -179,7 +180,8 @@ for(const [slug,compressed] of Object.entries(files)){
     const destination=record[30]==='估算'?'satellite':reference?extra.references.indexOf(reference):'missing';
     const binding=`data-ref="${destination}" data-width-id="${route.id}" aria-controls="ref-${destination}"`;
     view.updateFacts(route);
-    assert(widthCells[index].includes(binding)&&byId('facts').innerHTML.includes(binding));
+    assert(widthCells.get(route.id).includes(binding)&&byId('facts').innerHTML.includes(binding));
+    assert.equal(widthCells.get(route.id).includes('class="measure"'),!!record[29]);
     assert(byId('facts').innerHTML.includes(`>${record[29]?record[29]+' 米':'—'}</button>`));
     if(destination==='missing'||destination==='satellite'){
       const note=view.widthExplanation(route);

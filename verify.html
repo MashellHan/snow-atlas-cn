@@ -46,11 +46,49 @@ function canvasStats(canvas) {
 function checkAlignment(doc){
   const bounds=selector=>doc.querySelector(selector).getBoundingClientRect();
   const grid=bounds('.scrollgrid'),width=doc.defaultView.innerWidth;
+  const client=doc.documentElement.clientWidth;
+  check(Math.abs(grid.left+grid.right-client)<.1,`${width} 内容未居中`);
+  check(doc.documentElement.scrollWidth<=client,`${width} 整页横向溢出`);
+  if(width>=1920)check(Math.abs(grid.width-1812.8)<.1,`${width} 内容宽度上限错误`);
   for(const selector of ['header','.workspace']){
     const box=bounds(selector);
     check(Math.abs(box.left-grid.left)<1&&Math.abs(box.right-grid.right)<1,`${width} ${selector} 与参数表外沿不齐`);
   }
   if(width>850)check(Math.abs(bounds('#viewport').left-grid.left)<1&&Math.abs(bounds('aside').right-grid.right)<1,`${width} 地图和索引越界`);
+}
+function checkRuns(doc,data,assert){
+  const rows=[...doc.querySelectorAll('#values tr')],index=[...doc.querySelectorAll('#catalog .row')];
+  const runs=data.routes.slice(0,data.count),named=[],unnamed=[],links=[];
+  for(const item of runs){
+    if(item.name.includes('连接道')||item.name.includes('连接路')||/\b(connect|connecting)\b/i.test(item.name))links.push(item);
+    else if(item.name.startsWith('未命名'))unnamed.push(item);
+    else named.push(item);
+  }
+  const expected=[...named,...unnamed,...links];
+  if(data.short==='松花湖'){
+    const tail=[18,19,25,47,48].map(number=>runs[number-1].id).join();
+    for(const list of [rows,index])assert(list.slice(-5).map(node=>node.dataset.route).join()===tail,'松花湖中英文连接道末组');
+  }
+  const numbers=rows.map(row=>[...row.cells].slice(1).map(cell=>parseFloat(cell.textContent.replace('≈',''))));
+  const maxima=numbers[0].map((_,column)=>Math.max(0,...numbers.map(values=>values[column]).filter(Number.isFinite)));
+  maxima[5]=maxima[6]=Math.max(maxima[5],maxima[6]);
+  const longest=Math.max(...runs.map(item=>item.length));
+  function bar(node,value,max){
+    const mark=node.querySelector('.measure');
+    if(!Number.isFinite(value)||!max)return assert(!mark,'缺值误绘');
+    assert(mark?.getAttribute('aria-hidden')==='true'&&Math.abs(Number(mark.style.getPropertyValue('--share'))-value/max)<1e-7,'数值条比例');
+  }
+  expected.forEach((item,pos)=>{
+    const row=rows[pos],button=index[pos];
+    assert(row.dataset.route===String(item.id)&&button.dataset.route===String(item.id),'索引与表格顺序 '+item.name);
+    for(const node of [row,button]){
+      const style=element=>doc.defaultView.getComputedStyle(element);
+      const marker=style(node.querySelector('i'));
+      assert(style(node.querySelector('span')).color===(item.level==='unknown'?marker.borderTopColor:marker.backgroundColor),'名称难度色 '+item.name);
+    }
+    bar(button.querySelector('em'),item.length,longest);
+    numbers[pos].forEach((value,col)=>bar(row.cells[col+1],value,maxima[col]));
+  });
 }
 function loaded(doc,slug) {
   const ready=()=>doc.getElementById('status').hidden && doc.querySelector('#resorts [aria-selected=true]')?.value===slug && doc.getElementById('sheet').href.endsWith('/'+slug+'.svg') && doc.querySelector('.row');
@@ -103,6 +141,7 @@ async function test(frame) {
     assert(!get('catalog').querySelector('.lift')&&get('liftCatalog').querySelectorAll('.lift').length===data.lifts,'设施目录未分离');
     if(data.lifts)assert(get('runs').getBoundingClientRect().bottom<=uphill.getBoundingClientRect().top+1&&uphill.getBoundingClientRect().bottom<=get('notes').getBoundingClientRect().top+1,'目录重叠');
     const body=get('values'),firstName=body.rows[0].querySelector('span').textContent;
+    checkRuns(doc,data,assert);
     const compact=width<=850;
     assert(get('totals').textContent.includes('线网估算海拔')&&get('totals').textContent.includes(data.bounds[1].toLocaleString('en-US')),'线网海拔');
     const jump=compact?get('jump'):get('toTable');
@@ -151,10 +190,14 @@ async function test(frame) {
     assert([...body.rows].every(row=>row.cells.length===8&&!/图\s*\d/.test(row.querySelector('th small').textContent)),'难度不含内部图号');
     assert([...body.querySelectorAll('td small')].every(label=>label.scrollWidth<=label.clientWidth+1),'长度或宽度口径溢出');
     if(slug==='alpine'){
+      const ratios=()=>[...doc.querySelectorAll('[data-route="975941398"] .measure')].map(mark=>mark.style.getPropertyValue('--share')).join();
+      const before=ratios();
       const estimate=body.querySelector('[data-ref="satellite"]');estimate.click();
       assert(doc.activeElement.id==='ref-satellite'&&doc.activeElement.textContent.includes('Sentinel-2'),'估算来源');
       get('backToRun').click();assert(doc.activeElement===estimate,'返回估宽行');
       change(doc,'difficulty','easy');
+      assert(before&&ratios()===before,'难度筛选改变比例');
+      assert([...body.rows].map(row=>row.querySelector('span').textContent).join()==='回村雪道（下）,海陀穿越,未命名雪道〔1〕,未命名雪道〔2〕,未命名雪道〔3〕,未命名雪道〔4〕,瑞雪连接道,连接道〔3〕','初级分组');
       const haituo=body.querySelector('[data-route="746140127"]'),lower=body.querySelector('[data-route="975941398"]');
       assert(body.rows.length===8&&get('gaps').textContent.includes('2 / 8')&&body.querySelectorAll('td.na:nth-child(3)').length===6,'初级宽度缺口');
       assert(haituo.cells[2].textContent==='9整道均宽'&&haituo.cells[1].textContent==='7814整道9600'&&lower.cells[2].textContent==='13均宽','初级整道与具名下段');

@@ -8,7 +8,7 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{max-width:108rem;margin:auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body{max-width:calc(113.3rem + 2 * var(--gutter));margin:auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 ::selection{background:var(--ink);color:white}
 h1,h2,h3,p{margin:0;min-width:0;overflow-wrap:anywhere}
 h1,h2,h3{line-height:1.2;text-wrap:balance;font-weight:700}
@@ -128,6 +128,12 @@ aside{border-left:1px solid var(--rule)}
 #catalog{min-height:0;flex:1;overflow:auto;scrollbar-width:thin}
 .row{width:100%;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;text-align:left;gap:8px;font-size:15px;padding:11px var(--pad);border-bottom:1px solid var(--rule);min-height:49px;overflow-wrap:anywhere}
 .row em{font-style:normal;font-weight:400;white-space:nowrap}
+#catalog em{min-width:60px;text-align:right}
+.measure{display:block;position:relative;height:2px;margin:1px 0 2px;pointer-events:none}
+.measure::before{content:"";position:absolute;right:0;height:100%;width:clamp(32px,4.5vw,76px);background:var(--accent);opacity:.7;transform:scaleX(var(--share));transform-origin:right}
+#catalog .measure::before{width:60px}
+td .refLink:has(.measure){text-decoration:none}
+td .refLink:has(.measure) small{text-decoration:underline;text-underline-offset:2px}
 .row[aria-current]{background:var(--tint);font-weight:700}
 #catalog p{padding:var(--pad)}
 #runs{padding:36px var(--gutter) 20px}
@@ -212,7 +218,8 @@ footer strong{color:var(--ink)}footer a{margin-left:auto}
   #resorts button:hover,nav select:hover,#dismiss:hover{background:#244656;color:white}
   nav select:hover{border-color:white}
   #resorts [aria-selected=false]:hover::after{background:white;height:2px}
-  .row:hover,tbody tr[data-route]:hover>*,.tools button:not(:disabled):not([aria-pressed=true]):hover,.hints>button:hover,thead th[aria-sort=none]:hover{background:var(--neutral)}
+  .row:not([aria-current]):hover,tbody tr[data-route]:not([aria-current]):hover>*,.tools button:not(:disabled):not([aria-pressed=true]):hover,.hints>button:hover,thead th[aria-sort=none]:hover{background:var(--neutral)}
+  #catalog .row:hover>span,tbody tr[data-route]:hover th span{text-decoration:underline;text-underline-offset:3px}
   #ride:not(:disabled):hover,#rideHere:not(:disabled):hover{background:#ffa26d}
   a:hover,.related:hover,.refLink:hover{text-decoration-thickness:2px}
 }
@@ -257,6 +264,7 @@ footer strong{color:var(--ink)}footer a{margin-left:auto}
   .runhead input{grid-column:2/-1}.runhead select,.runhead input{width:100%}
   #method,.runfoot{font-size:13px}#method{margin-block:10px 12px}
   .scrollgrid{container-type:inline-size}
+  td .measure::before{width:13cqw}
   #method span{display:inline}
   table{table-layout:fixed;width:148%;font-size:14px}
   th,td{padding:0 3px}th:first-child{width:28vw;width:29cqw;min-width:0;padding-left:9px}
