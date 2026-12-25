@@ -184,7 +184,7 @@ class Mountain {
     }
   }
 
-  landscape(camera,ratio,cols,rows){
+  landscape(camera,ratio,cols,rows,showLifts){
     const ctx=this.context;
     ctx.save();ctx.scale(ratio,ratio);ctx.lineJoin='round';
     const {zoom,tiltSin}=camera;
@@ -211,7 +211,7 @@ class Mountain {
       }
     }
     ctx.strokeStyle='#483f37';ctx.lineWidth=1.2;
-    for(const point of this.towers){
+    if(showLifts)for(const point of this.towers){
       const [xx,yy]=onTerrain(point),top=yy-tiltSin*clamp(zoom*14,6,25);
       if(!visibleAt(xx,yy,point[2]))continue;
       ctx.beginPath();ctx.moveTo(xx,yy);ctx.lineTo(xx,top);ctx.moveTo(xx-3,top);ctx.lineTo(xx+3,top);ctx.stroke();
@@ -227,7 +227,7 @@ class Mountain {
     this.canvas.style.transform=`translate3d(${camera.tx-this.anchorX-this.pad}px,${camera.ty-this.anchorY-this.pad}px,0)`;
   }
 
-  render(camera, width, height, moving, showDetails) {
+  render(camera, width, height, moving, showDetails, showLifts) {
     this.anchorX=camera.tx;this.anchorY=camera.ty;
     this.pad=Math.min(112,Math.floor(Math.min(width,height)*.28));
     const across=width+2*this.pad,down=height+2*this.pad;
@@ -313,6 +313,6 @@ class Mountain {
     }
     if(wood)this.drawForest(camera,ratio,cols,rows,width,moving,scale);
     this.context.putImageData(this.image,0,0);
-    if(wood&&!moving)this.landscape(camera,ratio,cols,rows);
+    if(wood&&!moving)this.landscape(camera,ratio,cols,rows,showLifts);
   }
 }
