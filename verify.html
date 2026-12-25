@@ -201,8 +201,14 @@ async function test(frame) {
       return record;
     };
     if(slug==='wanlong'){
-      checkWidth(body.rows[0],'不能可靠估宽');
-      checkWidth(estimated(),'候选断面');
+      assert(get('gaps').textContent==='当前 12 / 34 段有宽度数据','万龙宽度覆盖');
+      checkWidth(body.rows[0],'分别有 8、9 个');
+      checkWidth(estimated(),'20261129 / 20261219 / 20261222');
+      for(const [id,value] of [[259702568,50],[259702566,40],[259702570,40],[259702571,40]]){
+        const row=body.querySelector(`[data-route="${id}"]`);
+        assert(row.cells[2].textContent===`≈${value}`,'万龙补测标记');
+        checkWidth(row,'20261129 / 20261202 / 20261222');
+      }
       get('reset').click();
     }
     if(slug==='xueruyi'){

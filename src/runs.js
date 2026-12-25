@@ -23,11 +23,15 @@ function widthExplanation(item){
   const [,estimate,,kept,total]=scene.detail.metrics[item.id];
   if(estimate==null){
     const why=total==null?'未取得符合条件的三期影像':total<3?`仅有 ${total} 个候选断面，不足 3 个`:`${total} 个候选断面未达到有效数量或覆盖范围要求`;
-    return `${item.name}：暂无可对应的宽度资料。${why}，不能可靠估宽。缺数不代表窄。`;
+    const checks=scene.detail.widthChecks?.[item.id];
+    const checked=checks?`每组至少需 ${Math.max(3,Math.ceil(total/4))} 个合格断面，跨度不低于 35%。原组和补充组分别有 ${checks[0]}、${checks[1]} 个通过单点检查，不能相加。`:'';
+    return `${item.name}：暂无可对应的宽度资料。${why}，不能可靠估宽。${checked}缺数不代表窄。`;
   }
   const ref=scene.detail.references?.find(row=>row.ids.includes(item.id));
   const other=ref?`另有${ref.range}资料「${ref.name}」${ref.kind} ${ref.width} 米（${ref.scope}），不作本段宽度。`:'';
-  return `${item.name}：雪带约 ${estimate} 米，采用 ${total} 个候选断面中的 ${kept} 个。${other}`;
+  const dates=scene.detail.widthDates?.[item.id];
+  const period=dates?`本段影像：${dates.join(' / ')}。`:'';
+  return `${item.name}：雪带约 ${estimate} 米，采用 ${total} 个候选断面中的 ${kept} 个。${period}${other}`;
 }
 function evidenceFacts(row){
   const measures=[['summit','最高海拔'],['base','场址或基地'],['start','起点海拔'],['end','终点海拔'],['drop','落差'],['length','长'],['width',row.kind],['avg','均坡'],['peak','最大坡'],['other','坡度']];

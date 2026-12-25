@@ -8,6 +8,7 @@ from rasterio.windows import from_bounds
 out = Path('evidence')
 out.mkdir(exist_ok=True)
 dates = ['S2A_50TLL_20261129_0_L2A', 'S2A_50TLL_20261219_0_L2A', 'S2B_50TLL_20261222_0_L2A']
+wanlong_extra = 'S2B_50TLL_20261202_0_L2A'
 bucket = 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/50/T/LL/2026/'
 cover = 'https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N39E114_Map.tif'
 
@@ -33,6 +34,7 @@ def crop(job):
 
 
 if __name__ == '__main__':
-    selected = dates if len(sys.argv) == 1 else [dates[int(sys.argv[1])]]
+    available = dates + [wanlong_extra]
+    selected = available if len(sys.argv) == 1 else [available[int(sys.argv[1])]]
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(crop, [('WC', 'Map')] + [(scene, band) for scene in selected for band in ('B03', 'B11', 'SCL')]))

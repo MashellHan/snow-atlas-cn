@@ -24,8 +24,8 @@ assert.equal(new Set(widthsByRun.map(row=>row[0])).size,16);
 assert.equal(runs.filter(row=>row[20]).length,168);
 assert.equal(runs.filter(row=>!row[5]&&row[20]).length,137);
 assert.equal(runs.filter(row=>!row[5]&&row[22]).length,38);
-assert.equal(runs.filter(row=>!row[5]&&!row[20]).length,565);
-assert.equal(coverage.reduce((sum,row)=>sum+Number(row[16]),0),565);
+assert.equal(runs.filter(row=>!row[5]&&!row[20]).length,561);
+assert.equal(coverage.reduce((sum,row)=>sum+Number(row[16]),0),561);
 assert.equal(coverage.reduce((sum,row)=>sum+Number(row[17]),0),291);
 assert.equal(widthsByRun.filter(row=>row[0]==='xueruyi'&&!row[8]).length,22);
 assert.equal(widthsByRun.filter(row=>row[0]==='xueruyi'&&row[8]==='R118').length,1);
@@ -145,7 +145,23 @@ for(const [slug,compressed] of Object.entries(files)){
     assert.deepEqual([whole.points[0],whole.points[83],whole.points.at(-1)],[[792,462,2105],[1395,-254,2008],[661,-1312,1681]]);
     assert.equal(whole.points.filter(point=>point.join()==='1395,-254,2008').length,1);
     assert.deepEqual([whole.length,whole.delta,whole.angle],[3963,424,6.1]);
-    assert.deepEqual(extra.metrics[whole.id],[3992,null,10.7,0,95]);
+    assert.deepEqual(extra.metrics[whole.id],[3992,null,10.7,0,97]);
+    assert.deepEqual(extra.images.map(key=>key.slice(10,18)),['20261129','20261202','20261219','20261222']);
+    const local=runs.filter(row=>row[19]===slug);
+    assert.deepEqual([local.filter(row=>row[29]).length,local.filter(row=>row[30]==='估算').length],[12,7]);
+    assert.equal(byId('gaps').textContent,'当前 12 / 34 段有宽度数据');
+    assert.deepEqual(Object.keys(extra.widthChecks).sort(),local.filter(row=>!row[29]&&+row[13]>=3).map(row=>row[14].split('/').pop()).sort());
+    assert.equal(view.widthExplanation(routes.find(route=>route.id===878706034)).includes('不足 3 个'),true);
+    for(const [index,checks] of [[0,[8,9]],[1,[0,0]],[2,[7,8]]]){
+      assert.deepEqual(extra.widthChecks[routes[index].id],checks);
+      assert.equal(local[index][29],'');
+      assert(view.widthExplanation(routes[index]).includes(checks.join('、')));
+    }
+    assert.deepEqual(local.filter(row=>row[16].includes('20261202')).map(row=>[row[2],row[29],row[12],row[13]]),[
+      ['10 飞龙道','50','7','21'],['19 腾龙道','40','15','37'],['21 海龙道〔1〕','40','10','22'],['26 云龙道','40','15','56']
+    ]);
+    assert.deepEqual(shown(slug,'7 金龙道'),['50','整道参考','1900']);
+    assert.deepEqual(shown(slug,'18 娇龙道'),['','','']);
     assert(!extra.metrics[771169386]);
     assert.equal(whole.joins.length,6);
     for(const item of routes.slice(0,scene.count))for(const id of item.joins){
@@ -242,6 +258,12 @@ for(const [slug,compressed] of Object.entries(files)){
     assert.equal(scores.length,good);observations+=good;
     if(width!=null){
       for(const sample of scores)assert.equal(sample.slice(6).map(key=>key.slice(10,18)).join(' / '),record[16]);
+      if(slug==='wanlong'){
+        assert.equal(extra.widthDates[route.id].join(' / '),record[16]);
+        assert(view.widthExplanation(route).includes(record[16]));
+        assert(scores.every(row=>row.slice(6).every(key=>extra.images.includes(key))));
+        assert(+scores.at(-1)[1]-scores[0][1]>=route.length*.35);
+      }
       assert(good>=3&&good>=total*.25&&width%10===0);
       assert(Math.abs(scores.reduce((sum,row)=>sum+Number(row[2]),0)/good-width)<=5);
       widths++;
@@ -256,9 +278,9 @@ for(const [slug,compressed] of Object.entries(files)){
   }
   seen.add(digest(`assets/maps/${slug}.json`));
 }
-assert.deepEqual([seen.size,ids.size,count,runs.length,widths,peaks,observations,sections.length,forest],[39,1034,753,753,51,730,450,450,513815]);
+assert.deepEqual([seen.size,ids.size,count,runs.length,widths,peaks,observations,sections.length,forest],[39,1034,753,753,55,730,497,497,513815]);
 const old=runs.filter(row=>row[17]==='崇礼');
-assert.deepEqual([old.length,old.filter(row=>row[5]).length,old.filter(row=>row[7]).length],[191,36,189]);
+assert.deepEqual([old.length,old.filter(row=>row[5]).length,old.filter(row=>row[7]).length],[191,40,189]);
 assert.equal(old.filter(row=>[1,2].includes(+row[13])).reduce((sum,row)=>sum+Number(row[13]),0),20);
 console.log({runs:count,peaks,widths,forest,observations});
 const Mountain=runInNewContext(read('src/relief.js')+'\nMountain',{atob,clamp:(value,min,max)=>Math.max(min,Math.min(max,value))});

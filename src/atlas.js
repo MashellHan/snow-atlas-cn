@@ -362,7 +362,7 @@ function showSources() {
   const site=scene.website?`　<a href="${esc(scene.website)}" rel="noopener" target="_blank">场区资料入口 ↗</a>`:'';
   const ref=scene.region?scene.osm:`way/${scene.osm}`;
   const osm=ref?`<a href="https://www.openstreetmap.org/${esc(ref)}" target="_blank" rel="noopener">场区记录 ↗</a>　`:'';
-  const dates=scene.region?scene.detail?.images:['S2A_50TLL_20261129_0_L2A','S2A_50TLL_20261219_0_L2A','S2B_50TLL_20261222_0_L2A'];
+  const dates=scene.detail?.images??(scene.region?null:['S2A_50TLL_20261129_0_L2A','S2A_50TLL_20261219_0_L2A','S2B_50TLL_20261222_0_L2A']);
   const source=dates?.length?'Sentinel-2：'+dates.map(key=>`<a href="https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/${encodeURIComponent(key)}">${esc(key.slice(10,18))}</a>`).join('、'):dates?'未取得满足筛选要求的三期影像，未估宽。':'影像清单未载入。';
   byId('sources').innerHTML=`<h3>${esc(scene.name)}</h3><p>${esc(scene.region||'河北张家口崇礼')} · ${esc(scene.location)}。参考中心：北纬 ${lat.toFixed(4)}°，东经 ${lon.toFixed(4)}°（WGS84）。</p><p>${osm}<a href="https://openskimap.org/#14/${lat}/${lon}" target="_blank" rel="noopener">开放雪图 ↗</a>${site}</p><p>${source}</p><p><a download="${scene.slug}.json" href="maps/${scene.slug}.json">下载本站线网及高程数据</a>　<a href="https://github.com/MashellHan/snow-atlas-cn/blob/main/SOURCES.md">分场核对记录 ↗</a></p>`;
 }
