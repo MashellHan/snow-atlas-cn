@@ -46,6 +46,10 @@ function canvasStats(canvas) {
 function checkAlignment(doc){
   const bounds=selector=>doc.querySelector(selector).getBoundingClientRect();
   const grid=bounds('.scrollgrid'),width=doc.defaultView.innerWidth;
+  const client=doc.documentElement.clientWidth;
+  check(Math.abs(grid.left+grid.right-client)<.1,`${width} 内容未居中`);
+  check(doc.documentElement.scrollWidth<=client,`${width} 整页横向溢出`);
+  if(width>=1920)check(Math.abs(grid.width-1812.8)<.1,`${width} 内容宽度上限错误`);
   for(const selector of ['header','.workspace']){
     const box=bounds(selector);
     check(Math.abs(box.left-grid.left)<1&&Math.abs(box.right-grid.right)<1,`${width} ${selector} 与参数表外沿不齐`);
