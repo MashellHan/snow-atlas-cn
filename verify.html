@@ -278,13 +278,47 @@ async function test(frame) {
     }
     assert(clicked,'线位命中');hit++;
     get('reset').click();win.draw();
-    const send=(type,id,xx,yy)=>canvas.dispatchEvent(new win.PointerEvent('pointer'+type,{pointerType:'touch',pointerId:id,clientX:rect.left+xx,clientY:rect.top+yy,bubbles:true}));
+    const send=(type,id,xx,yy,device='touch')=>canvas.dispatchEvent(new win.PointerEvent('pointer'+type,{pointerType:device,pointerId:id,clientX:rect.left+xx,clientY:rect.top+yy,bubbles:true}));
     canvas.setPointerCapture=()=>{};
-    const first=win.project(data.routes[0].points[0]);
+    const [east,south,high]=data.mid;
+    const anchors=()=>[data.mid,[east+100,south,high],[east,south+100,high]].map(win.project);
+    const shifted=(before,dx,dy)=>anchors().every(([xx,yy],index)=>Math.hypot(xx-before[index][0]-dx,yy-before[index][1]-dy)<.001);
+    const terrain=get('surface'),switcher=get('drag');
+    for(const device of ['touch','mouse']){
+      const first=anchors(),offset=terrain.getBoundingClientRect();
+      send('down',21,100,115,device);send('move',21,124,115,device);send('move',21,139,130,device);win.draw();
+      const moved=terrain.getBoundingClientRect();
+      assert(shifted(first,39,15)&&Math.abs(moved.left-offset.left-39)<.01&&Math.abs(moved.top-offset.top-15)<.01,device+' 线网与地形同步平移');
+      send('up',21,139,130,device);win.draw();
+      assert(shifted(first,39,15)&&!doc.querySelector('[data-route][aria-current=true]'),device+' 松手误选或跳回');
+    }
+    const beforeTurn=anchors();switcher.click();
     send('down',21,100,115);send('move',21,139,130);send('up',21,139,130);win.draw();
-    const rotated=win.project(data.routes[0].points[0]);assert(Math.hypot(rotated[0]-first[0],rotated[1]-first[1])>0.01,'单指旋转');
-    send('down',22,50,90);send('down',23,120,90);send('move',23,195,97);send('up',22,50,90);send('up',23,195,97);win.draw();
-    const zoomed=win.project(data.routes[0].points[0]);assert(Math.hypot(zoomed[0]-rotated[0],zoomed[1]-rotated[1])>0.01,'双指缩放');
+    assert(switcher.getAttribute('aria-pressed')==='true'&&!shifted(beforeTurn,0,0)&&!shifted(beforeTurn,39,15),'显式旋转');
+    get('reset').click();win.draw();assert(switcher.getAttribute('aria-pressed')==='false','复位未恢复平移');
+    if(slug==='wanlong'){
+      const device=compact?'touch':'mouse';
+      for(const control of ['0','reset','flat','drag']){
+        get('globe').click();switcher.click();
+        send('down',21,90,120,device);send('move',21,105,132,device);win.draw();
+        if(control==='0')canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:'0'}));
+        else get(control).click();
+        win.draw();const restored=anchors();
+        if(compact)send('move',21,106,133,device);
+        send('up',21,107,133,device);win.draw();
+        assert(shifted(restored,0,0)&&switcher.getAttribute('aria-pressed')==='false',control+' 后旧手势改写视角');
+        send('down',21,120,90,device);send('move',21,148,107,device);send('up',21,150,108,device);win.draw();
+        assert(shifted(restored,30,18)&&!doc.querySelector('[data-route][aria-current=true]'),control+' 后新平移丢失松手坐标或误选');
+      }
+      get('globe').click();win.draw();
+    }
+    const distance=()=>{const [start,end]=anchors();return Math.hypot(end[0]-start[0],end[1]-start[1]);};
+    const span=distance();
+    send('down',22,50,90);send('down',23,120,90);send('move',23,190,90);send('up',22,50,90);win.draw();
+    const pinch=anchors();assert(Math.abs(distance()/span-2)<.001,'双指缩放');
+    send('move',23,190,114);send('cancel',23,190,114);send('move',23,210,114);win.draw();
+    assert(shifted(pinch,0,24)&&!doc.querySelector('[data-route][aria-current=true]'),'双指转单指或取消');
+    const zoomed=win.project(data.routes[0].points[0]);
     delete canvas.setPointerCapture;
     canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowRight'}));assert(Math.abs(win.project(data.routes[0].points[0])[0]-zoomed[0]-32)<.001,'键盘');
     get('reset').click();get('flat').click();await next();assert(canvasStats(get('surface')).hash!==stats.hash,'俯视无变化');
@@ -321,7 +355,9 @@ async function test(frame) {
     assert(get('notes').open && get('sources').textContent.includes(data.name),'出处');
     assert(get('sources').querySelector('[download]').href.endsWith('/maps/'+slug+'.json')&&get('notes').textContent.includes('ODbL 1.0'),'数据授权');
     assert(get('notes').scrollWidth<=get('notes').clientWidth+1,'页尾出处');
-    get('catalog').querySelector(`[data-route="${data.routes[0].id}"]`).click();const opener=get(compact?'rideHere':'ride');opener.focus({preventScroll:true});opener.click();
+    get('catalog').querySelector(`[data-route="${data.routes[0].id}"]`).click();
+    canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowRight'}));
+    const beforeRide=anchors(),opener=get(compact?'rideHere':'ride');opener.focus({preventScroll:true});opener.click();
     await new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>reject(Error(slug+' 沉浸加载失败')),6000);
       const observer=new MutationObserver(()=>{
@@ -375,6 +411,7 @@ async function test(frame) {
     assert(get('skiPlay').textContent==='重播'&&get('skiAltitude').textContent.includes(data.routes[0].points.at(-1)[2]),'终点海拔');
     const exited=new Promise(resolve=>ride.addEventListener('close',resolve,{once:true}));get('skiExit').click();await exited;
     assert(!get('skiView')&&doc.activeElement===opener&&get('inspect').querySelector('h3').textContent===data.routes[0].name,'漫游退出恢复');
+    assert(shifted(beforeRide,0,0),'漫游退出丢失地图平移');
     checks.push({slug,width,clientWidth,rows:rows.length,sheet:[image.naturalWidth,image.naturalHeight],terrain:stats.hash,overflow:doc.documentElement.scrollWidth-doc.documentElement.clientWidth});
     note(`${width} ${data.short} ${rows.length} 项 ✓`);
   }
