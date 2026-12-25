@@ -229,7 +229,35 @@ for(const slug of Object.keys(files)){
   mountain.setDetail(layer);
   assert(mountain.groves.length>0&&mountain.groves.length<=layer.cells);
   assert(mountain.canopy.every((shade,index)=>!!shade===!!mountain.forest[index]));
-  for(const {index,neighbors} of mountain.groves){
+  const ring=[1,scene.size,scene.size-1,-1,-scene.size,1-scene.size,1];
+  for(const {index,neighbors,adult,young} of mountain.groves){
     assert(mountain.forest[index]&&neighbors<=4&&index>scene.size&&index<scene.grid.length-scene.size);
+    if(young)assert.equal(neighbors,4);
+    for(const tree of young?[adult,young]:[adult]){
+      const {first,second,along,across,altitude,variant}=tree;
+      assert(variant>=0&&variant<12&&Number.isInteger(variant));
+      assert(along>=0&&across>=0&&along+across<.5);
+      assert((!along||mountain.forest[first])&&(!across||mountain.forest[second]));
+      assert.equal(ring[ring.indexOf(first-index)+1],second-index);
+      assert((along+across)*scene.step*Math.SQRT2<7.8);
+      assert.equal(altitude,scene.grid[index]*(1-along-across)+scene.grid[first]*along+scene.grid[second]*across);
+    }
+  }
+}
+
+const stamp=runInNewContext(read('src/relief.js')+`\n(sheet,...args)=>{
+  winterCrowns=Array(5).fill(sheet);paintFir(...args);
+}`,{clamp:(value,min,max)=>Math.max(min,Math.min(max,value))});
+const sheet={width:72,height:12,pixels:new Uint8ClampedArray(72*12*4)};
+for(let row=0;row<12;row++)for(let col=0;col<72;col++){
+  sheet.pixels.set(col<66?[0,255,0,255]:[128,0,0,128],(row*72+col)*4);
+}
+for(const span of [4.4,12,71,212]){
+  const canvas=new Uint8ClampedArray(40*40*4).fill(255);
+  stamp(sheet,canvas,40,40,{left:19.2,foot:36.6,span,alpha:1,variant:11});
+  assert(canvas.some(value=>value===127));
+  for(let offset=0;offset<canvas.length;offset+=4){
+    assert.equal(canvas[offset],255);assert.equal(canvas[offset+3],255);
+    assert.equal(canvas[offset+1],canvas[offset+2]);
   }
 }

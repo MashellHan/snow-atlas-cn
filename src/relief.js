@@ -7,28 +7,88 @@ function grove(seed){
 }
 
 let winterCrowns;
-function fir(variant){
-  const tile=document.createElement('canvas');tile.width=52;tile.height=88;
-  const brush=tile.getContext('2d'),layers=10+variant%6;
-  brush.fillStyle='#49515b';brush.fillRect(25,8,2,80);
-  for(let level=layers;level>0;level--){
-    const fraction=level/layers,base=65*fraction;
-    for(const side of [-1,1]){
-      const noise=grove(variant*50+level*2+side);
-      const width=side*(3+fraction*(12+variant%4*2))*(.73+(noise%28)/100);
-      const lift=6+fraction*10+noise%5;
-      for(const snow of [false,true]){
-        brush.fillStyle=snow?(side<0?'#fffaf0':'#bdcfdf'):(side<0?'#546f7c':'#284859');
-        brush.beginPath();brush.moveTo(26,base-5);
-        brush.quadraticCurveTo(26+width*.35,base+lift*.65,26+width,base+lift);
-        brush.lineTo(26+width*.68,base+lift+(snow?-1:5));
-        brush.lineTo(26+width*.5,base+lift-2);
-        brush.lineTo(26+width*.32,base+lift+(snow?-2:4));
-        brush.lineTo(26,base+lift*(snow?.45:1));brush.fill();
+function firSheet(){
+  const sheet=document.createElement('canvas');sheet.width=12*96;sheet.height=192;
+  const brush=sheet.getContext('2d');brush.lineCap='round';
+  const stroke=(left,top,right,bottom,weight,color)=>{
+    brush.beginPath();brush.moveTo(left,top);brush.lineTo(right,bottom);
+    brush.lineWidth=weight;brush.strokeStyle=color;brush.stroke();
+  };
+  for(let variant=0;variant<12;variant++){
+    let state=variant*4096;
+    const random=()=>grove(++state)/4294967296;
+    const lean=random()*12-6,spread=30+random()*12,cover=.32+random()*.54;
+    const bark=variant%3===0?'#594c43':'#444347';
+    const dark=['#203c40','#283d4c','#303f41'][variant%3];
+    const needles=['#45615b','#486674','#59665d'][variant%3];
+    brush.save();brush.translate(variant*96+48,0);
+    brush.beginPath();brush.ellipse(4,181,26,5,-.08,0,2*Math.PI);
+    brush.fillStyle='rgba(36,61,84,.29)';brush.fill();
+    stroke(0,181,lean,6,2.8,bark);stroke(-1,180,lean-1,8,.9,'#a69a87');
+    const tiers=16+variant%5,depth=135+random()*18;
+    for(let tier=tiers;tier>=0;tier--){
+      const part=tier/tiers,top=6+part*depth,stem=lean*(181-top)/175;
+      const reach=2+spread*part**.72*(.76+random()*.24);
+      for(let branch=0;branch<5;branch++){
+        const angle=tier*2.4+branch*1.257+random()*.45,side=Math.sin(angle);
+        const span=side*reach*(.58+random()*.4),drop=3+part*12+Math.cos(angle)*6;
+        const base=top+random()*5,loaded=random()<cover;
+        stroke(stem,base,stem+span,base+drop,1+part*1.6,dark);
+        for(let twig=0;twig<7;twig++){
+          const along=twig/7,left=stem+along*span,level=base+along*drop+Math.sin(along*Math.PI)*part*6;
+          const tuft=(1.4+part*4.4)*(1-along*.48)*(.7+random()*.6);
+          const tip=left+side*(1+random()*5),end=level+random()*4-2;
+          stroke(left,level,tip,end+tuft,tuft*1.5,along<.4||side>.35?dark:needles);
+          stroke(tip,end,tip+side*1.5,end+tuft*1.95,tuft*.58,dark);
+          if(loaded||random()<cover*.3){
+            stroke(left,level-tuft*.25,tip,end,tuft,side<0?'#c2d2df':'#849eaf');
+            if(random()<.68)stroke(left,level-tuft*.6,tip,end-tuft*.4,tuft*.55,side<0?'#fffaf1':'#c4d8e6');
+          }
+        }
+      }
+    }
+    brush.restore();
+  }
+  const levels=[sheet];
+  while(levels.at(-1).height>12){
+    const last=levels.at(-1),small=document.createElement('canvas');
+    small.width=last.width/2;small.height=last.height/2;
+    small.getContext('2d').drawImage(last,0,0,small.width,small.height);levels.push(small);
+  }
+  return levels.map(level=>{
+    const {width,height}=level;
+    const pixels=level.getContext('2d').getImageData(0,0,width,height).data;
+    for(let offset=0;offset<pixels.length;offset+=4){
+      const alpha=pixels[offset+3]/255;
+      for(let channel=0;channel<3;channel++)pixels[offset+channel]*=alpha;
+    }
+    return {width,height,pixels};
+  });
+}
+
+function paintFir(target,cols,rows,tree){
+  const {left,foot,span,variant,alpha}=tree;
+  const {width,height,pixels}=winterCrowns[clamp(Math.floor(Math.log2(192/span)),0,4)];
+  const top=foot-span,breadth=span*.6,edge=left-breadth/2;
+  const stepX=height*.5/breadth,stepY=height*181/192/span;
+  const first=Math.max(0,Math.ceil(edge)),last=Math.min(cols,Math.ceil(edge+breadth));
+  const bottom=Math.min(rows,Math.ceil(top+height/stepY));
+  for(let row=Math.max(0,Math.ceil(top));row<bottom;row++){
+    const sampleY=Math.min(height-1,(row-top)*stepY),north=Math.min(height-2,Math.floor(sampleY)),down=sampleY-north;
+    const start=(north*width+variant*height/2)*4;
+    for(let col=first;col<last;col++){
+      const sampleX=Math.min(height/2-1,(col-edge)*stepX),west=Math.min(height/2-2,Math.floor(sampleX)),right=sampleX-west;
+      const upper=start+west*4,lower=upper+width*4;
+      const nw=(1-down)*(1-right),ne=(1-down)*right,sw=down*(1-right),se=down*right;
+      const opacity=pixels[upper+3]*nw+pixels[upper+7]*ne+pixels[lower+3]*sw+pixels[lower+7]*se;
+      if(!opacity)continue;
+      const offset=(row*cols+col)*4,remain=1-alpha*opacity/255;
+      for(let channel=0;channel<3;channel++){
+        const tint=pixels[upper+channel]*nw+pixels[upper+channel+4]*ne+pixels[lower+channel]*sw+pixels[lower+channel+4]*se;
+        target[offset+channel]=target[offset+channel]*remain+alpha*tint;
       }
     }
   }
-  return tile;
 }
 
 class Mountain {
@@ -60,13 +120,26 @@ class Mountain {
     this.forest=Uint8Array.from(this.heights,(_,index)=>(packed[index>>3]>>(index&7))&1);
     this.groves=[];
     this.canopy=Float32Array.from(this.forest);
+    const ring=[1,this.side,this.side-1,-1,-this.side,1-this.side,1];
+    const radius=Math.min(.43,5.5/this.step);
+    const sapling=(index,seed,neighbors,sector)=>{
+      const first=index+ring[sector],second=index+ring[sector+1];
+      const amount=radius*(.35+.65*((seed>>>8)&255)/255),split=((seed>>>16)&255)/255;
+      const along=amount*split*this.forest[first],across=amount*(1-split)*this.forest[second];
+      const altitude=this.heights[index]*(1-along-across)+this.heights[first]*along+this.heights[second]*across;
+      return {first,second,along,across,altitude,variant:grove(seed)%12,metres:11+neighbors+(seed>>>24)/22,
+        left:0,foot:0,span:0,alpha:0,next:null};
+    };
     for(let index=this.side;index<this.forest.length-this.side;index++){
       if(index%this.side===0||index%this.side===this.side-1)continue;
       const seed=grove(index),neighbors=this.forest[index-1]+this.forest[index+1]+this.forest[index-this.side]+this.forest[index+this.side];
       if(!this.forest[index])continue;
       this.canopy[index]=.22+neighbors*.13+(seed%101)*.0026;
       if(neighbors<3&&seed%5>neighbors)continue;
-      this.groves.push({index,seed,neighbors});
+      const variation=grove(seed),sector=variation%6;
+      const adult=sapling(index,variation,neighbors,sector);
+      const young=neighbors===4&&seed%3!==0?sapling(index,grove(seed+1),neighbors,(sector+3)%6):null;
+      this.groves.push({index,seed,neighbors,adult,young});
     }
     const position=([east,south])=>{
       const along=(value,axis)=>clamp((value-this.origin[axis])/this.step+(this.side-1)/2,0,this.side-1);
@@ -78,6 +151,38 @@ class Mountain {
     this.towers=data.pylons.map(([,east,south])=>position([east,south]));
   }
 
+  drawForest(camera,ratio,cols,rows){
+    if(camera.tiltSin<=.1||!this.groves.length)return;
+    winterCrowns??=firSheet();
+    const {screenX,screenY,depth}=this,spacing=camera.zoom*this.step;
+    const budget=clamp(cols/ratio*8.4,3400,8500);
+    const density=Math.min(1,budget/this.groves.length*Math.max(1,spacing/6)**1.6);
+    const scale=Math.min(2.65,camera.zoom*camera.tiltSin*2.32);
+    const bands=new Array(rows+Math.ceil(72*ratio)).fill(null);
+    function queue(tree,index,fade,size){
+      const {first,second,along,across}=tree,center=1-along-across;
+      const left=screenX[index]*center+screenX[first]*along+screenX[second]*across;
+      const foot=screenY[index]*center+screenY[first]*along+screenY[second]*across;
+      const span=Math.max(scale*tree.metres,4.4)*ratio*size;
+      if(left< -span*.3||left>cols+span*.3||foot<0||foot-span>rows)return;
+      const row=Math.round(foot),col=Math.round(left);
+      if(row<rows&&col>=0&&col<cols&&depth[row*cols+col]>tree.altitude+10)return;
+      tree.left=left;tree.foot=foot;tree.span=span;tree.alpha=fade;
+      tree.next=bands[row];bands[row]=tree;
+    }
+    for(const {index,seed,adult,young} of this.groves){
+      const rank=(seed&65535)/65536;
+      if(rank>=density*1.125)continue;
+      const fade=Math.min(1,(density*1.125-rank)*8/density)*(.78+this.light[index]*.2);
+      queue(adult,index,fade,1);
+      const threshold=7+(seed>>>30);
+      if(young&&spacing>threshold)queue(young,index,fade*Math.min(1,(spacing-threshold)/6),.76);
+    }
+    for(let tree of bands){
+      for(;tree;tree=tree.next)paintFir(this.image.data,cols,rows,tree);
+    }
+  }
+
   landscape(camera,ratio,cols,rows){
     const ctx=this.context;
     ctx.save();ctx.scale(ratio,ratio);ctx.lineJoin='round';
@@ -86,36 +191,6 @@ class Mountain {
       const col=Math.round(xx*ratio),row=Math.round(yy*ratio);
       return col>=0&&col<cols&&row>=0&&row<rows&&this.depth[row*cols+col]<=altitude+10;
     };
-    if(tiltSin>.1){
-      winterCrowns??=Array.from({length:12},(_,index)=>fir(index));
-      const shade=new Path2D(),trees=[],budget=cols/ratio<550?4400:11300;
-      const density=Math.min(1,budget/this.groves.length*Math.max(1,zoom*this.step/7));
-      for(const {index,seed,neighbors} of this.groves){
-        if((seed&65535)>density*65535)continue;
-        const xx=this.screenX[index]/ratio,yy=this.screenY[index]/ratio;
-        if(!visibleAt(xx,yy,this.heights[index]))continue;
-        const repeats=neighbors>=3&&zoom*this.step>5?2+(seed%3):1;
-        const dx=(this.screenX[index+1]-this.screenX[index-1])/(2*ratio*this.step);
-        const dy=(this.screenY[index+1]-this.screenY[index-1])/(2*ratio*this.step);
-        const sx=(this.screenX[index+this.side]-this.screenX[index-this.side])/(2*ratio*this.step);
-        const sy=(this.screenY[index+this.side]-this.screenY[index-this.side])/(2*ratio*this.step);
-        for(let child=0;child<repeats;child++){
-          const bits=grove(seed+child),east=bits%11-5,south=(bits>>>8)%11-5;
-          const left=xx+east*dx+south*sx,foot=yy+east*dy+south*sy;
-          const metres=10+neighbors+(bits>>>16)%12;
-          const span=clamp(zoom*metres*tiltSin*1.75,3.2,48);
-          shade.moveTo(left-span*.2,foot);shade.lineTo(left+metres*(dx+.6*sx),foot+metres*(dy+.6*sy));shade.lineTo(left+span*.2,foot);shade.closePath();
-          trees.push({left,foot,span,bits,index});
-        }
-      }
-      ctx.fillStyle='rgba(47,74,112,.29)';ctx.fill(shade);
-      trees.sort((first,second)=>first.foot-second.foot);
-      for(const {left,foot,span,bits,index} of trees){
-        ctx.globalAlpha=clamp(.68+this.light[index]*.24+foot*ratio/rows*.13,.55,1);
-        ctx.drawImage(winterCrowns[bits%12],left-span*.32,foot-span,span*.64,span);
-      }
-      ctx.globalAlpha=1;
-    }
     for(const [index,layer] of this.features.entries()){
       ctx.strokeStyle=['#6998a6','#a39885','#756858'][index];ctx.lineWidth=index===1?clamp(zoom*5,.85,4):.8;
       for(const shape of layer){
@@ -204,6 +279,7 @@ class Mountain {
         face(index+1,index+side+1,index+side);
       }
     }
+    if(wood)this.drawForest(camera,ratio,cols,rows);
     this.context.putImageData(this.image,0,0);
     if(wood&&!moving)this.landscape(camera,ratio,cols,rows);
   }
