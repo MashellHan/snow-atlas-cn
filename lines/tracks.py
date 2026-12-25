@@ -12,6 +12,8 @@ RUNS = {
                 '模型坡长 3,586 米 · 图列均宽 36 米', [21, 18, 14, 16, 17, 15, 19, 24]),
     'huaibei': ('北京怀北', '6 号道', 'Huaibei', [761204310], 846,
                 '沿山肩滑到 8 号道交点 · 模型坡长 846 米', [10, 10, 11, 11, 12, 15, 19, 22]),
+    'huaibei-10': ('北京怀北', '10 号道', 'Huaibei', [761204314], 625,
+                   '从共用坡面到 6 号道交点 · 模型段 625 米', [16, 18, 14, 17, 19, 15, 17, 23]),
     'jikepulin': ('禾木吉克普林', '望泉道', 'Wangquan', [1127891890], 858,
                   '模型坡长 858 米 · 模型均坡 10.8°', [18, 16, 14, 14, 17, 19, 21, 25]),
     'alpine': ('延庆国家高山', '海陀穿越', 'Haituo', [746140127], 7678,
@@ -38,8 +40,9 @@ def haituo_section(run, village, length):
 
 
 def load(slug):
-    data = json.loads((ROOT / 'assets/maps' / f'{slug}.json').read_text())
-    layers = json.loads((ROOT / 'layers' / f'{slug}.json').read_text())
+    area = 'huaibei' if slug == 'huaibei-10' else slug
+    data = json.loads((ROOT / 'assets/maps' / f'{area}.json').read_text())
+    layers = json.loads((ROOT / 'layers' / f'{area}.json').read_text())
     by_id = {route['id']: route for route in data['routes']}
     _, _, _, ids, length, _, widths = RUNS[slug]
     points = []
@@ -73,7 +76,8 @@ def load(slug):
     if haituo:
         east, south = smooth(east, 5), smooth(south, 5)
     heading = smooth(np.unwrap(np.arctan2(np.gradient(east), -np.gradient(south))), 23 if haituo else 42 if length > 1000 else 27)
-    grade = np.clip(smooth(-np.gradient(altitude), 28), .025, .32)
+    grade = np.clip(smooth(-np.gradient(altitude), 21 if slug == 'huaibei-10' else 28),
+                    .025, .43 if slug == 'huaibei-10' else .32)
     grade *= (altitude[0] - altitude[-1]) / grade[:-1].sum()
     if haituo:
         half = np.interp(metre, [0, 28, 85, 425, 2222, 3602, 4323, 6150, 6842, 7491, length], widths)

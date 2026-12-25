@@ -161,7 +161,7 @@ body.in-trip.paused::after{background:linear-gradient(95deg,var(--shadow),var(--
       @@links@@
       <p>@@story@@</p>
       <p>走向和高程参照图集平滑重建，路牌、宽窄、林木、建筑与灯位为布景。夜景不代表开放夜滑，不可导航。</p>
-      <a id="atlasLink" href="../../chongli/#@@slug@@">查看雪道图集</a><a href="@@film@@">@@author@@ · 实拍原作</a><a href="https://github.com/MashellHan/snow-atlas-cn/blob/main/SOURCES.md">地图数据与许可</a>
+      <a id="atlasLink" href="../../chongli/#@@area@@">查看雪道图集</a><a href="@@film@@">@@author@@ · 实拍原作</a><a href="https://github.com/MashellHan/snow-atlas-cn/blob/main/SOURCES.md">地图数据与许可</a>
       <p class="credit">@@credit@@ © ESA WorldCover project 2021 · CC BY 4.0，重采样及掩膜。Contains modified Copernicus Sentinel data 2026.</p>
     </details>
   </section>
@@ -213,7 +213,7 @@ const canvas=$('#world'),skyImage=$('#range'),treeImage=$('#grove');
 const {PI,cos,sin,atan,abs,min,max,floor,sqrt,pow,exp}=Math;
 const DEG=PI/180, total=Number($('#seek').max), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const resort='@@slug@@',alpine=resort==='jikepulin',basin=resort==='xueruyi',forestRun=resort==='wanlong';
-const dryValley=resort==='huaibei',haituo=resort==='alpine';
+const ravine=resort==='huaibei-10',dryValley=ravine||resort==='huaibei',haituo=resort==='alpine';
 const clamp=(x,l=0,h=1)=>max(l,min(h,x));
 const mix=(a,b,t)=>a+(b-a)*t, damp=(a,b,f,dt)=>mix(a,b,1-exp(-f*dt));
 function smooth(t){t=clamp(t);return t*t*(3-2*t)}
@@ -227,7 +227,7 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const unit=a=>{const k=1/sqrt(dot(a,a));return [a[0]*k,a[1]*k,a[2]*k]};
 const UP=[0,1,0],sun=unit(alpine?[-.82,.48,-.53]:basin?[-.29,.265,1]:haituo?[-.93,.39,-.38]:[-.852,.308,.423]),moon=unit([.085,alpine?.41:.235,1]);
 const rightOf=a=>[cos(a),0,-sin(a)], forwardOf=a=>[sin(a),0,cos(a)];
-const state={s:0,x:0,v:0,t:0,edge:0,lean:0,auto:true,brake:0,pace:null,night:false};
+const state={s:0,x:0,v:0,t:0,edge:0,lean:0,auto:true,brake:0,pace:null,night:ravine};
 let running=false,renderer,viewWidth,viewHeight;
 function notice(message){$('#notice').textContent=message;$('#notice').hidden=false}
 
@@ -239,7 +239,7 @@ function buildRoute(){
     const from=profile[index],to=profile[index+1],weight=clamp((distance-from[0])/(to[0]-from[0]));
     const read=column=>mix(from[column],to[column],weight);
     const yaw=read(1),fx=sin(yaw),fz=cos(yaw),exit=smooth((total-distance)/67);
-    const grade=mix(.012,read(2),exit),span=read(3)+exit*(.46*sin(distance/39)+.22*sin(distance/17));
+    const grade=mix(.012,read(2),ravine?smooth((total-distance)/12):exit),span=read(3)+exit*(.46*sin(distance/39)+.22*sin(distance/17));
     const left=read(5),right=read(6),drop=read(4)*exit;
     const light=clamp((alpine?1:basin?.95:.87)-.35*(left+right)*.5+.09*sin(distance/91),.4,1);
     const bank=exit*(.012*sin(distance/57)+.006*sin(distance/23));
@@ -262,6 +262,15 @@ function height(q,x){
   const bank=smooth((edge+.7)/1.65)*(.30+.067*sin(q.s*.71+x)+.088*sin(q.s*.27));
   const wild=smooth((edge-.2)*.3)*(.26*sin(q.s*.52+x*2)+.23*cos(q.s*.18-x*.71)+.19*sin(q.s*1.23+x));
   const spur=.073*sin(q.s*.027+side*1.32)+.046*cos(q.s*.017+x*.105);
+  if(ravine){
+    const band=(start,end,fade)=>smooth((q.s-start)/fade)*smooth((end-q.s)/fade);
+    const wall=side>0?band(119,348,53)+.59*band(465,626,42):band(391,557,37);
+    const ledge=wall*(9.6+1.3*sin(q.s*.139)+.63*sin(q.s*.57)+.44*cos(q.s*.91+x));
+    const fork=side<0?band(132,314,29):0;
+    const bankRise=(.12+spur-.18*side*q.drop)*beyond;
+    const cut=ledge*(1-exp(-max(0,beyond-1.4)*.24));
+    return bed+smooth((total-q.s)/48)*(bank+wild+cut+mix(bankRise,-.12*beyond,fork));
+  }
   const hill=(.08-.39*side*q.drop+spur)*max(0,beyond-1.2);
   const platform=haituo&&x>0?smooth((q.s-37)/14):1;
   return bed+(bank+wild+hill)*platform*smooth((total-32-q.s)/105);
@@ -302,6 +311,17 @@ function nightPanorama(){
     }
   }
   g.putImageData(image,0,0);
+  if(ravine){
+    for(let cluster=0;cluster<23;cluster++){
+      const bearing=(rand()-.5)*1.17,base=.782+.093*rand()+.04*abs(bearing);
+      for(let windowIndex=0;windowIndex<11;windowIndex++){
+        const offset=(rand()-.5)*.103,row=base+.29*offset+.037*rand();
+        g.fillStyle=rand()<.72?'#ffce89':'#d7eeff';g.globalAlpha=.28+.69*rand();
+        g.fillRect(w*.5+scale*(bearing+offset),scale*row,.6+1.8*rand(),.6+rand());
+      }
+    }
+    g.globalAlpha=1;
+  }
   g.fillStyle='#d6ecff';
   for(let i=0;i<1550;i++){
     const r=.31+.77*rand()**5;
@@ -337,7 +357,7 @@ function paintEquipment(){
   rect(256,384,768,176,'#ffc432');text('弯道慢行',380,478,123,'#212735');
   rect(256,560,768,176,'#007e73');text('@@name@@   ↑',374,654,116,'#f6ffff');
   rect(256,736,768,156,'#22517d');text(dryValley?'并道慢行':'滑雪大厅',394,817,106,'#f6ffff');
-  rect(256,892,768,132,'#164268');text(basin?'G1  索道':alpine?'静泉谷':dryValley?'8 号道':haituo?'回村下段交点':'滑雪大厅',418,963,94,'#ffffff');
+  rect(256,892,768,132,'#164268');text(basin?'G1  索道':alpine?'静泉谷':ravine?'6 号道':dryValley?'8 号道':haituo?'回村下段交点':'滑雪大厅',418,963,94,'#ffffff');
   const metal=g.createLinearGradient(0,0,256,0);
   for(const [at,c] of [[0,'#0b151e'],[.025,'#c1cdd3'],[.055,'#263340'],[.19,'#455362'],[.52,'#222c34'],[.94,'#172531'],[.975,'#b1bfcd'],[1,'#18262f']])metal.addColorStop(at,c);
   rect(0,384,256,640,metal);
@@ -501,6 +521,7 @@ function snowfield(){
   return {mesh,indices,stride:(columns-1)*6};
 }
 function plants(batch,q,side,layer,id){
+  if(ravine&&side<0&&q.s>133&&q.s<301)return;
   const open=q.drop*side;
   const clearing=smooth((cos(q.s/81-side*.7)+.61*sin(q.s/34+.7)-.15)*1.18);
   const margin=side>0?q.right:q.left;
@@ -556,7 +577,7 @@ function sign(mesh,q,side,entrance,warn){
 }
 const lampSpacing=30;
 function fixture(q){
-  const side=dryValley?-1:(q.drop<0?-1:1)*((q.s-15)%90===0?-1:1);
+  const side=ravine?(q.s<280||q.s>595?-1:1):dryValley?-1:(q.drop<0?-1:1)*((q.s-15)%90===0?-1:1);
   const p=point(q,side*(q.span+.57),-.22),R=rightOf(q.yaw),elbow=plus(p,UP,5.1);
   const head=plus(plus(elbow,R,-2.65*side),UP,2.15);
   const bulb=plus(plus(head,UP,.17),forwardOf(q.yaw),-.19);
@@ -673,6 +694,26 @@ function summit(mesh){
   for(const offset of [-2.7,0,2.7])mesh.rod(local(offset,3.8,-1.64),local(offset,4.8,-1.64),.047,0xdde9e9);
   for(const height of [4.26,4.8])mesh.rod(local(-2.7,height,-1.64),local(2.7,height,-1.64),.042,0xdde9e9);
 }
+
+function ravineCables(mesh){
+  const crossAt=route(412),angle=crossAt.yaw-.51;
+  const along=forwardOf(angle),across=rightOf(angle),center=point(crossAt,0,15);
+  for(const offset of [-2.4,2.4]){
+    let previous;
+    for(let step=-12;step<=12;step++){
+      const anchor=plus(plus(center,across,offset),along,step*6);
+      anchor[1]+=.019*step*step-.83*step;
+      if(previous)mesh.rod(previous,anchor,.052,0x303840,.052,4);
+      previous=anchor;
+      if(abs(step+(offset>0?3:-2))%8)continue;
+      const cabin=plus(anchor,UP,-3.64);
+      mesh.rod(anchor,plus(cabin,UP,1.8),.077,0x333c43);
+      mesh.block(cabin,angle,1.92,.78,1.72,0xb62432);
+      mesh.block(plus(cabin,UP,.78),angle,1.86,1.01,1.65,0x294356);
+      mesh.block(plus(cabin,UP,1.79),angle,1.93,.15,1.75,0xc4cad0);
+    }
+  }
+}
 function landmarks(mesh,lo,hi){
   if(haituo){
     if(lo<46) summit(mesh);
@@ -691,6 +732,15 @@ function landmarks(mesh,lo,hi){
     }
     for(const [metre,offset,width,depth,floors] of [[3415,40,16,38,6],[3690,43,21,51,9],[3805,51,16,47,7],[4005,52,21,62,6],[4236,0,68,20,5]]){
       if(hi>metre-60&&lo<metre+60)hotel(mesh,metre,offset,width,depth,floors,metre>total);
+    }
+  }else if(ravine){
+    if(lo<490&&hi>336)ravineCables(mesh);
+    for(const [metre,side] of [[160,-1],[600,1]]){
+      if(metre<lo||metre>hi)continue;
+      const bend=route(metre),post=point(bend,side*(bend.span+.67),-.2);
+      mesh.block(post,bend.yaw,.84,1.7,.83,0xd53341);
+      mesh.rod(post,plus(post,UP,3.2),.071,0xb1b8ba);
+      signBoard(mesh,plus(post,UP,2.58),bend.yaw,3.4,.72,metre===160?[258,561,1022,735]:[258,894,1022,1022]);
     }
   }else if(dryValley){
     for(const [metre,side] of [[675,1],[749,-1],[838,1]]){
@@ -718,6 +768,7 @@ function landmarks(mesh,lo,hi){
   }
 }
 function fenced(distance){
+  if(ravine)return distance<total-25;
   return distance<total-65&&(!alpine||distance>110&&distance<270||distance>550&&distance<730);
 }
 function structures(mesh,net,lights,lo,hi){
@@ -725,7 +776,7 @@ function structures(mesh,net,lights,lo,hi){
     const q=route(s),side=q.drop<0?-1:1;
     if(fenced(s)){
       barrier(mesh,net,s,side);
-      if(haituo?s>60&&abs(route(s+14).yaw-q.yaw)>.32:dryValley?s<680:basin?s<310||s>1350&&s<1880:forestRun&&(s<60||s>=2330&&s<2460||s>=3710&&s<3995))barrier(mesh,net,s,-side);
+      if(haituo?s>60&&abs(route(s+14).yaw-q.yaw)>.32:dryValley?ravine||s<680:basin?s<310||s>1350&&s<1880:forestRun&&(s<60||s>=2330&&s<2460||s>=3710&&s<3995))barrier(mesh,net,s,-side);
     }
     if(state.night?(s-15)%lampSpacing===0:!alpine&&!haituo&&s%90===45&&s<total-120)lamp(mesh,q,lights);
     if(s===entranceAt||s>100&&s%295===0&&s<total-115)sign(mesh,q,s===entranceAt?-1:side,s===entranceAt,s%590===0);
@@ -996,6 +1047,16 @@ void main(){
   snow+=relief+ice*.18;
   float scrape=smoothstep(1.,4.,data.z)*smoothstep(${dryValley?'.31,.58':haituo?'.37,.65':'.52,.80'},drift.x+.32*(lumps.x-.5)+.14*shoulder);
   vec3 soil=mix(vec3(.20,.218,.248),vec3(.46,.36,.28),lit)+grain*2.;
+  ${ravine?`
+  float cut=smoothstep(.12,.42,1.-n.y)*smoothstep(1.,3.,data.z);
+  float strata=sin(wp.y*4.3+.56*st.y+drift.x*3.7);
+  soil+=vec3(.115,.077,.036)*cut*(.54+strata+.84*lumps.x);
+  scrape=max(scrape,cut*smoothstep(.13,.37,drift.x+.2*lumps.y));
+  if(st.x<0.){
+    float branch=abs(data.z-7.-.43*(st.y-160.));
+    float strip=(1.-smoothstep(8.,12.,branch))*smoothstep(141.,165.,st.y)*(1.-smoothstep(242.,287.,st.y));
+    scrape*=1.-strip;
+  }`:''}
   snow=mix(snow,night?soil*(vec3(.21,.33,.49)+spill*.36):soil,scrape);
   snow*=1.-.12*shoulder;
   float side=abs(st.x-ride.y);
@@ -1507,10 +1568,14 @@ function tick(){
 }
 start.onclick=play;pause.onclick=stop;mode.onclick=()=>toggleAuto(!state.auto);
 const lighting=$('#lighting');
-lighting.onclick=()=>{
-  state.night=!state.night;
+function updateLighting(){
   lighting.setAttribute('aria-pressed',String(state.night));
   lighting.title=state.night?'切换到日场 (N)':'切换到夜场 (N)';
+}
+updateLighting();
+lighting.onclick=()=>{
+  state.night=!state.night;
+  updateLighting();
   if(renderer&&!running)draw();
 };
 pace.oninput=()=>setPace(Number(pace.value));

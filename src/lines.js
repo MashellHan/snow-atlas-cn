@@ -1,17 +1,18 @@
 'use strict';
 
-const finishedLines=new Map([
-  ['wanlong',{ids:[1353185032],label:'滑长龙道全程'}],
-  ['xueruyi',{ids:[1313133090],label:'滑 A1'}],
-  ['jikepulin',{ids:[1127891890],label:'滑望泉道'}],
-  ['huaibei',{ids:[761204310],label:'滑 6 号道'}],
-  ['alpine',{ids:[746140127],label:'滑海陀穿越选段'}]
-]);
+const finishedLines=[
+  {resort:'wanlong',id:1353185032,label:'滑长龙道全程'},
+  {resort:'xueruyi',id:1313133090,label:'滑 A1'},
+  {resort:'jikepulin',id:1127891890,label:'滑望泉道'},
+  {resort:'huaibei',id:761204310,label:'滑 6 号道'},
+  {resort:'huaibei',id:761204314,label:'滑 10 号道',path:'huaibei-10'},
+  {resort:'alpine',id:746140127,label:'滑海陀穿越选段'}
+];
 
 function lineFor(slug,selection,routes){
-  const line=finishedLines.get(slug);
-  if(!line||!routes.some(item=>item.level!=='lift'&&line.ids.includes(item.id)&&(!selection||selection===item)))return null;
-  return {label:line.label,href:`../lines/${slug}/#atlas`};
+  const line=finishedLines.find(candidate=>candidate.resort===slug&&routes.some(item=>
+    item.level!=='lift'&&item.id===candidate.id&&(!selection||selection===item)));
+  return line?{label:line.label,href:`../lines/${line.path||slug}/#atlas`}:null;
 }
 
 function showLine(line){
