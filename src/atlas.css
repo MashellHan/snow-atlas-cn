@@ -21,7 +21,7 @@ button{padding:0 12px;border:0;background:transparent;min-height:44px;font-weigh
 button:disabled{cursor:default;color:var(--muted);text-decoration:line-through}
 :where(button:active:not(:disabled)){background:var(--tint)}
 #resorts button:active{color:white;background:#244656}
-:focus-visible,#widthList p:focus,#ref-satellite:focus,#liftInspect:focus{outline:3px solid var(--accent);outline-offset:-3px}
+:focus-visible,#widthList p:focus,#ref-satellite:focus,#ref-missing:focus,#liftInspect:focus{outline:3px solid var(--accent);outline-offset:-3px}
 header :focus-visible,#ink:focus-visible,#ride:focus-visible,.modes button[aria-pressed=true]:focus-visible{outline:2px solid white;outline-offset:-5px;box-shadow:inset 0 0 0 5px var(--ink)}
 input[type=search],select{min-width:0;min-height:44px;padding:0 12px;border:1px solid #8499a3;border-radius:4px;color:var(--ink);background:var(--paper);font-size:16px}
 input::placeholder{color:var(--muted);opacity:1}
@@ -156,6 +156,10 @@ tbody th small{font-size:13px;color:var(--muted);white-space:nowrap;font-weight:
 tbody th i{margin-right:7px;width:9px;height:9px}
 td.na{color:var(--muted);font-size:13px;white-space:normal}
 .refLink{padding:0;width:100%;text-align:right;min-height:44px}
+td:has(.refLink),#facts dl>div:has(.refLink){position:relative}
+:is(td,#facts dl>div):has(.refLink) .refLink::after{content:"";position:absolute;inset:0}
+#facts dl>div:has(.refLink){padding-block:0}
+#facts .refLink{min-width:44px;font-weight:inherit}
 td small{display:block;font-size:12px;color:var(--muted)}.refLink small{color:inherit}
 details{font-size:14px}
 summary{min-height:44px;padding-block:11px;cursor:pointer}
@@ -186,7 +190,8 @@ footer strong{color:var(--ink)}footer a{margin-left:auto}
 #notes p{max-width:44rem;font-size:15px;line-height:1.8;margin:8px 0;overflow-wrap:anywhere}
 #notes p[lang]{font-size:13px;color:var(--muted)}
 #widthList p{padding:12px 8px;border-bottom:1px solid var(--rule)}
-#widthList p:focus,#ref-satellite:focus{background:var(--tint)}
+#widthList p:focus,#ref-satellite:focus,#ref-missing:focus{background:var(--tint)}
+#sampleContext:not(:empty){display:block}
 #backToRun{display:block}
 .locked{overflow:hidden;overscroll-behavior:none;scrollbar-gutter:stable}
 .locked body{position:fixed;left:0;right:0;width:100%;overflow:hidden}

@@ -13,6 +13,23 @@ function widthFor(item,detail=scene.detail){
   if(ref.range==='具名分段')return {value:ref.width,label:ref.kind==='宽度'?'资料':ref.kind,ref};
   return {value:ref.width,label:ref.kind==='宽度'?'整道参考':'整道'+ref.kind,ref,wholeLength:ref.length};
 }
+function widthButton(item,{value,label,ref},profile=false){
+  const target=ref?scene.detail.references.indexOf(ref):value==null?'missing':'satellite';
+  const number=value==null?'—':profile?`${value} 米`:`${ref?'':'≈'}${value}`;
+  const content=!profile&&label?`${value==null?'':number}<small>${esc(label)}</small>`:number;
+  const action=value==null?'查看缺值原因':'查看出处';
+  return `<button class="refLink" data-ref="${target}" data-width-id="${item.id}" aria-controls="ref-${target}" aria-label="${esc(item.name)}，宽度${esc(label)}${value==null?'':` ${value} 米`}，${action}">${content}</button>`;
+}
+function widthExplanation(item){
+  const [,estimate,,kept,total]=scene.detail.metrics[item.id];
+  if(estimate==null){
+    const why=total==null?'未取得符合条件的三期影像':total<3?`仅有 ${total} 个候选断面，不足 3 个`:`${total} 个候选断面未达到有效数量或覆盖范围要求`;
+    return `${item.name}：暂无可对应的宽度资料。${why}，不能可靠估宽。缺数不代表窄。`;
+  }
+  const ref=scene.detail.references?.find(row=>row.ids.includes(item.id));
+  const other=ref?`另有${ref.range}资料「${ref.name}」${ref.kind} ${ref.width} 米（${ref.scope}），不作本段宽度。`:'';
+  return `${item.name}：雪带约 ${estimate} 米，采用 ${total} 个候选断面中的 ${kept} 个。${other}`;
+}
 function evidenceFacts(row){
   const measures=[['summit','最高海拔'],['base','场址或基地'],['start','起点海拔'],['end','终点海拔'],['drop','落差'],['length','长'],['width',row.kind],['avg','均坡'],['peak','最大坡'],['other','坡度']];
   return measures.filter(([key])=>row[key]).map(([key,label])=>`${label} ${row[key]}${['avg','peak','other'].includes(key)?row.unit:' 米'}`).join(' · ');
@@ -70,14 +87,11 @@ function runRows(){
   text('runCount',`${runs.length} / ${scene.count} 段`);
   byId('columns').innerHTML=fields.map(([key,title,unit])=>`<th scope="col" aria-sort="${ordering===key?direction===1?'ascending':'descending':'none'}"><button data-order="${key}">${title}${unit?`<small>${unit}</small>`:''}</button></th>`).join('');
   byId('values').innerHTML=runs.map(item=>{
-    const {ref,label,wholeLength}=widths.get(item.id);
+    const width=widths.get(item.id),{wholeLength}=width;
     const values=fields.slice(1).map(([key])=>{
       const field=value(item,key);
       if(key==='slope'&&wholeLength)return `<td aria-label="图段 ${field} 米，整道 ${+wholeLength} 米">${field}<small>整道${+wholeLength}</small></td>`;
-      if(key==='width'&&(ref||field!=null)){
-        const index=ref?detail.references.indexOf(ref):'satellite';
-        return `<td><button class="refLink" data-ref="${index}" aria-controls="ref-${index}" aria-label="${esc(item.name)}，${esc(label)}${field==null?'':` ${field} 米`}，查看出处">${ref?'':'≈'}${field??''}<small>${esc(label)}</small></button></td>`;
-      }
+      if(key==='width'&&detail)return `<td${!width.ref&&field==null?' class="na"':''}>${widthButton(item,width)}</td>`;
       if(field==null){
         const why=!detail?(scene.failed?'未载入':'载入中'):key==='peak'?'不足90米':'未查到';
         return `<td class="na" title="${why}">${why==='未查到'?'<span aria-label="未查到" role="img">—</span>':why}</td>`;
@@ -130,22 +144,38 @@ function updateFacts(item){
   if(!byId('facts'))return;
   if(!stats){text('facts',scene.failed?'参数未载入，可在表格下方重试。':'正在读取参数…');return;}
   const [length,,peak]=stats;
-  const {value:width,label:widthNote}=widthFor(item);
+  const width=widthFor(item);
   const pair=paired[scene.slug]?.find(rows=>rows.includes(item.index));
   const sibling=pair?scene.routes[pair.find(index=>index!==item.index)-1]:null;
   const heights=item.points.map(point=>point[2]);
-  const fields=[['坡面长',length],['最大连续坡',peak,'90 米','°'],['宽度',width,widthNote],['沿线最高',Math.max(...heights)],['沿线最低',Math.min(...heights)]];
-  const rows=fields.map(([label,value,note,unit=' 米'])=>`<div><dt>${label}${note?`<small>${esc(note)}</small>`:''}</dt><dd>${value==null?'—':value.toLocaleString('en-US')+unit}</dd></div>`);
+  const fields=[['坡面长',length],['最大连续坡',peak,'90 米','°'],['宽度',width.value,width.label],['沿线最高',Math.max(...heights)],['沿线最低',Math.min(...heights)]];
+  const rows=fields.map(([label,value,note,unit=' 米'])=>{
+    const display=label==='宽度'?widthButton(item,width,true):value==null?'—':value.toLocaleString('en-US')+unit;
+    return `<div><dt>${label}${note?`<small>${esc(note)}</small>`:''}</dt><dd>${display}</dd></div>`;
+  });
   byId('facts').innerHTML=`<dl>${rows.join('')}</dl>${sibling?`<p>同道另段：${related(sibling.id)}${scene.slug==='wanlong'&&item.index>=31?'（线位有缺口）':''}</p>`:''}`;
 }
 
-function showReference(ref,record){
-  byId('notes').open=true;showSources();
+function clearWidthContext(){
   byId('backToRun')?.remove();
-  const back=document.createElement('button');back.id='backToRun';back.textContent=ref.dataset.entry?'返回资料':'返回参数表';
+  byId('ref-missing').hidden=true;
+  text('ref-missing','');
+  text('sampleContext','');
+}
+
+function showReference(ref,record){
+  clearWidthContext();
+  const kind=ref.dataset.ref;
+  if(kind==='missing'||kind==='satellite'){
+    const item=scene.routes.find(route=>route.id===Number(ref.dataset.widthId));
+    text(kind==='missing'?'ref-missing':'sampleContext',widthExplanation(item));
+    record.hidden=false;
+  }
+  byId('notes').open=true;showSources();
+  const back=document.createElement('button');back.id='backToRun';back.textContent=ref.dataset.entry?'返回资料':ref.closest('#facts')?'返回雪道详情':'返回参数表';
   back.onclick=()=>{
     const target=ref.isConnected?ref:byId('findRun');
-    byId('notes').open=false;back.remove();
+    byId('notes').open=false;clearWidthContext();
     target.focus({preventScroll:true});target.scrollIntoView({block:'center',inline:'nearest'});
   };
   record.append(back);record.focus({preventScroll:true});record.scrollIntoView({block:'center'});
@@ -157,14 +187,15 @@ function setupRuns(){
     if(ref)showReference(ref,byId('src-'+ref.dataset.entry));
   };
   byId('columns').onclick=event=>{
-    const key=event.target.closest('button')?.dataset.order;
+    const key=event.target.closest('th')?.querySelector('button')?.dataset.order;
     if(!key||!scene)return;
     direction=ordering===key?-direction:key==='name'?1:-1;ordering=key;runRows();
     byId('columns').querySelector(`[data-order="${key}"]`).focus({preventScroll:true});
   };
-  byId('values').onclick=event=>{
+  for(const panel of ['values','inspect'])byId(panel).onclick=event=>{
     const ref=event.target.closest('[data-ref]');
     if(ref)return showReference(ref,byId('ref-'+ref.dataset.ref));
+    if(panel==='inspect')return;
     const row=event.target.closest('[data-route]');
     if(!row||!scene)return;
     select(scene.routes.find(item=>item.id===Number(row.dataset.route)));

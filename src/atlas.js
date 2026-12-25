@@ -371,7 +371,7 @@ async function load(original=false) {
   detailRequest?.abort();ordering='';
   byId('uphill').open=false;byId('uphill').hidden=true;
   for(const key of ['liftInspect','liftCatalog','liftCount'])text(key,'');
-  byId('notes').open=false;byId('widthNotes').hidden=true;text('widthList','');
+  byId('notes').open=false;clearWidthContext();byId('widthNotes').hidden=true;text('widthList','');
   byId('trailData').open=false;byId('trailData').hidden=true;
   for(const key of ['trailTitle','trailList','liftData','evidenceSources'])text(key,'');
   for(const key of ['values','columns','gaps','runCount','difficulty'])text(key,'');
@@ -487,7 +487,7 @@ byId('in').onclick=()=>magnify(1.4);
 byId('out').onclick=()=>magnify(1/1.4);
 byId('lifts').onclick=()=>{if (scene) {showLifts=!showLifts;catalog();}};
 byId('labels').onclick=()=>{labels=!labels;pressed('labels',labels);requestDraw(false);};
-byId('notes').ontoggle=()=>{if(scene&&byId('notes').open)showSources();};
+byId('notes').ontoggle=()=>{if(!byId('notes').open)clearWidthContext();else if(scene)showSources();};
 byId('query').oninput=()=>{if (scene) {catalog();fit(selected);}};
 for (const key of keys) key.onclick=()=>{
   if(!scene)return;
