@@ -49,6 +49,7 @@ function setupViewer(){
   dialog.onclose=()=>{
     fingers.clear();image.onload=image.onerror=null;image.removeAttribute('src');
     document.documentElement.classList.remove('locked');document.body.style.top='';
+    resize();
     (previous?.isConnected&&previous!==document.body?previous:link).focus({preventScroll:true});
     window.scrollTo(0,scroll);
   };

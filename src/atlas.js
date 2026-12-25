@@ -546,6 +546,6 @@ async function openRide(event){
 }
 let ratioLast;
 setupRuns();setupViewer();
-new ResizeObserver(()=>resize()).observe(frame);
+new ResizeObserver(()=>{if(!document.documentElement.classList.contains('locked'))resize();}).observe(frame);
 window.addEventListener('hashchange',()=>load());
 load();
