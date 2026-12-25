@@ -54,7 +54,17 @@ function checkAlignment(doc){
     const box=bounds(selector);
     check(Math.abs(box.left-grid.left)<1&&Math.abs(box.right-grid.right)<1,`${width} ${selector} 与参数表外沿不齐`);
   }
-  if(width>850)check(Math.abs(bounds('#viewport').left-grid.left)<1&&Math.abs(bounds('aside').right-grid.right)<1,`${width} 地图和索引越界`);
+  const viewport=bounds('#viewport');
+  if(width>850){
+    const index=bounds('aside'),map=bounds('.map');
+    check(Math.abs(viewport.left-grid.left)<1&&Math.abs(index.right-grid.right)<1,`${width} 地图和索引越界`);
+    check(Math.abs(index.bottom-map.bottom)<1&&Math.abs(index.top-map.top)<1,`${width} 索引未随地图调整`);
+    const bars=bounds('.sheet').height-viewport.height;
+    const previous=Math.max(652,Math.min(1200,doc.defaultView.innerHeight-68))-bars;
+    check(Math.abs(viewport.height/previous-.8)<.03,`${width} 地图可视高度比例错误`);
+    check(bounds('.tools').bottom<=bounds('#credit').top&&bounds('#scale').right<=bounds('#credit').left,`${width} 地图控件与署名重叠`);
+    check(Math.abs(bounds('#legend').top-viewport.bottom)<1&&Math.abs(bounds('#runs').top-index.bottom-1)<1,`${width} 图下存在空隙`);
+  }
 }
 function checkRuns(doc,data,assert){
   const rows=[...doc.querySelectorAll('#values tr')],index=[...doc.querySelectorAll('#catalog .row')];
@@ -425,6 +435,9 @@ async function cold(){
     check(canvasStats(doc.getElementById('surface')).colors>20 && canvasStats(doc.getElementById('ink')).count>20,wanted+' 空画布');
     if(slug==='wanlong')for(const width of [851,1440,1920,2560]){
       temp.width=width;checkAlignment(doc);
+    }
+    if(!doc.getElementById('advisory').hidden){
+      temp.width=851;temp.height=600;checkAlignment(doc);temp.height=844;
     }
     temp.width=320;await enhanced(doc);
     check(win.innerWidth===320&&[...doc.querySelectorAll('#values td small')].every(label=>label.scrollWidth<=label.clientWidth+1),wanted+' 320 像素宽度口径溢出');
