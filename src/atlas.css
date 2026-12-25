@@ -22,7 +22,7 @@ button{padding:0 12px;border:0;background:transparent;min-height:44px;font-weigh
 button:disabled{cursor:default;color:var(--muted);text-decoration:line-through}
 :where(button:active:not(:disabled)){background:var(--tint)}
 #resorts button:active{color:white;background:#244656}
-:focus-visible,#widthList p:focus,#liftInspect:focus{outline:3px solid var(--accent);outline-offset:-3px}
+:focus-visible,#widthList p:focus,#ref-satellite:focus,#liftInspect:focus{outline:3px solid var(--accent);outline-offset:-3px}
 header :focus-visible,#ink:focus-visible,#ride:focus-visible,.modes button[aria-pressed=true]:focus-visible{outline:2px solid white;outline-offset:-5px;box-shadow:inset 0 0 0 5px var(--ink)}
 input[type=search],select{min-width:0;min-height:44px;padding:0 12px;border:1px solid #8499a3;border-radius:4px;color:var(--ink);background:var(--paper);font-size:16px}
 input::placeholder{color:var(--muted);opacity:1}
@@ -151,10 +151,9 @@ tbody th button{display:flex;align-items:center;gap:10px;justify-content:space-b
 tbody th span{font-weight:650;overflow-wrap:anywhere}
 tbody th small{font-size:13px;color:var(--muted);white-space:nowrap;font-weight:400}
 tbody th i{margin-right:7px;width:9px;height:9px}
-td a{display:inline-block;font-size:14px;line-height:44px}
 td.na{color:var(--muted);font-size:13px;white-space:normal}
-.refLink{padding:0;width:100%;text-align:right}
-.refLink small{display:block;font-size:12px}
+.refLink{padding:0;width:100%;text-align:right;min-height:44px}
+td small{display:block;font-size:12px;color:var(--muted)}.refLink small{color:inherit}
 details{font-size:14px}
 summary{min-height:44px;padding-block:11px;cursor:pointer}
 #uphill,#notes,footer{padding-inline:var(--gutter);border-top:1px solid var(--rule)}
@@ -184,7 +183,7 @@ footer strong{color:var(--ink)}footer a{margin-left:auto}
 #notes p{max-width:44rem;font-size:15px;line-height:1.8;margin:8px 0;overflow-wrap:anywhere}
 #notes p[lang]{font-size:13px;color:var(--muted)}
 #widthList p{padding:12px 8px;border-bottom:1px solid var(--rule)}
-#widthList p:focus{background:var(--tint)}
+#widthList p:focus,#ref-satellite:focus{background:var(--tint)}
 #backToRun{display:block}
 .locked{overflow:hidden;overscroll-behavior:none;scrollbar-gutter:stable}
 .locked body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
@@ -209,7 +208,6 @@ footer strong{color:var(--ink)}footer a{margin-left:auto}
   header{gap:16px}nav{gap:10px}#resorts button{padding-inline:10px}
   #legend,.hints{column-gap:6px}#legend [data-count]::after{display:none}
   .mapnote{font-size:12px}.title{display:block}#totals{font-size:13px}
-  #method span{display:inline}
 }
 @media(max-width:1050px){
   #legend button{padding-inline:3px;font-size:13px}
@@ -245,11 +243,10 @@ footer strong{color:var(--ink)}footer a{margin-left:auto}
   .runhead input{grid-column:2/-1}.runhead select,.runhead input{width:100%}
   #method,.runfoot{font-size:13px}#method{margin-block:10px 12px}
   .scrollgrid{container-type:inline-size}
-  table{table-layout:fixed;width:calc(148% + 84px);font-size:14px}
-  table.hasRefs{width:calc(165% + 84px)}
+  #method span{display:inline}
+  table{table-layout:fixed;width:148%;font-size:14px}
   th,td{padding:0 3px}th:first-child{width:28vw;width:29cqw;min-width:0;padding-left:9px}
-  thead th:last-child{width:84px}
-  thead th,thead th:first-child{font-size:12px}
+  thead th,thead th:first-child{font-size:12px}td small{font-size:clamp(10px,3.1cqw,11px)}
   thead button{white-space:nowrap;position:relative;min-height:50px}thead small{display:block;margin-left:0;font-size:11px}
   thead button:after{position:absolute;bottom:4px;left:3px}thead th:first-child button:after{position:static}
   tbody th button{font-size:13px;line-height:1.4;padding:8px 0}tbody th small,td.na{font-size:11px}
