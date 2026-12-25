@@ -1,7 +1,7 @@
 'use strict';
 
 const finishedLines=new Map([
-  ['wanlong',{ids:[1353185032,771169386],label:'滑长龙道全程'}],
+  ['wanlong',{ids:[1353185032],label:'滑长龙道全程'}],
   ['xueruyi',{ids:[1313133090],label:'滑 A1'}],
   ['jikepulin',{ids:[1127891890],label:'滑望泉道'}],
   ['huaibei',{ids:[761204310],label:'滑 6 号道'}]

@@ -77,7 +77,7 @@ function navigate(link,persisted){
   });
 }
 async function roundTrip(slug,width,height){
-  const target={wanlong:771169386,huaibei:761204310,jikepulin:1127891890,xueruyi:1313133090}[slug];
+  const target={wanlong:1353185032,huaibei:761204310,jikepulin:1127891890,xueruyi:1313133090}[slug];
   const level={wanlong:'easy',huaibei:'advanced',jikepulin:'intermediate',xueruyi:'easy'}[slug];
   const opener=width===390?'rideHere':'ride';
   const win=await load('/chongli/#'+slug,width,height),doc=await arriveMap();

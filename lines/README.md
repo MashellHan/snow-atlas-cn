@@ -4,7 +4,7 @@
 
 |雪道|图集线位（OSM way）|模拟依据与限制|
 |---|---|---|
-|万龙 · 长龙道|[上段](https://www.openstreetmap.org/way/1353185032) → [下段](https://www.openstreetmap.org/way/771169386)|按公共端点衔接，进度使用模板的 4,160 米，8° 是整道资料值。[FREE滑雪](https://www.douyin.com/video/7707088534142373738) 00:03 的蓝影、林口、蓝白路牌，后段酒店为模拟。|
+|万龙 · 长龙道|[1353185032](https://www.openstreetmap.org/way/1353185032)、[771169386](https://www.openstreetmap.org/way/771169386)|全程沿用 W01 的 4,160 米，8° 是图列均坡，图未标雪季。[FREE滑雪](https://www.douyin.com/video/7707088534142373738) 00:03 的蓝影、林口、蓝白路牌，后段酒店为模拟。|
 |雪如意 · A1|[1313133090](https://www.openstreetmap.org/way/1313133090)|模型坡长 3,586 米，非导览图水平长 3,518 米；36 米为图列均宽。[豆哥周末去哪儿](https://www.douyin.com/video/7472040104194854179) 00:09 开阔坡面、03:04 褐山雪沟、05:58 索道站房。|
 |吉克普林 · 望泉道|[1127891890](https://www.openstreetmap.org/way/1127891890)|模型坡长 858 米，到静泉谷交点为止，不是山脚。[Tim老师爱滑雪](https://www.douyin.com/video/7722334396187120890) 00:08 雪脊、压雪纹和红边杆，片段未精确定位。|
 |北京怀北 · 6 号道|[761204310](https://www.openstreetmap.org/way/761204310)|[导览图](https://www.skimap.org/skimaps/view/15194)与三维线位核对山肩转折，模型坡长 846 米，止于 8 号道交点。[我不好吃a](https://www.bilibili.com/video/BV1yRfsBZEvF/) P1 00:06 白杆与红网、00:24 灌丛和雪面，P2 00:09 林缘。仅核实为该雪场，不宣称拍的是 6 号道。|

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const read=path=>readFileSync(path,'utf8');
@@ -7,7 +7,7 @@ const lineFor=runInNewContext(read('src/lines.js')+'\nlineFor');
 const link={removeAttribute(name){delete this[name]}};
 const location=new URL('https://local.invalid/ski/chongli/#huaibei');
 const show=runInNewContext(read('src/lines.js')+'\nshowLine',{byId:()=>link,location,URL});
-const expected={wanlong:[1353185032,771169386],xueruyi:[1313133090],jikepulin:[1127891890],huaibei:[761204310]};
+const expected={wanlong:[1353185032],xueruyi:[1313133090],jikepulin:[1127891890],huaibei:[761204310]};
 const {files}=JSON.parse(read('qa/roundtrip.json'));
 const targets=[];
 let runs=0,lifts=0;
@@ -35,6 +35,7 @@ for(const slug of Object.keys(files)){
   }
 }
 assert.deepEqual(targets.sort(),Object.values(expected).flat().sort());
+assert(!readdirSync('site/data').some(name=>/^ride\..*\.js$/.test(name)));
 location.pathname='/';
 show({label:'滑 A1',href:'../lines/xueruyi/#atlas'});
 assert.equal(link.href.href,'https://mxhan.com/ski/lines/xueruyi/#atlas');
