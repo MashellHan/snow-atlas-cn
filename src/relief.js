@@ -82,14 +82,19 @@ class Mountain {
     const ctx=this.context;
     ctx.save();ctx.scale(ratio,ratio);ctx.lineJoin='round';
     const {zoom,tiltSin}=camera;
+    const onTerrain=point=>{
+      const [xx,yy]=project(point);
+      return [xx+this.pad,yy+this.pad];
+    };
     const visibleAt=(xx,yy,altitude)=>{
       const col=Math.round(xx*ratio),row=Math.round(yy*ratio);
       return col>=0&&col<cols&&row>=0&&row<rows&&this.depth[row*cols+col]<=altitude+10;
     };
     if(tiltSin>.1){
       winterCrowns??=Array.from({length:12},(_,index)=>fir(index));
-      const shade=new Path2D(),trees=[],budget=cols/ratio<550?4400:11300;
+      const trees=[],budget=cols/ratio-2*this.pad<550?4400:11300;
       const density=Math.min(1,budget/this.groves.length*Math.max(1,zoom*this.step/7));
+      ctx.beginPath();
       for(const {index,seed,neighbors} of this.groves){
         if((seed&65535)>density*65535)continue;
         const xx=this.screenX[index]/ratio,yy=this.screenY[index]/ratio;
@@ -104,14 +109,14 @@ class Mountain {
           const left=xx+east*dx+south*sx,foot=yy+east*dy+south*sy;
           const metres=10+neighbors+(bits>>>16)%12;
           const span=clamp(zoom*metres*tiltSin*1.75,3.2,48);
-          shade.moveTo(left-span*.2,foot);shade.lineTo(left+metres*(dx+.6*sx),foot+metres*(dy+.6*sy));shade.lineTo(left+span*.2,foot);shade.closePath();
+          ctx.moveTo(left-span*.2,foot);ctx.lineTo(left+metres*(dx+.6*sx),foot+metres*(dy+.6*sy));ctx.lineTo(left+span*.2,foot);
           trees.push({left,foot,span,bits,index});
         }
       }
-      ctx.fillStyle='rgba(47,74,112,.29)';ctx.fill(shade);
+      ctx.fillStyle='rgba(47,74,112,.29)';ctx.fill();
       trees.sort((first,second)=>first.foot-second.foot);
       for(const {left,foot,span,bits,index} of trees){
-        ctx.globalAlpha=clamp(.68+this.light[index]*.24+foot*ratio/rows*.13,.55,1);
+        ctx.globalAlpha=clamp(.68+this.light[index]*.24+(foot-this.pad)/(rows/ratio-2*this.pad)*.13,.55,1);
         ctx.drawImage(winterCrowns[bits%12],left-span*.32,foot-span,span*.64,span);
       }
       ctx.globalAlpha=1;
@@ -119,7 +124,7 @@ class Mountain {
     for(const [index,layer] of this.features.entries()){
       ctx.strokeStyle=['#6998a6','#a39885','#756858'][index];ctx.lineWidth=index===1?clamp(zoom*5,.85,4):.8;
       for(const shape of layer){
-        const line=shape.map(project);
+        const line=shape.map(onTerrain);
         if(!line.some(([xx,yy],pos)=>visibleAt(xx,yy,shape[pos][2])))continue;
         const roof=index===2?clamp(zoom*7,1,8)*tiltSin:0;
         const path=new Path2D();line.forEach(([xx,yy],pos)=>pos?path.lineTo(xx,yy):path.moveTo(xx,yy));
@@ -132,16 +137,29 @@ class Mountain {
     }
     ctx.strokeStyle='#483f37';ctx.lineWidth=1.2;
     for(const point of this.towers){
-      const [xx,yy]=project(point),top=yy-tiltSin*clamp(zoom*14,6,25);
+      const [xx,yy]=onTerrain(point),top=yy-tiltSin*clamp(zoom*14,6,25);
       if(!visibleAt(xx,yy,point[2]))continue;
       ctx.beginPath();ctx.moveTo(xx,yy);ctx.lineTo(xx,top);ctx.moveTo(xx-3,top);ctx.lineTo(xx+3,top);ctx.stroke();
     }
     ctx.restore();
   }
 
+  covers(camera){
+    return Math.abs(camera.tx-this.anchorX)<=this.pad && Math.abs(camera.ty-this.anchorY)<=this.pad;
+  }
+
+  position(camera){
+    this.canvas.style.transform=`translate3d(${camera.tx-this.anchorX-this.pad}px,${camera.ty-this.anchorY-this.pad}px,0)`;
+  }
+
   render(camera, width, height, moving, showDetails) {
-    const ratio = Math.min(devicePixelRatio || 1, Math.sqrt((moving ? 350000 : 2450000)/(width*height)));
-    const cols = Math.max(1,Math.round(width*ratio)), rows = Math.max(1,Math.round(height*ratio));
+    this.anchorX=camera.tx;this.anchorY=camera.ty;
+    this.pad=Math.min(112,Math.floor(Math.min(width,height)*.28));
+    const across=width+2*this.pad,down=height+2*this.pad;
+    const budget = moving ? Math.min(245000,width*height)/(across*down) : 2450000/(width*height);
+    const ratio = Math.min(devicePixelRatio || 1, Math.sqrt(budget));
+    const cols = Math.max(1,Math.round(across*ratio)), rows = Math.max(1,Math.round(down*ratio));
+    this.canvas.style.width=across+'px';this.canvas.style.height=down+'px';
     if (this.canvas.width !== cols || this.canvas.height !== rows || !this.image) {
       this.canvas.width = cols;
       this.canvas.height = rows;
@@ -160,8 +178,8 @@ class Mountain {
       for (let col=0; col<side; col++) {
         const east = (col-(side-1)/2)*this.step;
         const index = row*side+col;
-        screenX[index] = tx*ratio+unit*(east*cosine-south*sine);
-        screenY[index] = ty*ratio+unit*((east*sine+south*cosine)*tiltCos-(heights[index]-this.origin[2])*tiltSin*1.25);
+        screenX[index] = (tx+this.pad)*ratio+unit*(east*cosine-south*sine);
+        screenY[index] = (ty+this.pad)*ratio+unit*((east*sine+south*cosine)*tiltCos-(heights[index]-this.origin[2])*tiltSin*1.25);
       }
     }
     const contourWidth = Math.max(.55, Math.min(2, .27/unit));
