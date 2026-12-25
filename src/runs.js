@@ -13,10 +13,9 @@ function widthFor(item,detail=scene.detail){
   if(ref.range==='具名分段')return {value:ref.width,label:ref.kind==='宽度'?'资料':ref.kind,ref};
   return {value:ref.width,label:ref.kind==='宽度'?'整道参考':'整道'+ref.kind,ref,wholeLength:ref.length};
 }
-function widthButton(item,{value,label,ref},profile=false,bar=''){
+function widthButton(item,{value,label,ref}){
   const target=ref?scene.detail.references.indexOf(ref):value==null?'missing':'satellite';
-  const number=value==null?'—':profile?`${value} 米`:`${ref?'':'≈'}${value}`;
-  const content=!profile&&label?`${value==null?'':number}${bar}<small>${esc(label)}</small>`:number;
+  const content=value==null?'—':`${value} 米`;
   const action=value==null?'查看缺值原因':'查看出处';
   return `<button class="refLink" data-ref="${target}" data-width-id="${item.id}" aria-controls="ref-${target}" aria-label="${esc(item.name)}，宽度${esc(label)}${value==null?'':` ${value} 米`}，${action}">${content}</button>`;
 }
@@ -102,8 +101,7 @@ function runRows(){
     if(item.guide&&guideFields[key])return detail?Number(guideFor(item)[guideFields[key]]):null;
     return ({slope:stats?.[0],peak:stats?.[2],high:item.points[0][2],low:item.points.at(-1)[2]})[key]??item[key];
   };
-  const maxima=Object.fromEntries(fields.slice(1).map(([key])=>[key,Math.max(...all.map(item=>value(item,key)??0))]));
-  maxima.high=maxima.low=Math.max(maxima.high,maxima.low);
+  const maxima=Object.fromEntries(['slope','width','angle','peak','delta'].map(key=>[key,Math.max(...all.map(item=>value(item,key)??0))]));
   if(ordering)runs.sort((first,second)=>{
     const left=value(first,ordering),right=value(second,ordering);
     if(left==null||right==null)return Number(left==null)-Number(right==null);
@@ -112,18 +110,22 @@ function runRows(){
   text('runCount',`${runs.length} / ${scene.count} 段`);
   byId('columns').innerHTML=fields.map(([key,title,unit])=>`<th scope="col" aria-sort="${ordering===key?direction===1?'ascending':'descending':'none'}"><button data-order="${key}">${title}${unit?`<small>${unit}</small>`:''}</button></th>`).join('');
   byId('values').innerHTML=runs.map(item=>{
-    const width=widths.get(item.id),{wholeLength}=width;
+    const width=widths.get(item.id);
     const values=fields.slice(1).map(([key])=>{
       const field=value(item,key);
       const bar=measure(field,maxima[key]);
-      if(item.guide&&guideFields[key]&&field!=null)return `<td>${field}${key==='slope'?'':'°'}${bar}<small>图列</small></td>`;
-      if(key==='slope'&&wholeLength)return `<td aria-label="图段 ${field} 米，整道 ${+wholeLength} 米">${field}${bar}<small>整道${+wholeLength}</small></td>`;
-      if(key==='width'&&detail)return `<td${!width.ref&&field==null?' class="na"':''}>${widthButton(item,width,false,bar)}</td>`;
+      if(key==='width'){
+        const number=field==null?'—':`${width.ref?'':'≈'}${field}`;
+        const scope=field==null?width.label||'暂无宽度':`${width.label} ${field} 米`;
+        return `<td class="widthCell${field==null?' na':''}" aria-label="${esc(scope)}">${number}${bar}</td>`;
+      }
       if(field==null){
         const why=!detail?(scene.failed?'未载入':'载入中'):key==='peak'?'不足90米':'未查到';
-        return `<td class="na" title="${why}">${why==='未查到'?'<span aria-label="未查到" role="img">—</span>':why}</td>`;
+        return `<td class="na" aria-label="${why}">${detail?'—':why}</td>`;
       }
-      return `<td>${field}${key==='angle'||key==='peak'?'°':''}${bar}</td>`;
+      const number=`${field}${key==='angle'||key==='peak'?'°':''}`;
+      const source=item.guide&&guideFields[key]?` aria-label="图列 ${number}"`:'';
+      return `<td${source}>${number}${bar}</td>`;
     }).join('');
     return `<tr data-route="${item.id}" ${item===selected?'aria-current="true"':''}><th scope="row"><button>${runName(item)}<small><i class="${item.level}"></i>${levels[item.level]}</small></button></th>${values}</tr>`;
   }).join('')||`<tr><td colspan="${fields.length}">没有符合条件的雪道段。<button id="resetRuns">清除筛选</button></td></tr>`;
@@ -178,7 +180,7 @@ function updateFacts(item){
   const guide=guideFor(item);
   const fields=[['坡面长',length,guide?'估算':''],['最大连续坡',peak,'90 米','°'],['宽度',width.value,width.label],['沿线最高',Math.max(...heights)],['沿线最低',Math.min(...heights)]];
   const rows=fields.map(([label,value,note,unit=' 米'])=>{
-    const display=label==='宽度'?widthButton(item,width,true):value==null?'—':value.toLocaleString('en-US')+unit;
+    const display=label==='宽度'?widthButton(item,width):value==null?'—':value.toLocaleString('en-US')+unit;
     return `<div><dt>${label}${note?`<small>${esc(note)}</small>`:''}</dt><dd>${display}</dd></div>`;
   });
   const source=guide?`<p>全景图（${esc(guide.date)}）：坡道长 ${+guide.length} 米，均坡 ${+guide.avg}°，最大坡 ${+guide.peak}°。图列最高海拔与剖面不符，剖面为估算。</p>`:'';
@@ -201,7 +203,7 @@ function showReference(ref,record){
     record.hidden=false;
   }
   byId('notes').open=true;showSources();
-  const back=document.createElement('button');back.id='backToRun';back.textContent=ref.dataset.entry?'返回资料':ref.closest('#facts')?'返回雪道详情':'返回参数表';
+  const back=document.createElement('button');back.id='backToRun';back.textContent=ref.dataset.entry?'返回资料':'返回雪道详情';
   back.onclick=()=>{
     const target=ref.isConnected?ref:byId('findRun');
     byId('notes').open=false;clearWidthContext();
@@ -221,10 +223,12 @@ function setupRuns(){
     direction=ordering===key?-direction:key==='name'?1:-1;ordering=key;runRows();
     byId('columns').querySelector(`[data-order="${key}"]`).focus({preventScroll:true});
   };
-  for(const panel of ['values','inspect'])byId(panel).onclick=event=>{
+  byId('inspect').onclick=event=>{
     const ref=event.target.closest('[data-ref]');
-    if(ref)return showReference(ref,byId('ref-'+ref.dataset.ref));
-    if(panel==='inspect')return;
+    if(ref)showReference(ref,byId('ref-'+ref.dataset.ref));
+  };
+  byId('values').onclick=event=>{
+    if(event.target.closest('.widthCell'))return;
     const row=event.target.closest('[data-route]');
     if(!row||!scene)return;
     select(routeById(Number(row.dataset.route)));
