@@ -282,7 +282,10 @@ async function test(frame) {
     }
     assert(clicked,'线位命中');hit++;
     get('reset').click();win.draw();
-    const send=(type,id,xx,yy,device='touch')=>canvas.dispatchEvent(new win.PointerEvent('pointer'+type,{pointerType:device,pointerId:id,clientX:rect.left+xx,clientY:rect.top+yy,bubbles:true}));
+    const send=(type,id,xx,yy,device='touch')=>{
+      const bounds=canvas.getBoundingClientRect();
+      canvas.dispatchEvent(new win.PointerEvent('pointer'+type,{pointerType:device,pointerId:id,clientX:bounds.left+xx,clientY:bounds.top+yy,bubbles:true}));
+    };
     canvas.setPointerCapture=()=>{};
     if(slug==='wanlong'){
       const whole=data.routes[0],query=get('query');
