@@ -21,8 +21,9 @@ window.addEventListener('unhandledrejection',event=>failures.push(String(event.r
 const next=async()=>{for(const frame of frames) frame.contentWindow.draw();};
 const note=value=>el('report').textContent+=value+'\n';
 function layout() {
-  const zoom=Math.max(.1,Math.floor(Math.min(1,(innerWidth-50)/(1440+390+320))*10)/10);
-  document.querySelector('main').style.zoom=zoom;
+  const main=document.querySelector('main');
+  main.style.transformOrigin='top left';
+  main.style.transform=`scale(${Math.min(1,(innerWidth-50)/(1440+390+320))})`;
 }
 layout();
 function check(truth,context) {if (!truth) throw Error(context);}
@@ -242,6 +243,20 @@ async function test(frame) {
       slider.dispatchEvent(new win.PointerEvent('pointerup'));await tick();
       assert(slider.value==='6500'&&canvasStats(canvas).hash!==fixed,'松手未换景');
       get('skiPlay').click();get('skiReset').click();await tick();assert(get('skiPlay').textContent==='播放','回正未暂停');
+      if(frame===el('mobile')){
+        const original=[frame.width,frame.height];
+        for(const [shortWidth,shortHeight] of [[320,480],[390,480],[480,320],[568,320]]){
+          frame.width=shortWidth;frame.height=shortHeight;await tick();await tick();
+          for(const radio of speeds){
+            const box=radio.getBoundingClientRect(),label=`${shortWidth}×${shortHeight} / ${radio.value}×`;
+            assert(box.left>=0&&box.right<=win.innerWidth&&box.top>=0&&box.bottom<=win.innerHeight&&box.width>=44&&box.height>=44,'速度越界 '+label);
+            const target=doc.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
+            assert(target===radio,'速度遮挡 '+label);
+            if(!radio.disabled){target.click();assert(radio.checked,'速度未切换 '+label);}
+          }
+        }
+        [frame.width,frame.height]=original;await tick();await tick();
+      }
     }
     slider.value=10000;slider.dispatchEvent(new win.Event('input'));
     await new Promise(resolve=>win.requestAnimationFrame(()=>win.requestAnimationFrame(resolve)));
@@ -336,6 +351,7 @@ el('start').onclick=async()=>{
   document.title='图集本地双端验收 / '+el('summary').textContent;
   const mobile=el('mobile');const preview=await openFrame('/site/#shixuechuan');preview.id='detail';preview.title='手机下半页';
   el('report').style.display='none';const main=document.querySelector('main');
+  main.style.transform='none';
   main.style.zoom=Math.min(1,(innerWidth-56)/2220,(innerHeight-75)/925);
   preview.style.position='absolute';preview.style.left='1854px';preview.style.top='0';
   main.style.position='relative';
@@ -350,7 +366,7 @@ el('start').onclick=async()=>{
 };
 el('view').onclick=()=>{
   const mobile=el('mobile');mobile.contentWindow.scrollTo(0,0);mobile.height=1650;
-  el('desktop').style.display='none';document.querySelector('main').style.zoom=Math.min(1,(innerHeight-95)/1650);
+  el('desktop').style.display='none';document.querySelector('main').style.transform='none';document.querySelector('main').style.zoom=Math.min(1,(innerHeight-95)/1650);
 };
 el('large').onclick=async()=>{
   const plates=el('plates');plates.hidden=!plates.hidden;document.querySelector('main').style.display=plates.hidden?'flex':'none';

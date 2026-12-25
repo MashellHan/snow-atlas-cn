@@ -46,7 +46,7 @@ html:has(#skiView[open]){overflow:hidden}
 @media(max-height:500px){
   #skiView .skybar{padding-top:max(2px,env(safe-area-inset-top));padding-bottom:2px}
   #skiView .controls{padding-bottom:max(3px,env(safe-area-inset-bottom))}
-  #skiView .transport{flex-wrap:nowrap;gap:0}#skiView .pace{flex:0 1 auto;margin-left:auto}#skiView .transport>button{flex:none;padding-inline:5px}
+  #skiView .transport{flex-wrap:wrap;gap:0}#skiView .pace{flex-basis:auto}#skiView .transport>button{flex-basis:auto;padding-inline:5px}
   #skiView small{padding-top:0;font-size:11px}#skiView .pace label{min-width:44px}
 }
 @media(forced-colors:active){#skiView .pace input:checked+span{outline:2px solid Highlight;outline-offset:-4px}}
