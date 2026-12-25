@@ -14,7 +14,27 @@ RUNS = {
                 '沿山肩滑到 8 号道交点 · 模型坡长 846 米', [10, 10, 11, 11, 12, 15, 19, 22]),
     'jikepulin': ('禾木吉克普林', '望泉道', 'Wangquan', [1127891890], 858,
                   '模型坡长 858 米 · 模型均坡 10.8°', [18, 16, 14, 14, 17, 19, 21, 25]),
+    'alpine': ('延庆国家高山', '海陀穿越', 'Haituo', [746140127], 7678,
+               '山顶至回村下段交点 · 模拟段 7,678 米', [8, 7, 4.8, 4.9, 5.1, 4.6, 5.4, 4.8, 5.6, 7, 9]),
 }
+
+
+def haituo_section(run, village, length):
+    points = run['points']
+    junction = village['points'][0]
+    if points.count(junction) != 1:
+        raise ValueError('Expected a single junction with lower Ski Out')
+    stop = points.index(junction) + 1
+    coords = np.array(points, dtype=float)
+    along = np.r_[0, np.linalg.norm(np.diff(coords[:, :2], axis=0), axis=1).cumsum()]
+    along *= run['length'] / along[-1]
+    steps = np.linspace(0, run['length'], int(np.ceil(run['length']/15))+1)
+    height = np.interp(steps, along, coords[:, 2])
+    slope = np.r_[0, np.hypot(np.diff(steps), np.diff(height)).cumsum()]
+    chain = np.interp(along[:stop], steps, slope)
+    if round(chain[-1]) != length or stop == len(points):
+        raise ValueError('Recheck Haituo section length and exit')
+    return points[:stop], chain
 
 
 def load(slug):
@@ -28,8 +48,12 @@ def load(slug):
         if points and points[-1] != segment[0]:
             raise ValueError('Disconnected geometry: ' + slug)
         points.extend(segment[1:] if points else segment)
+    haituo = slug == 'alpine'
+    if haituo:
+        points, chain = haituo_section(by_id[ids[0]], by_id[975941398], length)
+    else:
+        chain = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
     coordinates = np.array(points, dtype=float)
-    chain = np.r_[0, np.cumsum(np.linalg.norm(np.diff(coordinates, axis=0), axis=1))]
     chain *= length / chain[-1]
     nodes = {tuple(point): round(float(distance)) for distance, point in zip(chain, points)}
     joins = {}
@@ -46,10 +70,15 @@ def load(slug):
         kernel = np.exp(-.5 * (np.arange(-pad, pad+1) / sigma)**2)
         return np.convolve(np.pad(values, pad, mode='edge'), kernel / kernel.sum(), mode='valid')
 
-    heading = smooth(np.unwrap(np.arctan2(np.gradient(east), -np.gradient(south))), 42 if length > 1000 else 27)
+    if haituo:
+        east, south = smooth(east, 5), smooth(south, 5)
+    heading = smooth(np.unwrap(np.arctan2(np.gradient(east), -np.gradient(south))), 23 if haituo else 42 if length > 1000 else 27)
     grade = np.clip(smooth(-np.gradient(altitude), 28), .025, .32)
     grade *= (altitude[0] - altitude[-1]) / grade[:-1].sum()
-    half = np.interp(metre / length, [0, .09, .29, .46, .62, .78, .93, 1], widths)
+    if haituo:
+        half = np.interp(metre, [0, 28, 85, 425, 2222, 3602, 4323, 6150, 6842, 7491, length], widths)
+    else:
+        half = np.interp(metre / length, [0, .09, .29, .46, .62, .78, .93, 1], widths)
     size = data['size']
     tree = np.unpackbits(np.frombuffer(base64.b64decode(layers['wood']), dtype=np.uint8), bitorder='little')[:size**2]
     terrain = np.frombuffer(base64.b64decode(data['grid']), dtype='<u2').astype(float)

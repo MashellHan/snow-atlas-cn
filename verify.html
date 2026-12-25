@@ -168,7 +168,7 @@ async function test(frame) {
     const compact=width<=850;
     assert(get('totals').textContent.includes('线网估算海拔')&&get('totals').textContent.includes(data.bounds[1].toLocaleString('en-US')),'线网海拔');
     const jump=compact?get('jump'):get('toTable');
-    const finished={wanlong:[1353185032],xueruyi:[1313133090],jikepulin:[1127891890],huaibei:[761204310]}[slug]||[];
+    const finished={wanlong:[1353185032],xueruyi:[1313133090],jikepulin:[1127891890],huaibei:[761204310],alpine:[746140127]}[slug]||[];
     function checkLine(id){
       const link=get('ride'),detail=get('rideHere'),available=id==null?finished.length>0:finished.includes(id);
       assert(!get('skiView')&&!win.openRide,'旧漫游残留');
