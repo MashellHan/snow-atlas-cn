@@ -566,7 +566,7 @@ async function openRide(event){
   }finally{
     if(ticket===current){
       button.textContent='雪道漫游';button.disabled=!scene;
-      if(local){local.disabled=false;local.textContent=failed?'重试漫游':'漫游此段';}
+      if(local){local.disabled=false;local.textContent=failed?'重试漫游':selected?.guide?'漫游全程':'漫游此段';}
       if(failed)opener.focus({preventScroll:true});
     }
   }

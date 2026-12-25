@@ -435,6 +435,7 @@ async function test(frame) {
     assert(get('skiPlay').textContent==='重播'&&get('skiAltitude').textContent.includes(data.routes[0].points.at(-1)[2]),'终点海拔');
     const exited=new Promise(resolve=>ride.addEventListener('close',resolve,{once:true}));get('skiExit').click();await exited;
     assert(!get('skiView')&&doc.activeElement===opener&&get('inspect').querySelector('h3').textContent===data.routes[0].name,'漫游退出恢复');
+    if(slug==='wanlong')assert(get('rideHere').textContent==='漫游全程','长龙道漫游退出文案');
     assert(shifted(beforeRide,0,0),'漫游退出丢失地图平移');
     checks.push({slug,width,clientWidth,rows:rows.length,sheet:[image.naturalWidth,image.naturalHeight],terrain:stats.hash,overflow:doc.documentElement.scrollWidth-doc.documentElement.clientWidth});
     note(`${width} ${data.short} ${rows.length} 项 ✓`);
