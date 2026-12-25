@@ -99,7 +99,13 @@ for(const [slug,compressed] of Object.entries(files)){
     visible:routes,isLift:route=>route.level==='lift',levels:{},colors:{},keys:[],filter:'all',selected:null,related:String
   });
   view.widthNotes();view.runRows();
-  const widthCells=new Map([...byId('values').innerHTML.matchAll(/<tr data-route="(\d+)"[^>]*>(.*?)<\/tr>/g)].map(([,id,row])=>[Number(id),row.match(/<button class="refLink" .*?<\/button>/)[0]]));
+  const widthCells=new Map([...byId('values').innerHTML.matchAll(/<tr data-route="(\d+)"[^>]*>(.*?)<\/tr>/g)].map(([,id,row])=>{
+    const cells=row.match(/<td\b.*?<\/td>/g);
+    assert.equal(cells.length,7);
+    assert.doesNotMatch(cells.join(''),/<button|<a\b|<small|data-ref|tabindex|title=/);
+    assert.doesNotMatch(cells.slice(-2).join(''),/measure/);
+    return [Number(id),cells[1]];
+  }));
   assert.equal(widthCells.size,scene.count);
   if(slug==='songhuahu')assert.deepEqual([...widthCells.keys()].slice(-5),[18,19,25,47,48].map(index=>routes[index-1].id));
   assert.equal(byId('trailData').hidden,false);
@@ -206,7 +212,10 @@ for(const [slug,compressed] of Object.entries(files)){
     const destination=record[30]==='估算'?'satellite':reference?extra.references.indexOf(reference):'missing';
     const binding=`data-ref="${destination}" data-width-id="${route.id}" aria-controls="ref-${destination}"`;
     view.updateFacts(route);
-    assert(widthCells.get(route.id).includes(binding)&&byId('facts').innerHTML.includes(binding));
+    assert(byId('facts').innerHTML.includes(binding));
+    const shownWidth=record[29]?(record[30]==='估算'?'≈':'')+record[29]:'—';
+    assert.equal(widthCells.get(route.id).replace(/<[^>]*>/g,''),shownWidth);
+    assert(widthCells.get(route.id).includes('class="widthCell')&&widthCells.get(route.id).includes(record[30]));
     assert.equal(widthCells.get(route.id).includes('class="measure"'),!!record[29]);
     assert(byId('facts').innerHTML.includes(`>${record[29]?record[29]+' 米':'—'}</button>`));
     if(destination==='missing'||destination==='satellite'){

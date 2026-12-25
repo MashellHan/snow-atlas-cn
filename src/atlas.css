@@ -130,11 +130,14 @@ aside{border-left:1px solid var(--rule)}
 .row{width:100%;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;text-align:left;gap:8px;font-size:15px;padding:11px var(--pad);border-bottom:1px solid var(--rule);min-height:49px;overflow-wrap:anywhere}
 .row em{font-style:normal;font-weight:400;white-space:nowrap}
 #catalog em{min-width:60px;text-align:right}
-.measure{display:block;position:relative;height:2px;margin:1px 0 2px;pointer-events:none}
-.measure::before{content:"";position:absolute;right:0;height:100%;width:clamp(32px,4.5vw,76px);background:var(--accent);opacity:.7;transform:scaleX(var(--share));transform-origin:right}
-#catalog .measure::before{width:60px}
-td .refLink:has(.measure){text-decoration:none}
-td .refLink:has(.measure) small{text-decoration:underline;text-underline-offset:2px}
+.measure{display:block;pointer-events:none;margin-left:auto}
+.measure::before{content:"";display:block;height:100%;width:calc(100% * var(--share));border-radius:inherit}
+#catalog .measure{width:60px;height:2px;margin-block:1px 2px}
+#catalog .measure::before{margin-left:auto;background:var(--accent);opacity:.7}
+#values{--track-height:5px}
+td .measure{width:clamp(44px,6vw,104px);max-width:100%;height:var(--track-height);border-radius:5px;margin-top:4px;background:#f3f0e9}
+td .measure::before{background:#70a889}
+tr[data-route] td:not(:has(.measure)){padding-bottom:calc(4px + var(--track-height))}
 .row[aria-current]{background:var(--tint);font-weight:700}
 #catalog p{padding:var(--pad)}
 #runs{padding:36px var(--gutter) 20px}
@@ -158,6 +161,7 @@ th[aria-sort]:not([aria-sort=none]) small{color:inherit}
 th[aria-sort]:not([aria-sort=none]) button:focus-visible{outline-color:var(--signal)}
 th[aria-sort=ascending] button:after{content:' ↑'}th[aria-sort=descending] button:after{content:' ↓'}
 tbody tr[data-route]{cursor:pointer}
+td.widthCell{cursor:text}
 tbody tr[aria-current]>*{background:var(--tint)}
 tbody th button{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:9px 0;min-height:54px}
 tbody th span{font-weight:650;overflow-wrap:anywhere}
@@ -165,11 +169,9 @@ tbody th small{font-size:13px;color:var(--muted);white-space:nowrap;font-weight:
 tbody th i{margin-right:7px;width:9px;height:9px}
 td.na{color:var(--muted);font-size:13px;white-space:normal}
 .refLink{padding:0;width:100%;text-align:right;min-height:44px}
-td:has(.refLink),#facts dl>div:has(.refLink){position:relative}
-:is(td,#facts dl>div):has(.refLink) .refLink::after{content:"";position:absolute;inset:0}
-#facts dl>div:has(.refLink){padding-block:0}
+#facts dl>div:has(.refLink){position:relative;padding-block:0}
+#facts .refLink::after{content:"";position:absolute;inset:0}
 #facts .refLink{min-width:44px;font-weight:inherit}
-td small{display:block;font-size:12px;color:var(--muted)}.refLink small{color:inherit}
 details{font-size:14px}
 summary{min-height:44px;padding-block:11px;cursor:pointer}
 #uphill,#notes,footer{padding-inline:var(--gutter);border-top:1px solid var(--rule)}
@@ -219,8 +221,8 @@ footer strong{color:var(--ink)}footer a{margin-left:auto}
   #resorts button:hover,nav select:hover,#dismiss:hover{background:#244656;color:white}
   nav select:hover{border-color:white}
   #resorts [aria-selected=false]:hover::after{background:white;height:2px}
-  .row:not([aria-current]):hover,tbody tr[data-route]:not([aria-current]):hover>*,.tools button:not(:disabled):not([aria-pressed=true]):hover,.hints>button:hover,thead th[aria-sort=none]:hover{background:var(--neutral)}
-  #catalog .row:hover>span,tbody tr[data-route]:hover th span{text-decoration:underline;text-underline-offset:3px}
+  .row:not([aria-current]):hover,tbody tr[data-route]:not([aria-current]):has(>:not(.widthCell):hover)>*,.tools button:not(:disabled):not([aria-pressed=true]):hover,.hints>button:hover,thead th[aria-sort=none]:hover{background:var(--neutral)}
+  #catalog .row:hover>span,tbody tr[data-route]:has(>:not(.widthCell):hover) th span{text-decoration:underline;text-underline-offset:3px}
   #ride:hover,#rideHere:hover{background:#ffa26d}
   a:hover,.related:hover,.refLink:hover{text-decoration-thickness:2px}
 }
@@ -265,11 +267,12 @@ footer strong{color:var(--ink)}footer a{margin-left:auto}
   .runhead input{grid-column:2/-1}.runhead select,.runhead input{width:100%}
   #method,.runfoot{font-size:13px}#method{margin-block:10px 12px}
   .scrollgrid{container-type:inline-size}
-  td .measure::before{width:13cqw}
+  #values{--track-height:4px}
+  td .measure{width:13cqw}
   #method span{display:inline}
   table{table-layout:fixed;width:148%;font-size:14px}
   th,td{padding:0 3px}th:first-child{width:28vw;width:29cqw;min-width:0;padding-left:9px}
-  thead th,thead th:first-child{font-size:12px}td small{font-size:clamp(10px,3.1cqw,11px)}
+  thead th,thead th:first-child{font-size:12px}
   thead button{white-space:nowrap;position:relative;min-height:50px}thead small{display:block;margin-left:0;font-size:11px}
   thead button:after{position:absolute;bottom:4px;left:3px}thead th:first-child button:after{position:static}
   tbody th button{font-size:13px;line-height:1.4;padding:8px 0}tbody th small,td.na{font-size:11px}
