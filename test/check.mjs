@@ -73,6 +73,12 @@ assert.equal(runs.find(row=>row[19]==='alpine'&&row[2]==='岩石')[22],'38');
 let count=0,peaks=0,widths=0,forest=0,observations=0;
 assert.equal(digest('site/index.html'),htmlSHA);
 const page=read('site/index.html');
+const icons=[...page.matchAll(/<link rel="icon"[^>]*href="([^"]+)"/g)].map(match=>match[1]);
+assert.deepEqual(icons.map(name=>name.split('.').pop()),['png','svg']);
+for(const name of icons){
+  assert.match(name,/^[a-z0-9-]+\.(png|svg)$/);
+  assert.equal(digest('site/'+name),digest('assets/'+name));
+}
 assert.match(page,/<section id="runs"[^>]*>[\s\S]*?<tbody id="values"><\/tbody>[\s\S]*?<\/section>\s*<details id="uphill" hidden>[\s\S]*?id="liftInspect"[\s\S]*?id="liftCatalog"[\s\S]*?<\/details>[\s\S]*?<details id="notes">[\s\S]*?<\/details>\s*<\/main>/);
 assert.doesNotMatch(read('site/index.html'),/<script[^>]*src=|<link[^>]+stylesheet|<img[^>]+src="https?:/i);
 for(const [slug,compressed] of Object.entries(files)){
