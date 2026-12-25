@@ -11,6 +11,7 @@ const source=name=>readFileSync('src/'+name,'utf8');
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const packedSize=bytes=>brotliCompressSync(bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:4}}).length;
 const decode=runInNewContext(source('decode.js')+'\ndecode');
+const {widthFor,comparable}=runInNewContext(source('runs.js')+'\n({widthFor,comparable})');
 const encode=value=>{
   assert(Number.isSafeInteger(value)&&value>=-69&&value<=185,'Delta outside format 1');
   return String.fromCharCode(value+70);
@@ -78,12 +79,13 @@ for(const line of csvRows('widths').slice(1)){
     assert(entry&&entry.slug===slug&&entry.name===name&&entry.width===width&&entry.url===link);
     assert(ids.every(id=>entry.ids.includes(id)));
   }
-  rows.push({name,width:+width,kind,length,drop,ids,scope,source,link,season});
-  const comparable=ids.length===1&&!/差异|末端|另有/.test(scope);
+  const ref={name,width:+width,kind,length,drop,ids,scope,source,link,season};
+  rows.push(ref);
+  const aligned=comparable(ref);
   for(const id of ids){
     assert(!lookup.has(id));
     const citation=entry?source:source?'Skivista 转述 L'+source:'用户改编图（非官方）';
-    lookup.set(id,[slug,name,scope,comparable?width:'',comparable?kind:'',citation,season]);
+    lookup.set(id,[slug,name,scope,aligned?width:'',aligned?kind:'',citation,season]);
   }
 }
 function extend(name,head,fields){
@@ -111,7 +113,8 @@ for(const filename of readdirSync('assets/maps').filter(name=>name.endsWith('.js
     const heights=route.points.map(point=>point[2]);
     const ids=data.evidence.filter(row=>row.ids.includes(route.id)).map(row=>row.id);
     assert(!profiles.has(route.id));
-    profiles.set(route.id,[Math.max(...heights),Math.min(...heights),ids.join(' ')]);
+    const {value,label,wholeLength}=widthFor(route,data);
+    profiles.set(route.id,[Math.max(...heights),Math.min(...heights),ids.join(' '),value,label,wholeLength]);
   }
   const detail=Buffer.from(JSON.stringify(data));
   assert.equal(slug,data.slug);
@@ -124,7 +127,7 @@ for(const filename of readdirSync('assets/maps').filter(name=>name.endsWith('.js
   summary.push({slug,grid:original.size**2,runs:test.count,lifts:test.lifts,points:test.routes.reduce((sum,route)=>sum+route.points.length,0),originalBr:packedSize(raw),packedBr:packedSize(encoded)});
 }
 assert.deepEqual([...byResort.keys()].sort(),Object.keys(files).sort());
-extend('runs','关联资料道名（非本段宽度）,关联限制,可对照的资料道宽m（非本段）,资料口径,来源索引见widths.csv,资料雪季或日期,沿线最高估算海拔m,沿线最低估算海拔m,相关证据编号见evidence.csv（非等同）',row=>{
+extend('runs','关联资料道名（非本段宽度）,关联限制,可对照的资料道宽m（非本段）,资料口径,来源索引见widths.csv,资料雪季或日期,沿线最高估算海拔m,沿线最低估算海拔m,相关证据编号见evidence.csv（非等同）,页面宽度m,页面宽度口径,整道参考长度m（非本段）',row=>{
   const id=Number(row[14].split('/').pop()),record=lookup.get(id),profile=profiles.get(id);
   const count=counts.get(row[0])||[0,0,0];counts.set(row[0],count);
   if(record){assert.equal(record[0],row[19]);count[0]++;if(!row[5])count[1]++;}

@@ -29,7 +29,7 @@ function check(truth,context) {if (!truth) throw Error(context);}
 function enhanced(doc){
   return new Promise((resolve,reject)=>{
     const status=doc.getElementById('gaps');
-    const ready=()=>status.textContent.includes('段有雪带');
+    const ready=()=>status.textContent.includes('段有宽度数据');
     if(ready())return resolve();
     const timer=setTimeout(()=>{observer.disconnect();reject(Error('缺少地物 '+status.textContent));},6000);
     const observer=new MutationObserver(()=>{if(ready()){observer.disconnect();clearTimeout(timer);resolve();}});
@@ -97,9 +97,24 @@ async function test(frame) {
       assert(get('notes').open&&doc.activeElement.id===ref.getAttribute('aria-controls')&&doc.activeElement.textContent.includes('均宽 36 米')&&doc.activeElement.textContent.includes('用户提供'),'宽度索引');
       get('backToRun').click();assert(doc.activeElement===ref&&!get('notes').open,'返回原行');
     }
-    for(const key of ['slope','width','angle','peak','reference']){
+    assert(get('columns').cells.length===8&&get('columns').cells[2].textContent==='宽度（米）'&&!body.querySelector('a'),'单宽度列，无线位列');
+    assert([...body.rows].every(row=>row.cells.length===8&&!/图\s*\d/.test(row.querySelector('th small').textContent)),'难度不含内部图号');
+    assert([...body.querySelectorAll('td small')].every(label=>label.scrollWidth<=label.clientWidth+1),'长度或宽度口径溢出');
+    if(slug==='alpine'){
+      const estimate=body.querySelector('[data-ref="satellite"]');estimate.click();
+      assert(doc.activeElement.id==='ref-satellite'&&doc.activeElement.textContent.includes('Sentinel-2'),'估算来源');
+      get('backToRun').click();assert(doc.activeElement===estimate,'返回估宽行');
+      change(doc,'difficulty','easy');
+      const haituo=body.querySelector('[data-route="746140127"]'),lower=body.querySelector('[data-route="975941398"]');
+      assert(body.rows.length===8&&get('gaps').textContent.includes('2 / 8')&&body.querySelectorAll('td.na:nth-child(3)').length===6,'初级宽度缺口');
+      assert(haituo.cells[2].textContent==='9整道均宽'&&haituo.cells[1].textContent==='7814整道9600'&&lower.cells[2].textContent==='13均宽','初级整道与具名下段');
+      const ref=haituo.querySelector('[data-ref]');ref.click();
+      assert(doc.activeElement.textContent.includes('R029')&&doc.activeElement.textContent.includes('长 9600 米'),'整道来源');
+      get('backToRun').click();assert(doc.activeElement===ref&&body.rows.length===8,'保留初级筛选与焦点');
+      change(doc,'difficulty','all');
+    }
+    for(const key of ['slope','width','angle','peak']){
       const header=doc.querySelector(`[data-order="${key}"]`);
-      if(!header&&key==='reference')continue;
       const col=header.parentElement.cellIndex;
       const sort=()=>doc.querySelector(`[data-order="${key}"]`).click();
       for(const direction of [-1,1]){
