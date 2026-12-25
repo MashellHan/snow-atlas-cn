@@ -12,10 +12,61 @@ def encode(image, quality):
     return output.getvalue()
 
 
+def winter_slope(slug, layer, ridge, light, sharp, field):
+    ice = [120, 151, 190] + light[:, :, None]*[144, 110, 74]
+    if slug == 'jikepulin':
+        cover = np.clip(2.62 - sharp*.88 + ridge*.0015, 0, 1)
+        rock = [56, 64, 81] + light[:, :, None]*[73, 63, 53]
+        return rock + (ice-rock)*cover[:, :, None]
+
+    valley = slug == 'huaibei'
+    forest = slug == 'wanlong'
+    drainage = sum((np.roll(ridge, offset, 1) + np.roll(ridge, -offset, 1) - 2*ridge)/offset
+                   for offset in (6, 22, 60))
+    hollow = np.clip(drainage*.55, -1, 1)
+    wind = np.clip(field*.55 + (light-.5)*.42, -1, 1)
+    cover = (.08 if valley else .47 if forest else .27) + .85*hollow - .28*wind
+    cover += np.clip(ridge/120, 0, 1)*(.14 if valley else .48) - np.minimum(sharp*.16, .35)
+    snow = np.clip((cover-.13)*1.8, 0, 1)
+    rock = [49, 56, 66] + light[:, :, None]*([103, 84, 68] if valley else [89, 81, 72])
+    bare = rock + (ice-rock)*snow[:, :, None]
+
+    timber = np.clip((.93 if forest else .49 if valley else .19) - wind*.55 - hollow*.38, 0, 1)
+    timber *= np.clip(1.13 - ridge/(175 if valley else 110), 0, 1)
+    trees = np.clip(timber*1.16, 0, 1)*(.9 if forest else .68)
+    wood = ([26, 45, 52] if forest else [51, 54, 62]) + light[:, :, None]*[52, 47, 40]
+    wood += (snow*.35)[:, :, None]*(ice-wood)
+    return bare + (wood-bare)*trees[:, :, None]
+
+
+def tree_line(image, edge, layer, slug, haze, fog):
+    forest = slug == 'wanlong'
+    randomizer = np.random.default_rng(1726+layer)
+    width = image.shape[1]
+    count = (17000 if forest else 5700 if slug == 'huaibei' else 2100)*layer
+    cols = randomizer.integers(0, width, count)
+    skyline = edge.min(axis=0)
+    rows = skyline[cols]+randomizer.integers(0, 275, count)
+    belt = np.sin(cols*.016 + layer + rows*.029) + .55*np.sin(cols*.047-rows*.05)
+    keep = (belt > (-1 if forest else .14)) & (rows < image.shape[0])
+    rows, cols = rows[keep], cols[keep]
+    height = randomizer.integers(1, 2+layer*(3 if forest else 2), len(rows))
+    shade = np.array([30, 46, 51] if forest else [51, 53, 59])*(1-fog) + haze*fog
+    tint = shade + randomizer.uniform(-9, 24, (len(rows), 1))
+    for step in range(height.max(initial=0)):
+        active = height>step
+        row, col = rows[active]-step, cols[active]
+        image[row, col] = image[row, col]*.39 + tint[active]*.61
+        if forest and step%2==1:
+            fringe = (col+1)%width
+            image[row, fringe] = image[row, fringe]*.6 + tint[active]*.4
+
+
 def panorama(slug):
     alpine = slug == 'jikepulin'
     basin = slug == 'xueruyi'
-    randomizer = np.random.default_rng(398 if alpine else 915 if basin else 719)
+    valley = slug == 'huaibei'
+    randomizer = np.random.default_rng(761204310 if valley else 398 if alpine else 915 if basin else 719)
     width, height = 4096, 928
     pixels = width / (math.pi * 2)
     cols = np.arange(width)
@@ -29,7 +80,9 @@ def panorama(slug):
 
     altitude = .70 - rows/pixels
     zenith = np.array([16, 85, 160] if alpine else [19, 72, 139] if basin else [14, 92, 173])
-    haze = np.array([199, 219, 236] if alpine else [232, 222, 207] if basin else [199, 222, 241])
+    haze = np.array([199, 219, 236] if alpine else [192, 213, 235] if basin else [199, 222, 241])
+    if valley:
+        zenith, haze = np.array([45, 107, 164]), np.array([205, 222, 237])
     sky = zenith + np.exp(-4.9*np.maximum(0, altitude))[:, :, None]*(haze-zenith)
     mist = sum(noise(14*2**part, 23*2**part, (width, height)) * .57**part for part in range(5))
     clouds = np.clip((mist-1.05)*.092, 0, .29) * np.clip(altitude*3, 0, 1)
@@ -45,17 +98,16 @@ def panorama(slug):
         ridge = (field*amplitude + (150 if alpine else 49 if basin else 54) - layer*(47 if alpine else 25))
         ridge -= ((np.arange(depth)[:, None]-58)/depth)**2 * 815
         ridge += np.sin(cols*(2*math.pi/width)*(5+layer)+layer*1.7)*amplitude*.65
+        if valley:
+            bearing = cols/pixels - math.pi
+            ridge += (1-np.cos(2*(bearing+1.32)))*42 + 23*np.sin(9*bearing) - 12
         ridge -= np.maximum(0, 1 - np.arange(depth)[:, None]/32)*150
         ridge -= np.maximum(0, (np.arange(depth)[:, None]-248)/31)*230
         dy, dx = np.gradient(ridge)
         diffuse = np.clip((.52 - .67*dx - .064*dy)/np.sqrt(1 + dx*dx + (dy*.14)**2), 0, 1)
         sharp = np.abs(dx)+np.abs(dy)*.085
-        snow = np.clip((2.62 if alpine else .66 if basin else .46) - sharp*.88 + ridge*.0015, 0, 1)
-        rock = np.array([56, 64, 81] if alpine else [97, 78, 67] if basin else [59, 60, 63])
-        shade = rock + diffuse[:, :, None]*[73, 63, 53]
-        bright = [129, 156, 192] + diffuse[:, :, None]*[140, 108, 76]
-        color = shade + (bright-shade)*snow[:, :, None]
-        fog = (.68, .49, .29, .11)[layer] + (.085 if basin else 0)
+        color = winter_slope(slug, layer, ridge, diffuse, sharp, field)
+        fog = (.63, .43, .25, .085)[layer]
         color = color*(1-fog) + haze*fog
         edge = np.rint(.70*pixels-ridge).astype(int).clip(0, height-1)
         for line in range(depth-1):
@@ -64,7 +116,10 @@ def panorama(slug):
             image[start, cols] = color[line]
             for step in range(1, int(span.max())):
                 active = span > step
-                image[start[active]+step, cols[active]] = color[line, active]
+                blend = (step/span[active])[:, None]
+                image[start[active]+step, cols[active]] = color[line, active]*(1-blend) + color[line+1, active]*blend
+        if not alpine and layer:
+            tree_line(image, edge, layer, slug, haze, fog)
     return Image.fromarray(np.uint8(image.clip(0, 255)))
 
 

@@ -123,7 +123,7 @@ body.in-trip.paused::after{background:linear-gradient(95deg,var(--shadow),var(--
 <canvas id="world" aria-label="@@name@@第一视角模拟滑行。左右转弯，上下调速。"></canvas>
 <main>
   <header>
-    <a class="brand home" href="../index.html#@@slug@@" aria-label="返回三场选线">
+    <a class="brand home" href="../index.html#@@slug@@" aria-label="返回选线">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
       @@resort@@<span hidden id="trail">@@name@@</span>
     </a>
@@ -161,7 +161,7 @@ body.in-trip.paused::after{background:linear-gradient(95deg,var(--shadow),var(--
       @@links@@
       <p>@@story@@</p>
       <p>走向和高程参照图集平滑重建，路牌、宽窄、林木、建筑与灯位为布景。夜景不代表开放夜滑，不可导航。</p>
-      <a href="https://mxhan.com/ski/chongli/#@@slug@@">查看雪道图集</a><a href="@@film@@">@@author@@ · 实拍原作</a><a href="https://github.com/MashellHan/snow-atlas-cn/blob/main/SOURCES.md">地图数据与许可</a>
+      <a id="atlas" href="../../chongli/#@@slug@@">查看雪道图集</a><a href="@@film@@">@@author@@ · 实拍原作</a><a href="https://github.com/MashellHan/snow-atlas-cn/blob/main/SOURCES.md">地图数据与许可</a>
       <p class="credit">@@credit@@ © ESA WorldCover project 2021 · CC BY 4.0，重采样及掩膜。Contains modified Copernicus Sentinel data 2026.</p>
     </details>
   </section>
@@ -195,10 +195,25 @@ body.in-trip.paused::after{background:linear-gradient(95deg,var(--shadow),var(--
 <script>
 'use strict';
 const $=selector=>document.querySelector(selector);
+if(location.hash==='#atlas'){
+  const home=$('.home'),atlas=$('#atlas');
+  home.href=atlas.href;home.setAttribute('aria-label','返回雪道图集');
+  const current=window.navigation?.currentEntry;
+  const source=current&&window.navigation.entries()[current.index-1]?.url||document.referrer;
+  const previous=source&&new URL(source);
+  const target=new URL(atlas.href);
+  if(previous&&previous.origin===location.origin&&previous.pathname.replace(/index\.html$/,'')===target.pathname&&(!previous.hash||previous.hash===target.hash)&&history.length>1){
+    home.onclick=atlas.onclick=event=>{
+      if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();history.back();
+    };
+  }
+}
 const canvas=$('#world'),skyImage=$('#range'),treeImage=$('#grove');
 const {PI,cos,sin,atan,abs,min,max,floor,sqrt,pow,exp}=Math;
 const DEG=PI/180, total=Number($('#seek').max), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const resort='@@slug@@',alpine=resort==='jikepulin',basin=resort==='xueruyi',forestRun=resort==='wanlong';
+const dryValley=resort==='huaibei';
 const clamp=(x,l=0,h=1)=>max(l,min(h,x));
 const mix=(a,b,t)=>a+(b-a)*t, damp=(a,b,f,dt)=>mix(a,b,1-exp(-f*dt));
 function smooth(t){t=clamp(t);return t*t*(3-2*t)}
@@ -320,8 +335,8 @@ function paintEquipment(){
   text('@@latin@@',266,298,60,'#cce2ec');text('@@km@@ km',724,298,58,'#fffdf5');
   rect(256,384,768,176,'#ffc432');text('弯道慢行',380,478,123,'#212735');
   rect(256,560,768,176,'#007e73');text('@@name@@   ↑',374,654,116,'#f6ffff');
-  rect(256,736,768,156,'#22517d');text('滑雪大厅',394,817,106,'#f6ffff');
-  rect(256,892,768,132,'#164268');text(basin?'G1  索道':alpine?'静泉谷':'滑雪大厅',418,963,94,'#ffffff');
+  rect(256,736,768,156,'#22517d');text(dryValley?'并道慢行':'滑雪大厅',394,817,106,'#f6ffff');
+  rect(256,892,768,132,'#164268');text(basin?'G1  索道':alpine?'静泉谷':dryValley?'8 号道':'滑雪大厅',418,963,94,'#ffffff');
   const metal=g.createLinearGradient(0,0,256,0);
   for(const [at,c] of [[0,'#0b151e'],[.025,'#c1cdd3'],[.055,'#263340'],[.19,'#455362'],[.52,'#222c34'],[.94,'#172531'],[.975,'#b1bfcd'],[1,'#18262f']])metal.addColorStop(at,c);
   rect(0,384,256,640,metal);
@@ -493,9 +508,9 @@ function plants(batch,q,side,layer,id){
   if(!density||hash(id+1)>density*gap||q.s>total-104||forestRun&&side>0&&q.s>total-800)return;
   const dx=side*(q.span+2.45+layer*6.1+hash(id+2)*5.7);
   const winter=cos(q.s*.018+side*1.06)-.19*layer;
-  const evergreen=hash(id+3)<clamp((basin?.23:.44)+.29*winter,.14,.72);
+  const evergreen=hash(id+3)<(dryValley?.045:clamp((basin?.23:.44)+.29*winter,.14,.72));
   const tile=evergreen?floor(hash(id+4)*8):8+floor(hash(id+4)*3.55);
-  const h=(basin?.59:1)*(6.9+hash(id+5)*10.2)*(1-.29*max(open,0))*(.99+.17*sin(q.s*.031+.46*side));
+  const h=(dryValley?.39:basin?.59:1)*(6.9+hash(id+5)*10.2)*(1-.29*max(open,0))*(.99+.17*sin(q.s*.031+.46*side));
   batch.vertex(point(q,dx,-.37),h*(.42+hash(id+6)*.27),h,tile,.81+.32*hash(id+7),hash(id+8)>.65?-1:1,1);
 }
 function vegetation(batch,lo,hi){
@@ -509,7 +524,7 @@ function vegetation(batch,lo,hi){
       if(s%3===1)plants(batch,q,side,3,id+30);
       if(s%4===2)plants(batch,q,side,5,id+40);
       if(s%5===0)plants(batch,q,side,7,id+50);
-      if(!alpine&&hash(id+60)>(basin?.88:.42)&&s<total-165){
+      if(!alpine&&hash(id+60)>(dryValley?.13:basin?.88:.42)&&s<total-165){
         const tile=12+floor(hash(id+61)*4),h=(.41+hash(id+62)*1.3)*(tile>13?.44:1);
         batch.vertex(point(q,side*(q.span+1+hash(id+63)*5),-.13),h*1.58,h,tile,.75+hash(id+64)*.39,1,tile>13?.29:.49);
       }
@@ -540,7 +555,7 @@ function sign(mesh,q,side,entrance,warn){
 }
 const lampSpacing=30;
 function fixture(q){
-  const side=(q.drop<0?-1:1)*((q.s-15)%90===0?-1:1);
+  const side=dryValley?-1:(q.drop<0?-1:1)*((q.s-15)%90===0?-1:1);
   const p=point(q,side*(q.span+.57),-.22),R=rightOf(q.yaw),elbow=plus(p,UP,5.1);
   const head=plus(plus(elbow,R,-2.65*side),UP,2.15);
   const bulb=plus(plus(head,UP,.17),forwardOf(q.yaw),-.19);
@@ -553,8 +568,8 @@ function lamp(mesh,q,lights){
     lights.push(...bulb,side>0?.18:.72,...aim,clamp(q.span/11,.88,2.65));
   }
   mesh.block(p,q.yaw,.48,2.04,.48,0xc52c59);
-  mesh.rod(p,elbow,.099,0x6f818a,.075);
-  mesh.rod(elbow,head,.075,0x94a1a5,.055);
+  mesh.rod(p,elbow,.099,dryValley?0xecece7:0x6f818a,.075);
+  mesh.rod(elbow,head,.075,dryValley?0xf5f4ed:0x94a1a5,.055);
   mesh.rod(plus(elbow,UP,-1.56),plus(head,R,1.12*side),.035,0x687a83);
   mesh.block(head,q.yaw,1.21,.36,.25,0x414e56);
   for(let k=-1;k<2;k++){
@@ -643,6 +658,13 @@ function landmarks(mesh,lo,hi){
     for(const [metre,offset,width,depth,floors] of [[3415,40,16,38,6],[3690,43,21,51,9],[3805,51,16,47,7],[4005,52,21,62,6],[4236,0,68,20,5]]){
       if(hi>metre-60&&lo<metre+60)hotel(mesh,metre,offset,width,depth,floors,metre>total);
     }
+  }else if(dryValley){
+    for(const [metre,side] of [[675,1],[749,-1],[838,1]]){
+      if(metre<lo||metre>hi)continue;
+      const bend=route(metre),post=point(bend,side*(bend.span+.8),-.24);
+      mesh.rod(post,plus(post,UP,3.32),.082,0x576976);
+      signBoard(mesh,plus(post,UP,2.79),bend.yaw,3.4,.72,metre===838?[258,894,1022,1022]:[258,738,1022,890]);
+    }
   }else if(basin&&hi>total-180){
     const end=route(total+44),angle=end.yaw,station=point(end,1,-1.7);
     mesh.block(station,angle,33,11.6,21,0xb47a36,4);
@@ -669,7 +691,7 @@ function structures(mesh,net,lights,lo,hi){
     const q=route(s),side=q.drop<0?-1:1;
     if(fenced(s)){
       barrier(mesh,net,s,side);
-      if(basin?s<310||s>1350&&s<1880:forestRun&&(s<60||s>=2330&&s<2460||s>=3710&&s<3995))barrier(mesh,net,s,-side);
+      if(dryValley?s<680:basin?s<310||s>1350&&s<1880:forestRun&&(s<60||s>=2330&&s<2460||s>=3710&&s<3995))barrier(mesh,net,s,-side);
     }
     if(state.night?(s-15)%lampSpacing===0:!alpine&&s%90===45&&s<total-120)lamp(mesh,q,lights);
     if(s===entranceAt||s>100&&s%295===0&&s<total-115)sign(mesh,q,s===entranceAt?-1:side,s===entranceAt,s%590===0);
@@ -938,7 +960,7 @@ void main(){
   float relief=(bump+grain+broken*(.29+wear))*(.56+.53*lit);
   float ice=smoothstep(.92,1.,flecks.g)*lit;
   snow+=relief+ice*.18;
-  float scrape=smoothstep(1.,4.,data.z)*smoothstep(.52,.80,drift.x+.32*(lumps.x-.5)+.14*shoulder);
+  float scrape=smoothstep(1.,4.,data.z)*smoothstep(${dryValley?'.31,.58':'.52,.80'},drift.x+.32*(lumps.x-.5)+.14*shoulder);
   vec3 soil=mix(vec3(.20,.218,.248),vec3(.46,.36,.28),lit)+grain*2.;
   snow=mix(snow,night?soil*(vec3(.21,.33,.49)+spill*.36):soil,scrape);
   snow*=1.-.12*shoulder;
