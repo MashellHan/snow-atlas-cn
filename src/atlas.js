@@ -57,7 +57,10 @@ const fmt = meters => meters.toLocaleString('en-US')+' m';
 const shortName = item => item.name.replace('未命名雪道','未命名').split('（')[0].split('/')[0];
 const camera = {flat:false,rotate:false,yaw:0,tilt:47,zoom:1,tx:0,ty:0};
 const cache = new Map(), touches = new Map();
-let scene, ground, selected, visible=[], filter='all', showLifts=true, labels=true;
+const liftKey='snow-atlas:showLifts';
+let liftPreference=false;
+try{liftPreference=localStorage.getItem(liftKey)==='true';}catch{}
+let scene, ground, selected, visible=[], filter='all', showLifts=liftPreference, labels=true;
 let width=0, height=0, ticket=0, scheduled=0, finishTimer, moveQuality=false, dirty=true, gesture, labelsOnMap=[];
 
 function project(point) {
@@ -121,7 +124,7 @@ function draw() {
   scheduled=0;
   if (!scene || !width || !height) return;
   orientation();
-  if (dirty) ground.render(camera,width,height,moveQuality,detailsOn);
+  if (dirty) ground.render(camera,width,height,moveQuality,detailsOn,showLifts);
   ground.position(camera);
   dirty=false;
   pen.clearRect(0,0,width,height);pen.lineJoin='round';pen.lineCap='round';
@@ -284,16 +287,21 @@ function liftRows(){
   byId('liftCatalog').innerHTML=lifts.map(routeButton).join('')||'<p>没有匹配的设施。</p>';
 }
 
-function catalog() {
+function filterRoutes(){
   const query=byId('query').value.trim().toLowerCase();
   visible=scene.routes.filter(item=>isLift(item)?showLifts:(filter==='all'||group(item)===filter)&&matchesRoute(item,query));
+  pressed('lifts',showLifts);
+}
+
+function catalog() {
+  filterRoutes();
   if (selected && !visible.includes(selected)) {selected=null;fit();}
   for (const key of keys) {
     key.setAttribute('aria-pressed',String(key.dataset.key===filter));
     const count=key.dataset.key==='all'?scene.count:scene.routes.filter(item=>group(item)===key.dataset.key).length;
     key.hidden=!count;key.dataset.count=count;
   }
-  pressed('lifts',showLifts);pressed('labels',labels);
+  pressed('labels',labels);
   const runs=listedRuns();
   const longest=Math.max(...scene.routes.slice(0,scene.count).map(item=>item.length));
   text('results',`${runs.length} 段`);
@@ -302,11 +310,16 @@ function catalog() {
   liftRows();runRows();inspect();requestDraw(false);
 }
 
+function setLifts(enabled){
+  if(showLifts===enabled)return;
+  showLifts=enabled;labelsOnMap=[];requestDraw();
+}
+
 function clearFilters(restore=false) {
   const saved=history.state?.skiFilter;
   filter=restore&&saved?.slug===scene.slug&&keys.some(key=>key.dataset.key===saved.level)?saved.level:'all';
   if(!restore&&saved)history.replaceState({...history.state,skiFilter:null},'');
-  showLifts=true;byId('query').value='';byId('findLift').value='';selected=null;
+  setLifts(liftPreference);byId('query').value='';byId('findLift').value='';selected=null;
   byId('uphill').open=false;
 }
 
@@ -314,7 +327,7 @@ function select(item) {
   if (!scene) return;
   const lift=item&&isLift(item);
   if(lift){
-    if(!showLifts){showLifts=true;catalog();}
+    if(!showLifts){setLifts(true);filterRoutes();}
     if(!byId('liftCatalog').querySelector(`[data-route="${item.id}"]`)){byId('findLift').value='';liftRows();}
     byId('uphill').open=true;
   }
@@ -425,6 +438,9 @@ async function load(original=false) {
     clearFilters(true);resize(false);mode(camera.flat);catalog();byId('catalog').scrollTop=0;
     byId('status').hidden=true;
     byId('ride').disabled=false;
+    const liftId=new URLSearchParams(location.search).get('lift');
+    const linked=hash===slug&&liftId&&scene.routes.find(item=>isLift(item)&&String(item.id)===liftId);
+    if(linked)select(linked);
     const target=scene;
     let queued=true;
     const enhance=()=>{if(queued&&current===ticket)loadDetails(target);queued=false;};
@@ -511,7 +527,16 @@ byId('drag').onclick=()=>{cancelGesture();camera.rotate=!camera.rotate;pressed('
 byId('north').onclick=()=>{cancelGesture();camera.yaw=0;fit(selected);};
 byId('in').onclick=()=>magnify(1.4);
 byId('out').onclick=()=>magnify(1/1.4);
-byId('lifts').onclick=()=>{if (scene) {showLifts=!showLifts;catalog();}};
+byId('lifts').onclick=()=>{
+  if(!scene||!scene.lifts)return;
+  liftPreference=!showLifts;
+  try{localStorage.setItem(liftKey,String(liftPreference));}catch{}
+  const url=new URL(location.href);
+  if(url.searchParams.has('lift')){
+    url.searchParams.delete('lift');history.replaceState(history.state,'',url);
+  }
+  setLifts(liftPreference);catalog();
+};
 byId('labels').onclick=()=>{labels=!labels;pressed('labels',labels);requestDraw(false);};
 byId('notes').ontoggle=()=>{if(!byId('notes').open)clearWidthContext();else if(scene)showSources();};
 byId('query').oninput=()=>{if (scene) {catalog();fit(selected);}};
