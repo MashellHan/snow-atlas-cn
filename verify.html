@@ -145,7 +145,14 @@ async function test(frame) {
     const compact=width<=850;
     assert(get('totals').textContent.includes('线网估算海拔')&&get('totals').textContent.includes(data.bounds[1].toLocaleString('en-US')),'线网海拔');
     const jump=compact?get('jump'):get('toTable');
-    assert(jump.offsetHeight>=44&&get('ride').offsetHeight>=44,'首屏快捷操作');jump.click();
+    const finished={wanlong:[1353185032],xueruyi:[1313133090],jikepulin:[1127891890],huaibei:[761204310]}[slug]||[];
+    function checkLine(id){
+      const link=get('ride'),detail=get('rideHere'),available=id==null?finished.length>0:finished.includes(id);
+      assert(!get('skiView')&&!win.openRide,'旧漫游残留');
+      assert(available?link.offsetHeight>=44&&link.href===`https://mxhan.com/ski/lines/${slug}/#atlas`&&link.textContent.trim():link.hidden&&!link.hasAttribute('href')&&!link.offsetHeight,'首屏线路 '+id);
+      assert(available&&id!=null?detail?.href===link.href&&detail.textContent===link.textContent&&detail.offsetHeight>=44:!detail,'详情线路 '+id);
+    }
+    checkLine();assert(jump.offsetHeight>=44,'首屏快捷操作');jump.click();
     assert(doc.activeElement===get(compact?'findRun':'difficulty'),'查找焦点');
     body.rows[0].querySelector('button').click();
     assert(doc.activeElement===get(compact?'inspect':'ink'),'选道焦点');
@@ -221,7 +228,7 @@ async function test(frame) {
     const search=get('findRun');search.value=firstName;search.dispatchEvent(new win.Event('input'));assert([...body.rows].some(row=>row.innerText.includes(firstName)),'表格搜索');
     search.value='';search.dispatchEvent(new win.Event('input'));
     const menu=get('difficulty');menu.selectedIndex=1;menu.dispatchEvent(new win.Event('change'));assert(body.rows.length>0&&body.rows.length<=data.count,'表格筛选');get('reset').click();
-    for(const row of body.rows){row.querySelector('button').click();assert(get('inspect').querySelector('h3').textContent===row.querySelector('span').textContent&&row.getAttribute('aria-current')==='true'&&get('facts').textContent.includes('坡面长'),'逐行联动');}
+    for(const row of body.rows){row.querySelector('button').click();checkLine(Number(row.dataset.route));assert(get('inspect').querySelector('h3').textContent===row.querySelector('span').textContent&&row.getAttribute('aria-current')==='true'&&get('facts').textContent.includes('坡面长'),'逐行联动');}
     get('ink').dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowRight'}));
     win.draw();const selection=get('inspect').querySelector('h3').textContent,anchor=win.project(data.routes[0].points[0]);
     const sheet=get('sheet'),dialog=get('viewer'),stage=get('stage'),plate=get('plate');
@@ -249,7 +256,8 @@ async function test(frame) {
     for(const row of rows){
       row.click();const route=data.routes.find(item=>item.id===Number(row.dataset.route));
       const panel=route.level==='lift'?liftPanel:get('inspect');
-      assert(!doc.querySelector('.inspection a')&&![panel,liftPanel].some(section=>/不代表可通行|线位记录|地表模型估算/.test(section.textContent)),'单道或设施重复说明');
+      checkLine(route.id);
+      assert(!doc.querySelector('.inspection a:not(#rideHere)')&&![panel,liftPanel].some(section=>/不代表可通行|线位记录|地表模型估算/.test(section.textContent)),'单道或设施重复说明');
       if(route.level==='lift')assert(uphill.open&&!get('inspect').querySelector('.profile')&&doc.activeElement===liftPanel,'设施详情位置');
       else{
         const terms=[...get('facts').querySelectorAll('dt')].map(term=>term.firstChild.textContent);
@@ -295,8 +303,10 @@ async function test(frame) {
       for(const name of ['1 长龙道〔1〕','1 长龙道〔2〕','1号长龙道','#1','#2','771169386','1353185032']){
         query.value=name;query.dispatchEvent(new win.Event('input'));
         assert(body.rows.length===1&&body.rows[0].dataset.route===String(whole.id),'长龙道旧选择 '+name);
+        checkLine();
       }
       change(doc,'difficulty','intermediate');assert(!body.querySelector('[data-route]'),'长龙道不属中级');
+      assert(get('ride').hidden&&!doc.querySelector('#ride[href],#rideHere'),'空筛选不显示滑行入口');
       change(doc,'difficulty','easy');
       const row=body.rows[0];
       assert(row.cells[1].textContent==='4160图列'&&row.cells[3].textContent==='8°图列'&&row.cells[4].textContent==='12°图列','全景图整道资料');
@@ -306,6 +316,7 @@ async function test(frame) {
         assert(spot,'长龙道地图可点');send('down',12,...spot);send('up',12,...spot);win.draw();
         const panel=get('inspect');
         assert(body.querySelector('[aria-current]')?.dataset.route===String(whole.id)&&panel.querySelector('polyline').points.length===328,'整道选中和剖面');
+        checkLine(whole.id);
         assert(!panel.textContent.includes('同道另段')&&panel.textContent.includes('图未标雪季')&&panel.textContent.includes('3,992 米'),'长龙道资料与估算分列');
       }
       get('reset').click();win.draw();
@@ -379,70 +390,12 @@ async function test(frame) {
       assert(body.rows.length===2&&search.value==='连接道'&&get('difficulty').value==='intermediate','雪道筛选和搜索丢失');get('reset').click();
     }
     const query=get('query');query.value=data.routes[0].name;query.dispatchEvent(new win.Event('input'));assert(doc.querySelector('.row')?.dataset.route===String(data.routes[0].id),'检索');
-    query.value='不可能命中的测试';query.dispatchEvent(new win.Event('input'));assert(!!get('clear'),'空结果');get('clear').click();
+    query.value='不可能命中的测试';query.dispatchEvent(new win.Event('input'));assert(!!get('clear')&&get('ride').hidden&&!get('ride').hasAttribute('href')&&!get('rideHere'),'空结果');get('clear').click();checkLine();
     const toggled=new Promise(resolve=>get('notes').addEventListener('toggle',resolve,{once:true}));
     get('notes').querySelector('summary').click();await toggled;
     assert(get('notes').open && get('sources').textContent.includes(data.name),'出处');
     assert(get('sources').querySelector('[download]').href.endsWith('/maps/'+slug+'.json')&&get('notes').textContent.includes('ODbL 1.0'),'数据授权');
     assert(get('notes').scrollWidth<=get('notes').clientWidth+1,'页尾出处');
-    get('catalog').querySelector(`[data-route="${data.routes[0].id}"]`).click();
-    canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowRight'}));
-    const beforeRide=anchors(),opener=get(compact?'rideHere':'ride');opener.focus({preventScroll:true});opener.click();
-    await new Promise((resolve,reject)=>{
-      const timeout=setTimeout(()=>reject(Error(slug+' 沉浸加载失败')),6000);
-      const observer=new MutationObserver(()=>{
-        if(get('skiView')?.dataset.eye){clearTimeout(timeout);observer.disconnect();resolve();}
-      });
-      observer.observe(doc.body,{subtree:true,childList:true,attributes:true});
-    });
-    const ride=get('skiView'),slider=get('skiSeek');
-    assert(ride.open&&ride.scrollWidth<=ride.clientWidth+1&&ride.scrollHeight<=ride.clientHeight+1,'沉浸溢出');
-    assert(get('skiRoute').options.length===data.count&&get('skiRoute').value===String(data.routes[0].id),'沉浸串场');
-    assert(get('skiPlay').textContent==='播放'&&canvasStats(ride.querySelector('canvas')).colors>20,'沉浸首帧');
-    if(slug==='wanlong'){
-      const tick=()=>new Promise(resolve=>win.requestAnimationFrame(resolve));
-      const canvas=ride.querySelector('canvas'),initial=canvasStats(canvas).hash;
-      const speeds=[...ride.querySelectorAll('input[name="skiPace"]')];
-      assert(speeds.length===4&&speeds[1].checked&&speeds.every(radio=>radio.offsetWidth>=44&&radio.offsetHeight>=44),'速度选择');
-      const fill=option=>win.getComputedStyle(option.nextElementSibling).backgroundColor;
-      assert(fill(speeds[0])!==fill(speeds[1]),'速度选中态不可辨识');
-      speeds[0].click();await tick();assert(speeds[0].checked&&get('skiPlay').textContent==='播放','选速后自动播放');
-      await tick();assert(slider.value==='0'&&canvasStats(canvas).hash===initial,'未经操作移动');
-      get('skiNext').click();await tick();assert(get('skiDistance').textContent.startsWith('30 /'),'定点前移');
-      get('skiBack').click();await tick();assert(slider.value==='0','定点退回');
-      get('skiPlay').click();
-      speeds[1].click();assert(speeds[1].checked&&get('skiPlay').textContent==='暂停','切速中断播放');
-      for(let index=0;index<45;index++)await tick();
-      assert(get('skiPlay').textContent==='暂停'&&ride.dataset.eye&&canvasStats(canvas).hash!==initial,'播放未推进');
-      get('skiPlay').click();const stopped=slider.value;await tick();await tick();
-      assert(slider.value===stopped&&get('skiPlay').textContent==='播放','暂停漂移');
-      slider.dispatchEvent(new win.PointerEvent('pointerdown'));slider.value=6500;slider.dispatchEvent(new win.Event('input'));
-      const fixed=canvasStats(canvas).hash;await tick();assert(canvasStats(canvas).hash===fixed,'拖动中画面突跳');
-      slider.dispatchEvent(new win.PointerEvent('pointerup'));await tick();
-      assert(slider.value==='6500'&&canvasStats(canvas).hash!==fixed,'松手未换景');
-      get('skiPlay').click();get('skiReset').click();await tick();assert(get('skiPlay').textContent==='播放','回正未暂停');
-      if(frame===el('mobile')){
-        const original=[frame.width,frame.height];
-        for(const [shortWidth,shortHeight] of [[320,480],[390,480],[480,320],[568,320]]){
-          frame.width=shortWidth;frame.height=shortHeight;await tick();await tick();
-          for(const radio of speeds){
-            const box=radio.getBoundingClientRect(),label=`${shortWidth}×${shortHeight} / ${radio.value}×`;
-            assert(box.left>=0&&box.right<=win.innerWidth&&box.top>=0&&box.bottom<=win.innerHeight&&box.width>=44&&box.height>=44,'速度越界 '+label);
-            const target=doc.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
-            assert(target===radio,'速度遮挡 '+label);
-            if(!radio.disabled){target.click();assert(radio.checked,'速度未切换 '+label);}
-          }
-        }
-        [frame.width,frame.height]=original;await tick();await tick();
-      }
-    }
-    slider.value=10000;slider.dispatchEvent(new win.Event('input'));
-    await new Promise(resolve=>win.requestAnimationFrame(()=>win.requestAnimationFrame(resolve)));
-    assert(get('skiPlay').textContent==='重播'&&get('skiAltitude').textContent.includes(data.routes[0].points.at(-1)[2]),'终点海拔');
-    const exited=new Promise(resolve=>ride.addEventListener('close',resolve,{once:true}));get('skiExit').click();await exited;
-    assert(!get('skiView')&&doc.activeElement===opener&&get('inspect').querySelector('h3').textContent===data.routes[0].name,'漫游退出恢复');
-    if(slug==='wanlong')assert(get('rideHere').textContent==='漫游全程','长龙道漫游退出文案');
-    assert(shifted(beforeRide,0,0),'漫游退出丢失地图平移');
     checks.push({slug,width,clientWidth,rows:rows.length,sheet:[image.naturalWidth,image.naturalHeight],terrain:stats.hash,overflow:doc.documentElement.scrollWidth-doc.documentElement.clientWidth});
     note(`${width} ${data.short} ${rows.length} 项 ✓`);
   }

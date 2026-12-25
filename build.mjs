@@ -1,5 +1,5 @@
 import {strict as assert} from 'node:assert';
-import {readFileSync,writeFileSync,mkdirSync,readdirSync,cpSync,copyFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,readdirSync,cpSync,copyFileSync,unlinkSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {runInNewContext} from 'node:vm';
@@ -43,6 +43,9 @@ const regions=JSON.parse(readFileSync('geo/regions.json','utf8'));
 mkdirSync('qa',{recursive:true});
 cpSync('assets','site',{recursive:true});
 mkdirSync('site/data',{recursive:true});
+for(const name of readdirSync('site/data')){
+  if(/^ride\.[a-f0-9]{16}\.js$/.test(name))unlinkSync('site/data/'+name);
+}
 for(const csv of ['sections','widths','evidence'])copyFileSync(`layers/${csv}.csv`,`site/${csv}.csv`);
 const csvRows=name=>readFileSync(`layers/${name}.csv`,'utf8').trimEnd().split(/\r?\n/);
 const keys='id slug scope name alias grade summit base start end drop length width kind avg peak other unit ids source date status note url'.split(' ');
@@ -155,10 +158,7 @@ const sheets=groups.map(([label,slugs])=>`<p>${label}：${slugs.map(slug=>`<a hr
 const totals=`${summary.length} 个场区共 ${summary.reduce((sum,row)=>sum+row.runs,0)} 段雪道、${summary.reduce((sum,row)=>sum+row.lifts,0)} 条索道及魔毯`;
 const minify=(code,loader='js')=>esbuild.transformSync(code,{loader,minify:true,target:'safari15.4',charset:'utf8',legalComments:'none'}).code;
 const script=code=>`<script>${minify(code)}</script>`;
-const ride=minify(source('descent.mjs').replace('RIDE_STYLE',()=>minify(source('descent.css'),'css').trim()));
-const modulePath=`data/ride.${sha(ride).slice(0,16)}.js`;
-writeFileSync('site/'+modulePath,ride);
-const engine=['decode.js','relief.js','runs.js','lightbox.js','atlas.js'].map(source).join('\n').replace('RIDE_MODULE','./'+modulePath);
+const engine=['decode.js','relief.js','runs.js','lightbox.js','lines.js','atlas.js'].map(source).join('\n');
 const html=source('index.html')
   .replace('REGION_OPTIONS',places).replace('RESORT_OPTIONS',choices).replace('SHEET_LINKS',sheets).replace('ATLAS_TOTALS',totals)
   .replace('<script src="loader.js"></script>',()=>script(source('loader.js').replace('RESORT_FILES',JSON.stringify(manifest))))
