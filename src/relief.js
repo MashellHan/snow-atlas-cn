@@ -68,7 +68,7 @@ function firSheet(){
 
 function paintFir(target,cols,rows,tree){
   const {left,foot,span,variant,alpha}=tree;
-  const {width,height,pixels}=winterCrowns[clamp(Math.floor(Math.log2(192/span)),0,4)];
+  const {width,height,pixels}=winterCrowns[span<=12?4:Math.max(0,Math.floor(Math.log2(192/span)))];
   const top=foot-span,breadth=span*.6,edge=left-breadth/2;
   const stepX=height*.5/breadth,stepY=height*181/192/span;
   const first=Math.max(0,Math.ceil(edge)),last=Math.min(cols,Math.ceil(edge+breadth));
@@ -151,11 +151,12 @@ class Mountain {
     this.towers=data.pylons.map(([,east,south])=>position([east,south]));
   }
 
-  drawForest(camera,ratio,cols,rows){
+  drawForest(camera,ratio,cols,rows,width,moving){
     if(camera.tiltSin<=.1||!this.groves.length)return;
     winterCrowns??=firSheet();
     const {screenX,screenY,depth}=this,spacing=camera.zoom*this.step;
-    const budget=clamp(cols/ratio*8.4,3400,8500);
+    const resolution=moving?clamp(spacing*ratio/7,.35,1):1;
+    const budget=clamp(width*8.4,3400,8500)*resolution;
     const density=Math.min(1,budget/this.groves.length*Math.max(1,spacing/6)**1.6);
     const scale=Math.min(2.65,camera.zoom*camera.tiltSin*2.32);
     const bands=new Array(rows+Math.ceil(72*ratio)).fill(null);
@@ -279,7 +280,7 @@ class Mountain {
         face(index+1,index+side+1,index+side);
       }
     }
-    if(wood)this.drawForest(camera,ratio,cols,rows);
+    if(wood)this.drawForest(camera,ratio,cols,rows,width,moving);
     this.context.putImageData(this.image,0,0);
     if(wood&&!moving)this.landscape(camera,ratio,cols,rows);
   }
