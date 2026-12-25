@@ -1,6 +1,6 @@
-﻿场区锚点,资料道名,米,口径,资料长度m,资料落差m,相关way非等同,核对,Skivista行号,二手引文未独立核实,雪季
-beidahu,E5野雪道,45,宽度,1500,530,,无可确认的对应段,9916,https://jl.ifeng.com/c/8qVyxGmz8fU,2020 年旧闻转述
-beidahu,阳光大道,120,约宽,969,175,917201341,同名或同号·端点待核,8534,https://jl.ifeng.com/c/8qVyxGmz8fU,2025–26 转述
+﻿场区锚点,资料道名,米,口径,资料长度m,资料落差m,相关way非等同,核对,Skivista行号或证据编号,资料链接（转述引文未独立核实）,雪季或日期
+beidahu,E5野雪道,45,均宽,1500,530,,历史整道·无唯一图段·旧引文误配,R001,https://news.qq.com/rain/a/20201218A068LZ00,2020-12-18
+beidahu,阳光大道,100,均宽,969,175,917201341,整道均宽·端点待核·最宽120米另见R013,R006,https://news.qq.com/rain/a/20230131A01BQ400,2023-01-31
 cuiyunshan,A6 摩羯座,14,均宽,892,,863139026,同名或同号·端点待核·里程有差异,3038,https://www.chonglihuaxue.com/info.asp?id=166,雪季不详
 cuiyunshan,A7 射手座,40,均宽,166,,863139029,同名或同号·端点待核·里程有差异,3130,https://www.chonglihuaxue.com/info.asp?id=166,雪季不详
 cuiyunshan,A8 白羊座,51,均宽,688,,863139027,同名或同号·端点待核·里程有差异,3070,https://www.chonglihuaxue.com/info.asp?id=166,雪季不详
@@ -20,45 +20,45 @@ duolemeidi,D 那不勒斯,40,均宽,1100,300,483984035,同名或同号·端点�
 duolemeidi,E 都灵,40,均宽,900,300,483984034,同名或同号·端点待核·里程有差异,3327,https://www.chonglihuaxue.com/info.asp?id=163,雪季不详
 duolemeidi,F 帕尔玛,40,均宽,1200,300,483984036,同名或同号·端点待核·里程有差异,3355,https://www.chonglihuaxue.com/info.asp?id=163,雪季不详
 duolemeidi,G 佛罗伦萨,50,均宽,800,300,483984031,同名或同号·端点待核·里程有差异,3383,https://www.chonglihuaxue.com/info.asp?id=163,雪季不详
-fulong,A1-蓝调,20,宽度,173,,832037067,同名或同号·端点待核·里程有差异,14487,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,A10-古典,50,宽度,710,,832037051,同名或同号·端点待核,14778,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,A2-管弦,20,宽度,173,,832037066,同名或同号·端点待核·里程有差异,14516,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,A3-民谣,50,宽度,188,,832037068,同名或同号·端点待核,14545,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,A5-灵魂,50,宽度,188,,832037070,同名或同号·端点待核,14574,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,A6-新世纪,30,宽度,180,,,无可确认的对应段,14603,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,A7-节奏布鲁斯,30,宽度,579,,832037054,同名或同号·端点待核,14808,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,A8-浩室,30,宽度,422,,832037053,同名或同号·端点待核·里程有差异,14838,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,A9-嘻哈,70,宽度,640,,832037052,同名或同号·端点待核,14748,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B1-摇滚,30,宽度,1557,,832037057,同名或同号·端点待核·里程有差异,15180,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B10-阿卡贝拉,30,宽度,1692,,832037043,同名或同号·端点待核·里程有差异,14897,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B11-萨尔萨,30,宽度,740,,1568184635,同名或同号·端点待核·里程有差异,14927,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B12-伦巴,30,宽度,966,,832037048,同名或同号·端点待核·里程有差异,15296,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B13-打击乐,30,宽度,938,,832037049,同名或同号·端点待核·里程有差异,15326,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B15-金属,30,宽度,125,,832037050,同名或同号·端点待核,15355,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B2-交响,18,宽度,1830,,832037055,同名或同号·端点待核,14719,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B3-丛林,40,宽度,1457,,832037056,同名或同号·端点待核·里程有差异,15209,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B5-说唱,30,宽度,1226,,832037058,同名或同号·端点待核·里程有差异,15238,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B6-乡村,30,宽度,1084,,832037059,同名或同号·端点待核·里程有差异,14983,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B7-电子,30,宽度,1355,,832037060,同名或同号·端点待核·里程有差异,15267,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B8-放克,35,宽度,1458,,832037045 832037047,同道多段·不分摊·里程有差异,15012,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,B9-摇摆,45,宽度,1437,,832037046,同名或同号·端点待核·里程有差异,14868,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,C1-朋克,34,宽度,608,,832037042,同名或同号·端点待核,15043,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,C10-都市,30,宽度,867,,832037038,同名或同号·端点待核·里程有差异,15153,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,C2-爵士,38,宽度,466,,832037044,同名或同号·端点待核·里程有差异,15070,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,C3-流行,30,宽度,1230,,832037034 832037035,同道多段·不分摊·里程有差异,14631,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,C5-雷鬼,30,宽度,553,,832037040,同名或同号·端点待核,15384,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,C6-迪斯科,30,宽度,577,,832037041,同名或同号·端点待核·里程有差异,15412,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,C7-拉丁,30,宽度,971,,832037036,同名或同号·端点待核·里程有差异,15097,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,C8-约德尔,30,宽度,192,,832037037,同名或同号·端点待核·里程有差异,14956,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-fulong,C9-波普,30,宽度,831,,832037039,同名或同号·端点待核·里程有差异,15125,https://www.chonglihuaxue.cn/info.asp?id=237,2026–27 转述
-huaibei,中级1号,40,宽度,270,,761204305,同名或同号·端点待核·里程有差异,13771,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
-huaibei,中级5号,20,宽度,720,,761204309,同名或同号·端点待核·里程有差异,13800,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
-huaibei,中高级7号,40,宽度,820,,761204311,同名或同号·端点待核·里程有差异,13859,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
+fulong,A1-蓝调,20,均宽,173,,832037067,同名或同号·端点待核·里程有差异,R197,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,A10-古典,50,均宽,710,,832037051,同名或同号·端点待核,R198,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,A2-管弦,20,均宽,173,,832037066,同名或同号·端点待核·里程有差异,R199,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,A3-民谣,50,均宽,188,,832037068,同名或同号·端点待核,R200,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,A5-灵魂,50,均宽,188,,832037070,同名或同号·端点待核,R201,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,A6-新世纪,30,均宽,180,,,无可确认的对应段,R202,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,A7-节奏布鲁斯,30,均宽,579,,832037054,同名或同号·端点待核,R203,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,A8-浩室,30,均宽,422,,832037053,同名或同号·端点待核·里程有差异,R204,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,A9-嘻哈,70,均宽,640,,832037052,同名或同号·端点待核,R205,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B1-摇滚,30,均宽,1557,,832037057,同名或同号·端点待核·里程有差异,R206,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B10-阿卡贝拉,30,均宽,1692,,832037043,同名或同号·端点待核·里程有差异,R207,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B11-萨尔萨,30,均宽,740,,1568184635,同名或同号·端点待核·里程有差异,R208,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B12-伦巴,30,均宽,966,,832037048,同名或同号·端点待核·里程有差异,R209,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B13-打击乐,30,均宽,938,,832037049,同名或同号·端点待核·里程有差异,R210,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B15-金属,30,均宽,125,,832037050,同名或同号·端点待核,R211,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B2-交响,18,均宽,1830,,832037055,同名或同号·端点待核,R212,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B3-丛林,40,均宽,1457,,832037056,同名或同号·端点待核·里程有差异,R213,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B5-说唱,30,均宽,1226,,832037058,同名或同号·端点待核·里程有差异,R214,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B6-乡村,30,均宽,1084,,832037059,同名或同号·端点待核·里程有差异,R215,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B7-电子,30,均宽,1355,,832037060,同名或同号·端点待核·里程有差异,R216,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B8-放克,35,均宽,1458,,832037045 832037047,同道多段·不分摊·里程有差异,R217,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,B9-摇摆,45,均宽,1437,,832037046,同名或同号·端点待核·里程有差异,R218,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,C1-朋克,34,均宽,608,,832037042,同名或同号·端点待核,R219,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,C10-都市,30,均宽,867,,832037038,同名或同号·端点待核·里程有差异,R220,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,C2-爵士,38,均宽,466,,832037044,同名或同号·端点待核·里程有差异,R221,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,C3-流行,30,均宽,1230,,832037034 832037035,同道多段·不分摊·里程有差异,R222,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,C5-雷鬼,30,均宽,553,,832037040,同名或同号·端点待核,R223,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,C6-迪斯科,30,均宽,577,,832037041,同名或同号·端点待核·里程有差异,R224,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,C7-拉丁,30,均宽,971,,832037036,同名或同号·端点待核·里程有差异,R225,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,C8-约德尔,30,均宽,192,,832037037,同名或同号·端点待核·里程有差异,R226,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+fulong,C9-波普,30,均宽,831,,832037039,同名或同号·端点待核·里程有差异,R227,https://www.chonglihuaxue.cn/info.asp?id=237,2026-09-12 · 2026/27
+huaibei,中级1号,40,宽度,270,,761204305,同名或同号·端点待核·里程有差异·另有44米版本,13771,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
+huaibei,中级5号,20,宽度,720,,761204309,同名或同号·端点待核·里程有差异·另有45米版本,13800,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
+huaibei,中高级7号,40,宽度,820,,761204311,同名或同号·端点待核·里程有差异·另有45米版本,13859,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
 huaibei,初学者教学道,60,宽度,150,,,无可确认的对应段,13888,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
-huaibei,初级直道2号,70,宽度,200,,761204306,同名或同号·端点待核,13687,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
+huaibei,初级直道2号,70,宽度,200,,761204306,同名或同号·端点待核·另有55米版本,13687,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
 huaibei,初级直道3号,40,宽度,550,,761204307,同名或同号·端点待核·里程有差异,13715,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
 huaibei,初级直道4号,40,宽度,320,,761204308,同名或同号·端点待核·里程有差异,13743,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
-huaibei,高级6号,20,宽度,850,,761204310,同名或同号·端点待核,13829,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
+huaibei,高级6号,20,宽度,850,,761204310,同名或同号·端点待核·另有25米版本,13829,https://bkso.baidu.com/item/%E6%80%80%E5%8C%97%E5%9B%BD%E9%99%85%E6%BB%91%E9%9B%AA%E5%9C%BA/1821043,雪季不详
 jizhou,中级S型雪道,55,宽度,500,,,无可确认的对应段,14090,https://m.maigoo.com/citiao/199611.html,雪季不详
 jizhou,中级道（中级速滑道）,55,宽度,400,,,无可确认的对应段,14061,https://m.maigoo.com/citiao/199611.html,雪季不详
 jizhou,儿童初级道,25,宽度,180,,,无可确认的对应段,14148,https://m.maigoo.com/citiao/199611.html,雪季不详
@@ -69,20 +69,20 @@ jundushan,1号雪道,50,宽度,380,,1054586531,同名或同号·端点待核·�
 jundushan,2号雪道,45,宽度,380,,549868587,同名或同号·端点待核·里程有差异,12970,https://www.bjski.com.cn/index.php?a=index&c=Lists&m=home&tid=41,雪季不详
 jundushan,3号雪道,35,宽度,530,,549563451,同名或同号·端点待核·里程有差异,12998,https://www.bjski.com.cn/index.php?a=index&c=Lists&m=home&tid=41,雪季不详
 jundushan,4号雪道,40,宽度,380,,549563452,同名或同号·端点待核·里程有差异,13028,https://www.bjski.com.cn/index.php?a=index&c=Lists&m=home&tid=41,雪季不详
-jundushan,6号初级技术训练道,50,宽度,160,,1353554244,同名或同号·端点待核·里程有差异,13088,https://www.bjski.com.cn/index.php?a=index&c=Lists&m=home&tid=41,雪季不详
-jundushan,7号雪道,30,宽度,1200,247,549563448,同名或同号·端点待核·里程有差异,13116,https://www.bjski.com.cn/index.php?a=index&c=Lists&m=home&tid=41,雪季不详
+jundushan,6号初级技术训练道,50,宽度,160,,1353554244,同名或同号·端点待核·里程有差异·另有英文长60米,13088,https://www.bjski.com.cn/index.php?a=index&c=Lists&m=home&tid=41,雪季不详
+jundushan,7号雪道,30,宽度,1200,,549563448,同名或同号·端点待核·里程有差异·旧落差仅作二手线索,13116,https://www.bjski.com.cn/index.php?a=index&c=Lists&m=home&tid=41,雪季不详
 jundushan,中级滑雪技术训练道（4连3）,30,宽度,88,,,无可确认的对应段,13059,https://www.bjski.com.cn/index.php?a=index&c=Lists&m=home&tid=41,雪季不详
 keketuohai,2500中间站—小狼王连接道,15,宽度,1200,269,,无可确认的对应段,6131,https://zhidao.baidu.com/question/467407750999599285.html,2023–24 转述
 keketuohai,可可托海大道（王者之道）,52,宽度,3450,837.31,1019925458,同名或同号·端点待核·另有50米说法,5434,https://wsc.xiaoniren.com/xw/view/6844,雪季不详
 keketuohai,大小狼王中间山梁—大狼王连接道,15,宽度,1350,394,,无可确认的对应段,6195,https://zhidao.baidu.com/question/467407750999599285.html,2023–24 转述
 keketuohai,小狼王—大小狼王中间山梁连接道,15,宽度,700,134,,无可确认的对应段,6162,https://zhidao.baidu.com/question/467407750999599285.html,2023–24 转述
 silkroad,买买提道,15,宽度,1140,350,1350546389,同名或同号·端点待核·里程有差异,4271,https://m.wlmq.bendibao.com/xiuxian/66858.shtm,雪季不详
-silkroad,幸福大道,70,宽度,,550,,无可确认的对应段,4203,https://m.wlmq.bendibao.com/xiuxian/66858.shtm,雪季不详
+silkroad,幸福大道,70,宽度,,,,无可确认的对应段·长度落差冲突不采用,4203,https://m.wlmq.bendibao.com/xiuxian/66858.shtm,雪季不详
 silkroad,欢乐谷,50,均宽,3500,700,1020146548,同名或同号·端点待核·里程有差异·另有40米说法,4237,https://m.wlmq.bendibao.com/xiuxian/66858.shtm,雪季不详
 silkroad,玄奘大道,50,宽度,2600,700,1020146550,同名或同号·端点待核·里程有差异·另有40米说法,4102,https://m.wlmq.bendibao.com/xiuxian/66858.shtm,雪季不详
 silkroad,艾文大道,70,宽度,1800,500,1020146552,同名或同号·端点待核·里程有差异,4138,https://m.wlmq.bendibao.com/xiuxian/66858.shtm,雪季不详
-silkroad,非常道,40,宽度,1800,,1020146553,同名或同号·端点待核·里程有差异·另有30米说法,4171,https://m.wlmq.bendibao.com/xiuxian/66858.shtm,雪季不详
-wanlong,大奔头,90,约宽,400,,1353185034,仅末端蘑菇坡·非整条银龙道,594,https://post.smzdm.com/p/a2637022/,雪季不详
+silkroad,非常道,40,宽度,,,1020146553,同名或同号·端点待核·里程有差异·另有30米说法·旧长未获支持,4171,https://m.wlmq.bendibao.com/xiuxian/66858.shtm,雪季不详
+wanlong,大奔头,90,局部加宽至,,,1353185034,银龙末端局部加宽至·非整道,R099,https://travel.sina.cn/domestic/pages/2009-11-27/detail-ifyixcaw4009647.d.html?vt=4,2009-11-27
 xueruyi,A1,36,均宽,3518,452,1313133090,同号·平距与落差相近,,,雪季不详
 xueruyi,A3,47,均宽,600,175,1313133100,同号·平距与落差相近,,,雪季不详
 xueruyi,A5,37,均宽,1477,353,1313133099,同号但里程或落差有差异,,,雪季不详
@@ -105,44 +105,77 @@ xueruyi,D2,32,均宽,769,115,1313133982,同号但里程或落差有差异,,,雪�
 xueruyi,D3,43,均宽,1616,363,1313133977,同号·平距与落差相近,,,雪季不详
 xueruyi,D4,47,均宽,1026,280,1313133979,同号·平距与落差相近,,,雪季不详
 xueruyi,D6,50,均宽,608,155,1313133981,同号但里程或落差有差异,,,雪季不详
-yunding,1A 曼陀罗,40,宽度,2094,,771168506,同名或同号·端点待核·里程有差异,1868,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,1B 玉竹,41,宽度,881,,771168508,同名或同号·端点待核·里程有差异,1896,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,1C 花锚,27,宽度,1296,,771168509,同名或同号·端点待核·里程有差异,1924,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,1D 野罂粟,37,宽度,603,,771168510,同名或同号·端点待核,2336,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,1E 蒲公英,25,宽度,1524,,771168493,同名或同号·端点待核·里程有差异,2364,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,1F 田旋花,34,宽度,749,,771168507,同名或同号·端点待核·里程有差异,1956,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,1G 柳兰,35,宽度,399,,,无可确认的对应段,1984,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,22A 蓝刺头,38,宽度,465,,1349252979 771168520,同道多段·不分摊·里程有差异,2601,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,22B 野蔷薇,39,宽度,906,,771168525,同名或同号·端点待核·里程有差异,2632,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,22C 天仙子,38,宽度,474,,771168526,同名或同号·端点待核,2660,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,22D 百里香,41,宽度,1906,,771168524,同名或同号·端点待核·里程有差异,2277,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,22F 白芷花,21,宽度,865,,771168521,同名或同号·端点待核,2688,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,2A 剪秋萝,47,宽度,313,,1353185035,同名或同号·端点待核·里程有差异,2012,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,3A 锦带花,16,宽度,775,,771168492,同名或同号·端点待核,1784,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,5A 雪绒花,46,宽度,631,,771168491,同名或同号·端点待核,1812,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,6A 芍药花,30,宽度,2032,,878706035,同名或同号·端点待核·里程有差异,2044,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,6B 薰衣草,39,宽度,1721,,771168496,同名或同号·端点待核·里程有差异,2072,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,6C 紫丁香,49,宽度,786,,771168494,同名或同号·端点待核·里程有差异,2100,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,6D 金莲花,52,宽度,720,,,无可确认的对应段,2392,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,6E 银莲花,58,宽度,670,,771168498,同名或同号·端点待核,2420,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,6F 野玫瑰,32,宽度,1321,,771168499,同名或同号·端点待核·里程有差异,2448,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,6G 狼毒花,35,宽度,473,,771168503,同名或同号·端点待核·里程有差异,2476,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,6K 翠菊花,15,宽度,396,,1349252976,同名或同号·端点待核·里程有差异,2128,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,6L 山丹丹,78,宽度,602,,,无可确认的对应段,2156,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,6O 花苜蓿,43,宽度,489,,,无可确认的对应段,2184,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,8A 铁线莲,44,宽度,463,,771168514,同名或同号·端点待核·里程有差异,2505,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,8B 凤仙花,49,宽度,540,,771168515,同名或同号·端点待核·里程有差异,2538,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,8C 向日葵,48,宽度,712,,771168513,同名或同号·端点待核·里程有差异,2212,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,8D 太浩岩壁,39,宽度,1468,,771168518,同名或同号·端点待核,2568,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yunding,8E 水杨梅,34,宽度,302,,771168512,同名或同号·端点待核·里程有差异,2243,https://www.chonglihuaxue.com/info.asp?id=169,雪季不详
-yuyang,中级一道,130,宽度,550,,1354056223,同名或同号·端点待核·里程有差异,13388,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
+yunding,1A 曼陀罗,40,均宽,2094,,771168506,同名或同号·端点待核·里程有差异,R249,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,1B 玉竹,41,均宽,881,,771168508,同名或同号·端点待核·里程有差异,R250,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,1C 花锚,27,均宽,1296,,771168509,同名或同号·端点待核·里程有差异,R251,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,1D 野罂粟,37,均宽,603,,771168510,同名或同号·端点待核,R252,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,1E 蒲公英,25,均宽,1524,,771168493,同名或同号·端点待核·里程有差异,R253,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,1F 田旋花,34,均宽,749,,771168507,同名或同号·端点待核·里程有差异,R254,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,1G 柳兰,35,均宽,399,,,无可确认的对应段,R255,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,22A 蓝刺头,38,均宽,465,,1349252979 771168520,同道多段·不分摊·里程有差异,R256,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,22B 野蔷薇,39,均宽,906,,771168525,同名或同号·端点待核·里程有差异,R257,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,22C 天仙子,38,均宽,474,,771168526,同名或同号·端点待核,R258,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,22D 百里香,41,均宽,1906,,771168524,同名或同号·端点待核·里程有差异,R259,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,22F 白芷花,21,均宽,865,,771168521,同名或同号·端点待核,R260,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,2A 剪秋萝,47,均宽,313,,1353185035,同名或同号·端点待核·里程有差异,R261,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,3A 锦带花,16,均宽,775,,771168492,同名或同号·端点待核,R262,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,5A 雪绒花,46,均宽,631,,771168491,同名或同号·端点待核,R263,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,6A 芍药花,30,均宽,2032,,878706035,同名或同号·端点待核·里程有差异,R264,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,6B 薰衣草,39,均宽,1721,,771168496,同名或同号·端点待核·里程有差异,R265,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,6C 紫丁香,49,均宽,786,,771168494,同名或同号·端点待核·里程有差异,R266,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,6D 金莲花,52,均宽,720,,,无可确认的对应段,R267,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,6E 银莲花,58,均宽,670,,771168498,同名或同号·端点待核,R268,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,6F 野玫瑰,32,均宽,1321,,771168499,同名或同号·端点待核·里程有差异,R269,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,6G 狼毒花,35,均宽,473,,771168503,同名或同号·端点待核·里程有差异,R270,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,6K 翠菊花,15,均宽,396,,1349252976,同名或同号·端点待核·里程有差异,R271,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,6L 山丹丹,78,均宽,602,,,无可确认的对应段,R272,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,6O 花苜蓿,43,均宽,489,,,无可确认的对应段,R273,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,8A 铁线莲,44,均宽,463,,771168514,同名或同号·端点待核·里程有差异,R274,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,8B 凤仙花,49,均宽,540,,771168515,同名或同号·端点待核·里程有差异,R275,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,8C 向日葵,48,均宽,712,,771168513,同名或同号·端点待核·里程有差异,R276,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,8D 太浩岩壁,39,均宽,1468,,771168518,同名或同号·端点待核,R277,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yunding,8E 水杨梅,34,均宽,302,,771168512,同名或同号·端点待核·里程有差异,R278,https://www.chonglihuaxue.com/info.asp?id=169,2026-06-11
+yuyang,中级一道,130,宽度,550,,1354056223,同名或同号·端点待核·里程有差异·另有50米版本,13388,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
 yuyang,中级三道,130,宽度,250,,,无可确认的对应段,13440,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
 yuyang,中级二道,50,宽度,550,,1354056224,同名或同号·端点待核·里程有差异,13414,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
 yuyang,中高级一道,130,宽度,780,,,无可确认的对应段,13466,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
 yuyang,中高级二道,50,宽度,780,,,无可确认的对应段,13492,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
-yuyang,初级一道,40,宽度,550,,1354056226,同名或同号·端点待核·里程有差异,13310,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
+yuyang,初级一道,40,宽度,550,,1354056226,同名或同号·端点待核·里程有差异·另有50米版本,13310,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
 yuyang,初级三道,40,宽度,550,,1030845028,同名或同号·端点待核·里程有差异,13362,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
-yuyang,初级二道,40,宽度,550,,1030845029,同名或同号·端点待核·里程有差异,13336,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
+yuyang,初级二道,40,宽度,550,,1030845029,同名或同号·端点待核·里程有差异·另有50米版本,13336,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
 yuyang,教学道,40,宽度,250,,,无可确认的对应段,13284,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
-yuyang,高级一道,130,宽度,1600,255,1354056225,同名或同号·端点待核·里程有差异,13518,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
-yuyang,高级二道,50,宽度,1600,,1030845025,同名或同号·端点待核·里程有差异,13548,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
+yuyang,高级一道,130,宽度,1600,,1354056225,同名或同号·端点待核·里程有差异·另有60米版本·旧落差仅作二手线索,13518,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
+yuyang,高级二道,50,宽度,1600,,1030845025,同名或同号·端点待核·里程有差异·另有60米版本,13548,https://m.flight.qunar.com/shark/active/cc16868c594f193f4d7f198d810db018?channel=touch&sightId=1137860185,雪季不详
+alpine,云海雪道,43,均宽,1250,,722915602,里程或范围有差异·仅关联,R039,https://pic2.zhimg.com/v2-4b1f5529ec10ec77d8451cee4579dde9_1440w.jpg,文章2024-01-15编辑；图未标雪季
+alpine,冰川雪道,32,均宽,1609,,746140137,里程或范围有差异·仅关联,R038,https://pic2.zhimg.com/v2-4b1f5529ec10ec77d8451cee4579dde9_1440w.jpg,文章2024-01-15编辑；图未标雪季
+alpine,冰河雪道,50,均宽,1122,,746140136,整道对照·端点待核,R037,https://pic2.zhimg.com/v2-4b1f5529ec10ec77d8451cee4579dde9_1440w.jpg,文章2024-01-15编辑；图未标雪季
+alpine,回村雪道（上）,15,均宽,1800,,975941395,具名分段对照·端点待核,R031,https://pic2.zhimg.com/v2-4b1f5529ec10ec77d8451cee4579dde9_1440w.jpg,文章2024-01-15编辑；图未标雪季
+alpine,回村雪道（下）,13,均宽,3100,,975941398,具名分段对照·端点待核,R030,https://pic2.zhimg.com/v2-4b1f5529ec10ec77d8451cee4579dde9_1440w.jpg,文章2024-01-15编辑；图未标雪季
+alpine,岩石雪道,38,均宽,3045,,622707233,整道对照·端点待核,R036,https://pic2.zhimg.com/v2-4b1f5529ec10ec77d8451cee4579dde9_1440w.jpg,文章2024-01-15编辑；图未标雪季
+alpine,彩霞雪道,46,均宽,665,,997111974,里程或范围有差异·仅关联,R033,https://pic2.zhimg.com/v2-4b1f5529ec10ec77d8451cee4579dde9_1440w.jpg,文章2024-01-15编辑；图未标雪季
+alpine,海陀穿越,9,均宽,9600,,746140127,里程或范围有差异·仅关联,R029,https://pic2.zhimg.com/v2-4b1f5529ec10ec77d8451cee4579dde9_1440w.jpg,文章2024-01-15编辑；图未标雪季
+alpine,银河雪道,6,均宽,1122,,975941393,里程或范围有差异·仅关联,R032,https://pic2.zhimg.com/v2-4b1f5529ec10ec77d8451cee4579dde9_1440w.jpg,文章2024-01-15编辑；图未标雪季
+beidahu,D9,40,均宽,2018,570,917201350,整道对照·端点待核,R011,https://news.qq.com/rain/a/20230131A01BQ400,2023-01-31
+beidahu,D13 闪电道,12,均宽,2712,383,917201355,整道对照·端点待核,R004,https://news.qq.com/rain/a/20230131A01BQ400,2023-01-31
+beidahu,D14 青云大道,45,均宽,2823,668,1245451204 917201349,里程或范围有差异·仅关联,R010,https://news.qq.com/rain/a/20230131A01BQ400,2023-01-31
+beidahu,D15 逍遥大道,12,均宽,1654,212,917201356,里程或范围有差异·仅关联,R005,https://news.qq.com/rain/a/20230131A01BQ400,2023-01-31
+beidahu,D16,40,均宽,1484,360,917201362,里程或范围有差异·仅关联,R012,https://news.qq.com/rain/a/20230131A01BQ400,2023-01-31
+beidahu,H6 岗梁道,30,均宽,2269,584,917201344,整道对照·端点待核,R009,https://news.qq.com/rain/a/20230131A01BQ400,2023-01-31
+beidahu,H10 追风大道,38,均宽,3000,708,917201347,整道对照·端点待核,R008,https://news.qq.com/rain/a/20230131A01BQ400,2023-01-31
+beidahu,H16 慕雪道,40,均宽,358,45,917201348,里程或范围有差异·仅关联,R002,https://news.qq.com/rain/a/20230131A01BQ400,2023-01-31
+beidahu,H18 南楼大道,35,均宽,4264,680,1245451194,整道对照·端点待核,R007,https://news.qq.com/rain/a/20230131A01BQ400,2023-01-31
+beidahu,星光大道,32,均宽,2279,329,917201339,整道对照·端点待核,R003,https://news.qq.com/rain/a/20230131A01BQ400,2023-01-31
+huaibei,8号道,40,宽度,938,,761204312,里程或范围有差异·仅关联,R137,https://pic3.zhimg.com/v2-1adc0ab369807d7543a43f92a8fe3b58_1440w.jpg,文章2024-01-15编辑；图未标雪季
+huaibei,9号道,36,宽度,926,,761204313,里程或范围有差异·仅关联,R138,https://pic3.zhimg.com/v2-1adc0ab369807d7543a43f92a8fe3b58_1440w.jpg,文章2024-01-15编辑；图未标雪季
+huaibei,10号道,36,宽度,946,,761204314,里程或范围有差异·仅关联,R139,https://pic3.zhimg.com/v2-1adc0ab369807d7543a43f92a8fe3b58_1440w.jpg,文章2024-01-15编辑；图未标雪季
+huaibei,11号道,30,宽度,380,,761204315,整道对照·端点待核,R140,https://pic3.zhimg.com/v2-1adc0ab369807d7543a43f92a8fe3b58_1440w.jpg,文章2024-01-15编辑；图未标雪季
+jiangjunshan,可可托海大道（3号道）,40,宽度,1300,,1595625247 1095470836 1595136265,里程或范围有差异·仅关联,R057,https://m.thepaper.cn/newsDetail_forward_25816750,2023-12-26 · 2023/24
+jiangjunshan,吉林大道,40,约宽,1589,,1595127989,整道对照·端点待核,R072,https://baijiahao.baidu.com/s?id=1884622691581176916&wfr=spider&for=pc,2026-12-15
+jiangjunshan,金光大道,40,宽度,3000,,1020463120,里程或范围有差异·仅关联,R055,https://m.thepaper.cn/newsDetail_forward_25816750,2023-12-26 · 2023/24
+keketuohai,宝石大道,30,均宽,9000,,1019926804,里程或范围有差异·仅关联·另有9300米版本,R061,https://m.thepaper.cn/newsDetail_forward_25816750,2023-12-26 · 2023/24
+miaoxiangshan,7号高级道,50,宽度,,,1586299099,里程或范围有差异·仅关联,R027,https://m.thepaper.cn/baijiahao_10186093,2020-11-28
+wanlong,卧龙道,50,宽度,300,,1155259832,里程或范围有差异·仅关联,R101,https://www.loongwander.com/zh-CN/article/wanlong-ski-resort,2026-07-18
+wanlong,玉龙道,35,宽度,2500,,483990518,里程或范围有差异·仅关联,R100,https://travel.sina.cn/domestic/pages/2009-11-27/detail-ifyixcaw4009647.d.html?vt=4,2009-11-27
+wanlong,金龙道,50,宽度,1900,,259702567,里程或范围有差异·仅关联,R097,https://travel.sina.cn/domestic/pages/2009-11-27/detail-ifyixcaw4009647.d.html?vt=4,2009-11-27
+wanlong,银龙道,50,宽度,2050,,259702565,整道跨多段·里程或范围有差异·图17另列大奔头,R098,https://travel.sina.cn/domestic/pages/2009-11-27/detail-ifyixcaw4009647.d.html?vt=4,2009-11-27
+xueruyi,B7,35,均宽,561,54,1313133095,另有疑似重号·仅关联,R118,https://www.chonglihuaxue.com/info.asp?id=165,2026-06-11

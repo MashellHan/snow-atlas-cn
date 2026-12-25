@@ -71,12 +71,21 @@ async function test(frame) {
     assert(get('sheet').href.endsWith('/maps/'+slug+'.svg'),'高清图指向');
     document.title=`${width} ${slug} 高清图`;
     const image=new Image();image.src=get('sheet').href;await image.decode();assert(image.naturalWidth===3000 && image.naturalHeight===2160,'高清尺寸');sheets++;
-    assert(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth&&doc.documentElement.clientWidth===width,'页面宽度');
+    const {scrollWidth,clientWidth}=doc.documentElement;
+    assert(scrollWidth<=clientWidth&&win.innerWidth===width,`页面宽度 ${scrollWidth}/${clientWidth}/${win.innerWidth}`);
     assert(get('legend').scrollWidth<=get('legend').clientWidth+1,'图例溢出');
     const stats=canvasStats(get('surface'));assert(stats.colors>20&&canvasStats(get('ink')).count>20,'空图');hashes.add(stats.hash);
     get('nature').click();win.draw();assert(canvasStats(get('surface')).hash!==stats.hash,'地物未渲染');get('nature').click();win.draw();
     assert(get('values').rows.length===data.count,'雪道表混入索道');
     assert(!get('notes').open&&get('notes')===get('resortPanel').lastElementChild&&get('values').clientHeight>0,'出处应在表后收起');
+    const trailData=get('trailData');
+    assert(!trailData.open&&!trailData.hidden&&get('trailTitle').textContent.startsWith(data.short+' · '),'历史参数串场');
+    trailData.querySelector('summary').click();
+    assert(trailData.scrollWidth<=trailData.clientWidth+1,'历史参数溢出');
+    const entry=get('trailList').querySelector('[data-entry]');entry.click();
+    assert(get('notes').open&&doc.activeElement.id==='src-'+entry.dataset.entry,'参数出处定位');
+    get('backToRun').click();assert(!get('notes').open&&doc.activeElement===entry,'返回历史参数');
+    trailData.querySelector('summary').click();
     const uphill=get('uphill'),liftPanel=get('liftInspect');
     assert(!uphill.open&&uphill.hidden===!data.lifts&&get('runs').nextElementSibling===uphill&&!get('runs').closest('details'),'雪道表、设施顺序或默认状态');
     assert(!get('catalog').querySelector('.lift')&&get('liftCatalog').querySelectorAll('.lift').length===data.lifts,'设施目录未分离');
@@ -229,7 +238,7 @@ async function test(frame) {
     assert(get('skiPlay').textContent==='重播'&&get('skiAltitude').textContent.includes(data.routes[0].points.at(-1)[2]),'终点海拔');
     const exited=new Promise(resolve=>ride.addEventListener('close',resolve,{once:true}));get('skiExit').click();await exited;
     assert(!get('skiView')&&doc.activeElement===get('ride')&&get('inspect').querySelector('h3').textContent===data.routes[0].name,'漫游退出恢复');
-    checks.push({slug,width,rows:rows.length,sheet:[image.naturalWidth,image.naturalHeight],terrain:stats.hash,overflow:doc.documentElement.scrollWidth-doc.documentElement.clientWidth});
+    checks.push({slug,width,clientWidth,rows:rows.length,sheet:[image.naturalWidth,image.naturalHeight],terrain:stats.hash,overflow:doc.documentElement.scrollWidth-doc.documentElement.clientWidth});
     note(`${width} ${data.short} ${rows.length} 项 ✓`);
   }
   assert(hashes.size===39&&count===1035,'地形去重或总数');
@@ -308,7 +317,7 @@ async function cold(){
     check(race.contentDocument.activeElement.value===slug,'键盘焦点 '+key);
   }
   race.remove();
-  for(const file of ['runs','sections','coverage']){const response=await fetch('/site/'+file+'.csv');check(response.ok&&response.headers.get('Content-Type').includes('text/csv')&&(await response.text()).length>500,'CSV '+file);}
+  for(const file of ['runs','sections','coverage','widths','evidence']){const response=await fetch('/site/'+file+'.csv');check(response.ok&&response.headers.get('Content-Type').includes('text/csv')&&(await response.text()).length>500,'CSV '+file);}
 }
 el('start').onclick=async()=>{
   el('start').disabled=true;el('summary').textContent='校验中';
