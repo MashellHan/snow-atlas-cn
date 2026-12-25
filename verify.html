@@ -62,6 +62,7 @@ function checkAlignment(doc){
     const bars=bounds('.sheet').height-viewport.height;
     const previous=Math.max(652,Math.min(1200,doc.defaultView.innerHeight-68))-bars;
     check(Math.abs(viewport.height/previous-.8)<.03,`${width} 地图可视高度比例错误`);
+    check(bounds('.tools').bottom<=bounds('#credit').top&&bounds('#scale').right<=bounds('#credit').left,`${width} 地图控件与署名重叠`);
     check(Math.abs(bounds('#legend').top-viewport.bottom)<1&&Math.abs(bounds('#runs').top-index.bottom-1)<1,`${width} 图下存在空隙`);
   }
 }
@@ -454,6 +455,9 @@ async function cold(){
     check(canvasStats(doc.getElementById('surface')).colors>20 && canvasStats(doc.getElementById('ink')).count>20,wanted+' 空画布');
     if(slug==='wanlong')for(const width of [851,1440,1920,2560]){
       temp.width=width;checkAlignment(doc);
+    }
+    if(!doc.getElementById('advisory').hidden){
+      temp.width=851;temp.height=600;checkAlignment(doc);temp.height=844;
     }
     temp.width=320;await enhanced(doc);
     check(win.innerWidth===320&&[...doc.querySelectorAll('#values td small')].every(label=>label.scrollWidth<=label.clientWidth+1),wanted+' 320 像素宽度口径溢出');

@@ -39,7 +39,8 @@ nav select{appearance:none;border-color:#96b2c0;background:var(--ink);color:whit
 #resorts [aria-selected=true]{color:white;font-weight:700}
 #resorts [aria-selected=true]::after{height:3px;background:var(--signal)}
 #advisory{padding:8px var(--gutter);background:#fff4e9;color:var(--lift);font-size:14px}
-.sheet{display:flex;flex-direction:column;--map-bars:214px;height:calc(.8 * clamp(652px,100svh - 68px,1200px) + .2 * var(--map-bars))}
+.sheet{display:flex;flex-direction:column;--map-bars:214px;height:calc(.8 * clamp(652px,100svh - 68px,1200px) + .2 * (var(--map-bars) + var(--notice-height,0px)))}
+.sheet:has(>#advisory:not([hidden])){--notice-height:37px}
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,22%,384px);border-bottom:1px solid var(--rule);flex:1;min-height:0}
 .map,aside{min-height:0;min-width:0;display:flex;flex-direction:column}
 .bar{padding:12px var(--pad) 12px var(--gutter);gap:16px;min-height:80px}
