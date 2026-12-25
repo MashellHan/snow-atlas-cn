@@ -344,8 +344,13 @@ function showSources() {
   byId('sources').innerHTML=`<h3>${esc(scene.name)}</h3><p>${esc(scene.region||'河北张家口崇礼')} · ${esc(scene.location)}。参考中心：北纬 ${lat.toFixed(4)}°，东经 ${lon.toFixed(4)}°（WGS84）。</p><p>${osm}<a href="https://openskimap.org/#14/${lat}/${lon}" target="_blank" rel="noopener">开放雪图 ↗</a>${site}</p><p>${source}</p><p><a download="${scene.slug}.json" href="maps/${scene.slug}.json">下载本站线网及高程数据</a>　<a href="https://github.com/MashellHan/snow-atlas-cn/blob/main/SOURCES.md">分场核对记录 ↗</a></p>`;
 }
 
+function cancelGesture() {
+  touches.clear();gesture=null;
+}
+
 function reset() {
   if (!scene) return;
+  cancelGesture();
   camera.yaw=camera.flat?0:scene.angle;camera.tilt=camera.flat?0:47;
   camera.rotate=false;pressed('drag',false);
   fit();
@@ -384,7 +389,7 @@ async function load(original=false) {
   byId('status').hidden=false;text('status','正在读取山地高程…');
   clearTimeout(finishTimer);moveQuality=false;
   if (pending && pending.slug!==slug) {pending.controller.abort();pending=null;}
-  scene=null;ground=null;selected=null;visible=[];touches.clear();gesture=null;
+  scene=null;ground=null;selected=null;visible=[];cancelGesture();
   pen.clearRect(0,0,ink.width,ink.height);
   const surface=byId('surface'),terrain=surface.getContext('2d',{alpha:false});
   terrain.fillStyle=shade('mist');terrain.fillRect(0,0,surface.width,surface.height);
@@ -497,8 +502,8 @@ ink.addEventListener('keydown',event=>{
 byId('globe').onclick=()=>mode(false);
 byId('flat').onclick=()=>mode(true);
 byId('reset').onclick=()=>{clearFilters();if (scene) catalog();reset();};
-byId('drag').onclick=()=>{camera.rotate=!camera.rotate;pressed('drag',camera.rotate);};
-byId('north').onclick=()=>{camera.yaw=0;fit(selected);};
+byId('drag').onclick=()=>{cancelGesture();camera.rotate=!camera.rotate;pressed('drag',camera.rotate);};
+byId('north').onclick=()=>{cancelGesture();camera.yaw=0;fit(selected);};
 byId('in').onclick=()=>magnify(1.4);
 byId('out').onclick=()=>magnify(1/1.4);
 byId('lifts').onclick=()=>{if (scene) {showLifts=!showLifts;catalog();}};

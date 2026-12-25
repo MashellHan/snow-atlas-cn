@@ -257,6 +257,22 @@ async function test(frame) {
     send('down',21,100,115);send('move',21,139,130);send('up',21,139,130);win.draw();
     assert(switcher.getAttribute('aria-pressed')==='true'&&!shifted(beforeTurn,0,0)&&!shifted(beforeTurn,39,15),'显式旋转');
     get('reset').click();win.draw();assert(switcher.getAttribute('aria-pressed')==='false','复位未恢复平移');
+    if(slug==='wanlong'){
+      const device=compact?'touch':'mouse';
+      for(const control of ['0','reset','flat','drag']){
+        get('globe').click();switcher.click();
+        send('down',21,90,120,device);send('move',21,105,132,device);win.draw();
+        if(control==='0')canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:'0'}));
+        else get(control).click();
+        win.draw();const restored=anchors();
+        if(compact)send('move',21,106,133,device);
+        send('up',21,107,133,device);win.draw();
+        assert(shifted(restored,0,0)&&switcher.getAttribute('aria-pressed')==='false',control+' 后旧手势改写视角');
+        send('down',21,120,90,device);send('move',21,148,107,device);send('up',21,150,108,device);win.draw();
+        assert(shifted(restored,30,18)&&!doc.querySelector('[data-route][aria-current=true]'),control+' 后新平移丢失松手坐标或误选');
+      }
+      get('globe').click();win.draw();
+    }
     const distance=()=>{const [start,end]=anchors();return Math.hypot(end[0]-start[0],end[1]-start[1]);};
     const span=distance();
     send('down',22,50,90);send('down',23,120,90);send('move',23,190,90);send('up',22,50,90);win.draw();
@@ -300,7 +316,7 @@ async function test(frame) {
     assert(get('notes').open && get('sources').textContent.includes(data.name),'出处');
     assert(get('sources').querySelector('[download]').href.endsWith('/maps/'+slug+'.json')&&get('notes').textContent.includes('ODbL 1.0'),'数据授权');
     assert(get('notes').scrollWidth<=get('notes').clientWidth+1,'页尾出处');
-    doc.querySelector('.row').click();
+    get('catalog').querySelector(`[data-route="${data.routes[0].id}"]`).click();
     canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowRight'}));
     const beforeRide=anchors(),opener=get(compact?'rideHere':'ride');opener.focus({preventScroll:true});opener.click();
     await new Promise((resolve,reject)=>{
