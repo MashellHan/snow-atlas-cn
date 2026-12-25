@@ -7,7 +7,7 @@ const [test,port] = process.argv.slice(2);
 if(!/^[a-z0-9-]+$/.test(test)||!/^\d{4,5}$/.test(port))throw Error('Specify test and port');
 mkdirSync('qa',{recursive:true});
 const fast=test==='bench-wifi';
-const mime={'.html':'text/html; charset=utf-8','.svg':'image/svg+xml','.json':'application/json','.css':'text/css','.js':'text/javascript','.ttf':'font/ttf','.woff2':'font/woff2','.csv':'text/csv; charset=utf-8'};
+const mime={'.html':'text/html; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.json':'application/json','.css':'text/css','.js':'text/javascript','.ttf':'font/ttf','.woff2':'font/woff2','.csv':'text/csv; charset=utf-8'};
 const expected='127.0.0.1:'+port;
 const failOnce=new Set();
 const server=createServer((request,response)=>{
