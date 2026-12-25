@@ -56,11 +56,15 @@ function checkRuns(doc,data,assert){
   const rows=[...doc.querySelectorAll('#values tr')],index=[...doc.querySelectorAll('#catalog .row')];
   const runs=data.routes.slice(0,data.count),named=[],unnamed=[],links=[];
   for(const item of runs){
-    if(item.name.includes('连接道')||item.name.includes('连接路'))links.push(item);
+    if(item.name.includes('连接道')||item.name.includes('连接路')||/\b(connect|connecting)\b/i.test(item.name))links.push(item);
     else if(item.name.startsWith('未命名'))unnamed.push(item);
     else named.push(item);
   }
   const expected=[...named,...unnamed,...links];
+  if(data.short==='松花湖'){
+    const tail=[18,19,25,47,48].map(number=>runs[number-1].id).join();
+    for(const list of [rows,index])assert(list.slice(-5).map(node=>node.dataset.route).join()===tail,'松花湖中英文连接道末组');
+  }
   const numbers=rows.map(row=>[...row.cells].slice(1).map(cell=>parseFloat(cell.textContent.replace('≈',''))));
   const maxima=numbers[0].map((_,column)=>Math.max(0,...numbers.map(values=>values[column]).filter(Number.isFinite)));
   maxima[5]=maxima[6]=Math.max(maxima[5],maxima[6]);

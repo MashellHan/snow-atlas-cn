@@ -98,6 +98,7 @@ for(const [slug,compressed] of Object.entries(files)){
   view.widthNotes();view.runRows();
   const widthCells=new Map([...byId('values').innerHTML.matchAll(/<tr data-route="(\d+)"[^>]*>(.*?)<\/tr>/g)].map(([,id,row])=>[Number(id),row.match(/<button class="refLink" .*?<\/button>/)[0]]));
   assert.equal(widthCells.size,scene.count);
+  if(slug==='songhuahu')assert.deepEqual([...widthCells.keys()].slice(-5),[18,19,25,47,48].map(index=>routes[index-1].id));
   assert.equal(byId('trailData').hidden,false);
   assert(byId('trailTitle').textContent.startsWith(short+' · '));
   assert(!/undefined|NaN/.test(byId('widthList').innerHTML||''));

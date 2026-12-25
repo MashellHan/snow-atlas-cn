@@ -71,7 +71,7 @@ let ordering='',direction=1,detailsOn=true,detailRequest;
 const paired={wanlong:[[1,2],[16,17],[23,24],[31,32]],fulong:[[16,17],[26,27]],yunding:[[21,22]]};
 
 function listedRuns(){
-  const rank=item=>/连接[道路]/.test(item.name)?2:item.name.startsWith('未命名雪道')?1:0;
+  const rank=item=>/连接[道路]|\bconnect(?:ing)?\b/i.test(item.name)?2:item.name.startsWith('未命名雪道')?1:0;
   return visible.filter(item=>!isLift(item)).sort((first,second)=>rank(first)-rank(second));
 }
 
