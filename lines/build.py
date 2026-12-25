@@ -14,7 +14,9 @@ STORIES = {
     'wanlong': ('穿过林间长弯，滑向尖顶酒店。', 'FREE滑雪', '7707088534142373738',
                 '长龙道两段按图上同一点相接，进度沿用模板长度。8° 是整道资料值，不是逐段坡度。林口参考 00:03，后段建筑按导览图和制作说明模拟。'),
     'xueruyi': ('沿山肩折返，在 G1 站前收板。', '豆哥周末去哪儿', '7472040104194854179',
-                '依据 A1 线位，按 00:09 的开阔入口、03:04 的褐山与红网、05:58 的站房还原。图列水平长 3,518 米，与模型坡长口径不同。'),
+                '依据 A1 线位，参考 00:09 的开阔入口、03:04 的山沟残雪与红网、05:58 的站房。图列水平长 3,518 米，与模型坡长口径不同。'),
+    'huaibei': ('沿灌木坡转入谷地，到 8 号道交点。', '我不好吃a', 'BV1yRfsBZEvF',
+                '按怀北 6 号道图线重建，止于与 8 号道的共点。两侧红网、左侧高灯和林缘参考场区视频 00:06、00:24，视频未定位到 6 号道。'),
     'jikepulin': ('从雪脊划过长弧，落入静泉谷。', 'Tim老师爱滑雪', '7722334396187120890',
                   '沿望泉道图线模拟至静泉谷交点，不是山脚。00:08 的高山雪沟与压雪棱用于材质参考，未定位到具体路段。'),
 }
@@ -50,6 +52,7 @@ def build():
         info = load(slug)
         sky = panorama(slug)
         tagline, author, film, story = STORIES[slug]
+        source = 'https://www.bilibili.com/video/'+film+'/' if film.startswith('BV') else 'https://www.douyin.com/video/'+film
         banner = poster(slug, sky, wood)
         items.append(f'''<a id="{slug}" href="{slug}/index.html" style="--scene:url('{banner}')">
           <div class="inner"><div><div class="line"><h2>{name}</h2><span>{resort}</span></div><p>{tagline}</p></div>
@@ -60,7 +63,7 @@ def build():
                      if 35 <= distance < length-35]
         entry = render(template, dict(slug=slug, name=name, resort=resort, latin=latin, length=length,
                        km=f'{length/1000:.2f}', formatted=f'{length:,}', intro=intro, story=story, links=links,
-                       credit=info['notice'], film='https://www.douyin.com/video/'+film, author=author,
+                       credit=info['notice'], film=source, author=author,
                        valley=round(length*.89), grooves='.081' if slug=='jikepulin' else '.033',
                        wear='.63' if slug=='jikepulin' else '1.14' if slug=='xueruyi' else '1.',
                        track=json.dumps(info['track'], separators=(',',':')), junctions=json.dumps(junctions,ensure_ascii=False),

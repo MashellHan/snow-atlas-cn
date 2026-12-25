@@ -1,10 +1,10 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8">
-<title>三山滑行 · 本机验收</title>
+<title>山间滑行 · 本机验收</title>
 <style>body{margin:0;background:#06192a;color:white;font:16px system-ui}iframe{border:none;transform-origin:top left}pre{margin:8px;font:15px system-ui}</style>
-<pre>载入三场画面</pre><iframe title="滑行测试"></iframe>
+<pre>载入独立滑行页</pre><iframe title="滑行测试"></iframe>
 <script>
 const frame=document.querySelector('iframe'),log=document.querySelector('pre');
-const report={errors:[],results:[]};
+const report={errors:[],results:[],returns:[]};
 function watch(win){
   win.addEventListener('error',event=>report.errors.push(event.message));
   win.addEventListener('unhandledrejection',event=>report.errors.push(String(event.reason)));
@@ -55,11 +55,47 @@ async function load(url,width,height){
   await new Promise(resolve=>{frame.onload=resolve;frame.src=url});
   return frame.contentWindow;
 }
+async function arriveMap(){
+  const doc=frame.contentDocument;
+  const ready=()=>doc.querySelector('#values tr[data-route]')&&doc.getElementById('status').hidden&&doc.getElementById('gaps').textContent.includes('段有宽度数据');
+  if(!ready())await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{observer.disconnect();reject(Error('图集未加载'))},15000);
+    const observer=new MutationObserver(()=>{if(ready()){observer.disconnect();clearTimeout(timer);resolve()}});
+    observer.observe(doc.body,{subtree:true,childList:true,attributes:true});
+  });
+  return doc;
+}
+function navigate(link){
+  return new Promise(resolve=>{frame.onload=resolve;link.click()});
+}
+async function roundTrip(slug,width,height){
+  const target={wanlong:771169386,huaibei:761204310,jikepulin:1127891890,xueruyi:1313133090}[slug];
+  const opener=width===390?'rideHere':'ride';
+  const win=await load('/chongli/#'+slug,width,height),doc=await arriveMap();
+  const row=doc.querySelector(`#values tr[data-route="${target}"] button`),name=row.querySelector('span').textContent;
+  inputs(doc.getElementById('findRun'),name);
+  doc.querySelector(`#values tr[data-route="${target}"] button`).click();
+  doc.getElementById('in').click();win.draw();
+  const before=win.project([0,0,0]);
+  const link=doc.getElementById(opener);
+  link.scrollIntoView({block:'center'});
+  const scroll=win.scrollY;
+  await navigate(link);
+  const page=frame.contentDocument,home=page.querySelector('.home');
+  check(page.location.pathname===`/lines/${slug}/`&&page.location.hash==='#atlas'&&home.href.endsWith('/chongli/#'+slug),'独立页指向 '+slug);
+  await navigate(home);
+  const returned=await arriveMap();
+  check(returned.getElementById('findRun').value===name&&returned.querySelector('#values [aria-current]')?.dataset.route===String(target),'返回选道 '+slug);
+  check(returned.activeElement.id===opener&&Math.abs(frame.contentWindow.scrollY-scroll)<2,'返回位置 '+slug+' '+returned.activeElement.id+' '+frame.contentWindow.scrollY+'/'+scroll);
+  const after=frame.contentWindow.project([0,0,0]);
+  check(Math.hypot(after[0]-before[0],after[1]-before[1])<.1,'返回视角 '+slug);
+  report.returns.push({slug,width,target,opener,scroll});
+}
 async function run(){
   for(const [width,height] of [[1440,900],[390,844]]){
     const home=await load('/lines/index.html',width,height);
     const routes=[...home.document.querySelectorAll('main a')].map(link=>[link.id,link.href]);
-    check(routes.length===3,'入口缺失');layout(home.document,'entry');
+    check(routes.length===4,'入口缺失');layout(home.document,'entry');
     for(const [slug,url] of routes){
       log.textContent=slug+' · '+width;
       const win=await load(url,width,height),doc=win.document,by=id=>doc.getElementById(id);
@@ -95,8 +131,9 @@ async function run(){
       check(by('percent').textContent==='100.0%'&&doc.querySelector('h1').textContent==='抵达终点','抵达');
       by('start').click();check(Number(by('seek').value)===0,'重滑');by('pause').click();
       doc.querySelector('summary').click();check(doc.querySelector('.notes').open,'换场');
-      check(doc.querySelectorAll('.notes a[href^="../"]').length===2,'场间链接');
-      for(const link of doc.querySelectorAll('.notes a[href^="../"]')){
+      const siblings=doc.querySelectorAll('.notes a[href^="../"]:not(#atlas)');
+      check(siblings.length===routes.length-1,'场间链接');
+      for(const link of siblings){
         const box=link.getBoundingClientRect();
         check(doc.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===link,'换场链接被遮挡');
       }
@@ -104,11 +141,12 @@ async function run(){
       check(!doc.querySelector('.notes').open,'关闭出处');
       check(doc.querySelector('.home').href.endsWith('/lines/index.html#'+slug),'返回');
       report.results.push({slug,width,height,total,images:6,webgl2:true,syntheticTouch:true,offlineAudio:true,linksVisible:true,landscape:width===390});
+      await roundTrip(slug,width,height);
     }
   }
 }
 run().catch(error=>report.errors.push(log.textContent+': '+error.stack)).finally(async()=>{
-  log.textContent=report.errors.length?report.errors.join(' / '):'三条线路 · 两种视口 · 36 张日夜样张已核对';
+  log.textContent=report.errors.length?report.errors.join(' / '):'四条线路 · 两种视口 · 48 张日夜样张已核对';
   await fetch('/done',{method:'POST',body:JSON.stringify(report)});
 });
 </script></html>

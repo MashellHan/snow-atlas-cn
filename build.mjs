@@ -149,10 +149,7 @@ const sheets=groups.map(([label,slugs])=>`<p>${label}：${slugs.map(slug=>`<a hr
 const totals=`${summary.length} 个场区共 ${summary.reduce((sum,row)=>sum+row.runs,0)} 段雪道、${summary.reduce((sum,row)=>sum+row.lifts,0)} 条索道及魔毯`;
 const minify=(code,loader='js')=>esbuild.transformSync(code,{loader,minify:true,target:'safari15.4',charset:'utf8',legalComments:'none'}).code;
 const script=code=>`<script>${minify(code)}</script>`;
-const ride=minify(source('descent.mjs').replace('RIDE_STYLE',()=>minify(source('descent.css'),'css').trim()));
-const modulePath=`data/ride.${sha(ride).slice(0,16)}.js`;
-writeFileSync('site/'+modulePath,ride);
-const engine=['decode.js','relief.js','runs.js','lightbox.js','atlas.js'].map(source).join('\n').replace('RIDE_MODULE','./'+modulePath);
+const engine=['decode.js','relief.js','runs.js','lightbox.js','lines.js','atlas.js'].map(source).join('\n');
 const html=source('index.html')
   .replace('REGION_OPTIONS',places).replace('RESORT_OPTIONS',choices).replace('SHEET_LINKS',sheets).replace('ATLAS_TOTALS',totals)
   .replace('<script src="loader.js"></script>',()=>script(source('loader.js').replace('RESORT_FILES',JSON.stringify(manifest))))
