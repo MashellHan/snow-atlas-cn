@@ -112,6 +112,13 @@ async function roundTrip(slug,width,height){
   await navigate(link);
   const page=frame.contentDocument,home=page.querySelector('.home');
   check(page.location.pathname===`/lines/${slug}/`&&page.location.hash==='#atlas'&&home.href.endsWith('/chongli/#'+slug),'独立页指向 '+slug);
+  await page.defaultView.testReady;
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  const start=page.getElementById('start'),box=start.getBoundingClientRect();
+  check(!page.querySelector('.notes').open&&start.contains(page.elementFromPoint(box.x+box.width/2,box.y+box.height/2)),'图集直达起滑被遮挡 '+slug);
+  page.getElementById('sound').click();start.click();
+  check(page.body.classList.contains('riding'),'图集直达未起滑 '+slug);
+  page.getElementById('pause').click();
   const method=await navigate(home,persisted);
   const returned=await arriveMap();
   await new Promise(resolve=>requestAnimationFrame(resolve));
@@ -167,7 +174,7 @@ async function run(){
       check(by('percent').textContent==='100.0%'&&doc.querySelector('h1').textContent==='抵达终点','抵达');
       by('start').click();check(Number(by('seek').value)===0,'重滑');by('pause').click();
       doc.querySelector('summary').click();check(doc.querySelector('.notes').open,'换场');
-      const siblings=doc.querySelectorAll('.notes a[href^="../"]:not(#atlas)');
+      const siblings=doc.querySelectorAll('.notes a[href^="../"]:not(#atlasLink)');
       check(siblings.length===routes.length-1,'场间链接');
       for(const link of siblings){
         const box=link.getBoundingClientRect();

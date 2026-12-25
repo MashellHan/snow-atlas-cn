@@ -11,7 +11,8 @@ for (const [slug, length] of Object.entries(distances)) {
   const page = read(slug+'/');
   assert(index.includes(`href="${slug}/index.html"`));
   assert(page.includes(`href="../index.html#${slug}"`));
-  assert(page.includes(`href="../../chongli/#${slug}"`));
+  assert(page.includes(`id="atlasLink" href="../../chongli/#${slug}"`));
+  assert(!/\b(?:id|name)="atlas"/.test(page),'#atlas must not auto-expand the credits');
   assert(!/<select|<dialog|openRide|skiView|漫游此段/.test(page));
   for (const other of Object.keys(distances)) {
     if (slug!==other) assert(page.includes(`href="../${other}/index.html"`));
@@ -32,7 +33,7 @@ for (const [slug, length] of Object.entries(distances)) {
     const home={setAttribute(){}},atlas={href:map};
     let back=0;
     runInNewContext(routing,{
-      $:selector=>selector==='.home'?home:atlas,location:{origin,hash:'#atlas'},document:{referrer},URL,
+      $:selector=>({'.home':home,'#atlasLink':atlas})[selector],location:{origin,hash:'#atlas'},document:{referrer},URL,
       window:previous?{navigation:{currentEntry:{index:1},entries:()=>[{url:previous}]}}:{},
       history:{length:2,back:()=>back++}
     });
