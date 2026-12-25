@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="从崇礼的林间雪道到禾木的高山雪谷。三条第一视角滑行线路，随时切换模拟日夜。">
+<title>三山滑行｜雪道图集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#081f31;color:#fff;font:16px/1.5 system-ui,'PingFang SC','Microsoft Yahei',sans-serif}
+header,footer,.inner{width:min(92%,1480px);margin:auto;display:flex;align-items:center;justify-content:space-between;gap:24px}
+header{min-height:16svh;padding:22px 0}h1,h2,p{margin:0}h1{font-size:clamp(30px,4vw,58px);font-weight:660;letter-spacing:-.035em}
+a{color:inherit;text-decoration:none}header a{padding:12px 0;border-bottom:1px solid #91adc3}main a{display:block;isolation:isolate;position:relative;overflow:hidden;border-block-start:1px solid #b0c8d05e}
+main a::before,main a::after{content:'';position:absolute;inset:0;z-index:-1}
+main a::before{background:var(--scene) center 46%/cover;transition:transform .55s ease}
+main a::after{background:linear-gradient(95deg,#061e32f0,#0a2638a6 30%,#08223b1a 69%,#03162880)}
+.inner{min-height:24svh;padding:26px 0}.line{display:flex;align-items:baseline;gap:clamp(14px,3vw,54px)}
+h2{font-size:clamp(36px,4.8vw,72px);font-weight:640;letter-spacing:-.028em;line-height:1.24}
+.inner p{margin-top:7px;color:#eef8ff;font-size:clamp(15px,1.4vw,19px)}.run{display:flex;align-items:center;gap:18px;font-variant-numeric:tabular-nums;font-size:21px;font-weight:600;text-shadow:0 2px 6px #001e32}
+svg{width:42px;stroke:currentColor;fill:none;stroke-width:1.5;transition:transform .35s ease}main a:hover::before{transform:scale(1.035)}main a:hover svg{transform:translateX(6px)}
+main a:focus-visible{outline:3px solid #adf5ff;outline-offset:-5px}main a:target .run{color:#9cf5ff}
+footer{font-size:14px;color:#c4d7e6;min-height:12svh;padding:20px 0}footer a{text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+@media(max-width:660px){header,footer,.inner{width:89%;gap:10px}header{min-height:13svh}header a{font-size:14px}main a::after{background:linear-gradient(92deg,#041829de,#0a213349 77%,#0a192f8f)}.line{display:block}.inner{min-height:25svh;padding:20px 0}.inner p{font-size:14px}.run{flex-direction:column-reverse;align-items:end;gap:8px;font-size:15px}.line span{font-size:14px}footer{align-items:start;flex-direction:column;font-size:13px}}
+@media(prefers-reduced-motion:reduce){main a::before,svg{transition:none}main a:hover::before,main a:hover svg{transform:none}}
+</style>
+</head>
+<body>
+<header><h1>三山滑行</h1><a href="https://mxhan.com/ski/chongli/">雪道图集</a></header>
+<main aria-label="选择滑行雪道">@@runs@@</main>
+<footer><span>第一视角模拟，可切换日夜。非实拍、非导航，夜景不代表实际开放。</span><a href="https://github.com/MashellHan/snow-atlas-cn/blob/main/SOURCES.md">地图资料与许可</a></footer>
+</body>
+</html>

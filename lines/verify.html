@@ -1,0 +1,114 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<title>三山滑行 · 本机验收</title>
+<style>body{margin:0;background:#06192a;color:white;font:16px system-ui}iframe{border:none;transform-origin:top left}pre{margin:8px;font:15px system-ui}</style>
+<pre>载入三场画面</pre><iframe title="滑行测试"></iframe>
+<script>
+const frame=document.querySelector('iframe'),log=document.querySelector('pre');
+const report={errors:[],results:[]};
+function watch(win){
+  win.addEventListener('error',event=>report.errors.push(event.message));
+  win.addEventListener('unhandledrejection',event=>report.errors.push(String(event.reason)));
+  const original=win.console.error;
+  win.console.error=(...messages)=>{report.errors.push(messages.map(String).join(' '));original(...messages)};
+}
+function check(ok,text){if(!ok)throw Error(text)}
+function inputs(control,value){control.value=value;control.dispatchEvent(new control.ownerDocument.defaultView.Event('input',{bubbles:true}))}
+async function controls(win){
+  const doc=win.document, canvas=doc.querySelector('canvas'), mode=doc.querySelector('#mode'), sound=doc.querySelector('#sound');
+  let captured;
+  canvas.setPointerCapture=id=>{captured=id};
+  const finger=(type,xpos,ypos)=>canvas.dispatchEvent(new win.PointerEvent(type,{pointerId:27,pointerType:'touch',clientX:xpos,clientY:ypos}));
+  finger('pointerdown',143,214);finger('pointermove',206,142);
+  check(captured===27&&mode.getAttribute('aria-pressed')==='false','触控转弯');
+  for(let step=0;step<38;step++)win.advance(.025);
+  finger('lostpointercapture',206,142);delete canvas.setPointerCapture;
+  mode.click();check(mode.getAttribute('aria-pressed')==='true','触控后巡航');
+  const studio=new win.OfflineAudioContext(2,22050,44100);
+  studio.resume=()=>Promise.resolve();win.AudioContext=function(){return studio};
+  sound.click();check(sound.getAttribute('aria-pressed')==='true','开启环境音');
+  const data=await studio.startRendering();
+  check(data.getChannelData(0).some(value=>Math.abs(value)>.0005),'离线音轨为空');
+  sound.click();check(sound.getAttribute('aria-pressed')==='false','恢复静音');
+}
+async function capture(win,slug,width,stage){
+  win.draw();
+  const canvas=win.document.querySelector('canvas');
+  const gl=canvas.getContext('webgl2');
+  check(gl&&gl.getError()===gl.NO_ERROR,'WebGL 2');
+  const data=canvas.toDataURL('image/jpeg',.92);
+  check(data.length>15000,'空白画面');
+  const response=await fetch(`/frame/${slug}-${width}-${stage}.jpg`,{method:'POST',body:data.split(',')[1]});
+  check(response.ok,'写入样张失败');
+}
+function layout(doc,phase){
+  const width=doc.documentElement.clientWidth, height=doc.documentElement.clientHeight;
+  check(doc.documentElement.scrollWidth<=width,'横向溢出 '+phase);
+  for(const item of doc.querySelectorAll('button,input,summary,.home,.clock,.speed,h1,main>a,footer a')){
+    const box=item.getBoundingClientRect();
+    if(!box.width||!box.height)continue;
+    check(box.left>=-1&&box.right<=width+1&&box.top>=-1&&(!doc.querySelector('#world')||box.bottom<=height+1),`越界 ${phase} ${item.id||item.tagName} ${JSON.stringify(box)}`);
+  }
+}
+async function load(url,width,height){
+  frame.width=width;frame.height=height;
+  frame.style.transform=`scale(${Math.min(1,innerWidth/width,(innerHeight-53)/height)})`;
+  await new Promise(resolve=>{frame.onload=resolve;frame.src=url});
+  return frame.contentWindow;
+}
+async function run(){
+  for(const [width,height] of [[1440,900],[390,844]]){
+    const home=await load('/lines/index.html',width,height);
+    const routes=[...home.document.querySelectorAll('main a')].map(link=>[link.id,link.href]);
+    check(routes.length===3,'入口缺失');layout(home.document,'entry');
+    for(const [slug,url] of routes){
+      log.textContent=slug+' · '+width;
+      const win=await load(url,width,height),doc=win.document,by=id=>doc.getElementById(id);
+      await Promise.all([...doc.images].map(image=>image.decode()));
+      await win.testReady;
+      check(!by('start').disabled&&by('notice').hidden,'加载失败 '+by('notice').textContent);
+      layout(doc,'intro');
+      const total=Number(by('seek').max), mid=Math.round(total/2);
+      by('sound').click();check(by('sound').getAttribute('aria-pressed')==='false','静音');
+      by('start').click();check(doc.body.classList.contains('riding'),'开始');layout(doc,'ride');
+      inputs(by('pace'),58);check(by('setting').textContent==='58','调速');
+      by('follow').click();check(by('follow').getAttribute('aria-pressed')==='true','随坡');
+      doc.body.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowLeft',code:'ArrowLeft',bubbles:true}));
+      check(by('mode').getAttribute('aria-pressed')==='false','手动转弯');
+      win.advance(.09);win.draw();
+      doc.body.dispatchEvent(new win.KeyboardEvent('keyup',{key:'ArrowLeft',bubbles:true}));
+      by('mode').click();check(by('mode').getAttribute('aria-pressed')==='true','自动');
+      await controls(win);
+      by('pause').click();check(doc.body.classList.contains('paused'),'暂停');layout(doc,'pause');
+      if(width===390){
+        frame.width=844;frame.height=390;
+        layout(doc,'landscape');
+        frame.width=390;frame.height=844;win.resize();
+      }
+      for(const [stage,distance] of [['start',0],['middle',mid],['end',total]]){
+        inputs(by('seek'),distance);
+        for(const light of ['day','night']){
+          if((by('lighting').getAttribute('aria-pressed')==='true')!==(light==='night'))by('lighting').click();
+          check(Number(by('seek').value)===distance&&by('lighting').getAttribute('aria-pressed')===String(light==='night'),'日夜进度');
+          await capture(win,slug,width,stage+'-'+light);
+        }
+      }
+      check(by('percent').textContent==='100.0%'&&doc.querySelector('h1').textContent==='抵达终点','抵达');
+      by('start').click();check(Number(by('seek').value)===0,'重滑');by('pause').click();
+      doc.querySelector('summary').click();check(doc.querySelector('.notes').open,'换场');
+      check(doc.querySelectorAll('.notes a[href^="../"]').length===2,'场间链接');
+      for(const link of doc.querySelectorAll('.notes a[href^="../"]')){
+        const box=link.getBoundingClientRect();
+        check(doc.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===link,'换场链接被遮挡');
+      }
+      doc.body.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+      check(!doc.querySelector('.notes').open,'关闭出处');
+      check(doc.querySelector('.home').href.endsWith('/lines/index.html#'+slug),'返回');
+      report.results.push({slug,width,height,total,images:6,webgl2:true,syntheticTouch:true,offlineAudio:true,linksVisible:true,landscape:width===390});
+    }
+  }
+}
+run().catch(error=>report.errors.push(log.textContent+': '+error.stack)).finally(async()=>{
+  log.textContent=report.errors.length?report.errors.join(' / '):'三条线路 · 两种视口 · 36 张日夜样张已核对';
+  await fetch('/done',{method:'POST',body:JSON.stringify(report)});
+});
+</script></html>

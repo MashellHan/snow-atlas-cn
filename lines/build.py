@@ -1,0 +1,76 @@
+import base64
+import json
+import re
+from pathlib import Path
+
+from PIL import Image
+
+from scenery import encode, grove, panorama
+from tracks import ROOT, RUNS, load
+
+HERE = Path(__file__).resolve().parent
+DEST = ROOT / 'qa/lines'
+STORIES = {
+    'wanlong': ('穿过林间长弯，滑向尖顶酒店。', 'FREE滑雪', '7707088534142373738',
+                '长龙道两段按图上同一点相接，进度沿用模板长度。8° 是整道资料值，不是逐段坡度。林口参考 00:03，后段建筑按导览图和制作说明模拟。'),
+    'xueruyi': ('沿山肩折返，在 G1 站前收板。', '豆哥周末去哪儿', '7472040104194854179',
+                '依据 A1 线位，按 00:09 的开阔入口、03:04 的褐山与红网、05:58 的站房还原。图列水平长 3,518 米，与模型坡长口径不同。'),
+    'jikepulin': ('从雪脊划过长弧，落入静泉谷。', 'Tim老师爱滑雪', '7722334396187120890',
+                  '沿望泉道图线模拟至静泉谷交点，不是山脚。00:08 的高山雪沟与压雪棱用于材质参考，未定位到具体路段。'),
+}
+
+
+def inline(image):
+    return 'data:image/webp;base64,' + base64.b64encode(image).decode('ascii')
+
+
+def render(template, fields):
+    return re.sub(r'@@(\w+)@@', lambda match: str(fields[match[1]]), template)
+
+
+def poster(slug, sky, wood):
+    image = sky.crop((1270, 204 if slug == 'jikepulin' else 252, 2820, 660)).convert('RGBA')
+    if slug == 'wanlong':
+        for number in range(49):
+            xpos = (number*197) % 1640 - 95
+            height = 106 + (number*43)%260
+            slot = number%12
+            left, top = slot%4 * 512, slot//4 * 1024
+            pine = wood.crop((left, top, left+512, top+1024)).resize((height//2,height),Image.Resampling.LANCZOS)
+            image.alpha_composite(pine, (xpos,422-height))
+    return inline(encode(image.convert('RGB'), 84))
+
+
+def build():
+    template = (HERE/'slope.html').read_text()
+    wood = grove()
+    texture = inline(encode(wood, 74))
+    items = []
+    for slug, (resort, name, latin, _, length, intro, _) in RUNS.items():
+        info = load(slug)
+        sky = panorama(slug)
+        tagline, author, film, story = STORIES[slug]
+        banner = poster(slug, sky, wood)
+        items.append(f'''<a id="{slug}" href="{slug}/index.html" style="--scene:url('{banner}')">
+          <div class="inner"><div><div class="line"><h2>{name}</h2><span>{resort}</span></div><p>{tagline}</p></div>
+          <div class="run">{length:,} m<svg aria-hidden="true" viewBox="0 0 42 30"><path d="M1 15h38M27 3l12 12-12 12"/></svg></div></div></a>''')
+        links = ''.join(f'<a href="../{other}/index.html">{record[0]} · {record[1]}</a>'
+                        for other, record in RUNS.items() if other != slug)
+        junctions = [[distance, '图上交点 · ' + ' / '.join(names[:2])] for distance, names in info['joins'].items()
+                     if 35 <= distance < length-35]
+        entry = render(template, dict(slug=slug, name=name, resort=resort, latin=latin, length=length,
+                       km=f'{length/1000:.2f}', formatted=f'{length:,}', intro=intro, story=story, links=links,
+                       credit=info['notice'], film='https://www.douyin.com/video/'+film, author=author,
+                       valley=round(length*.89), grooves='.081' if slug=='jikepulin' else '.033',
+                       wear='.63' if slug=='jikepulin' else '1.14' if slug=='xueruyi' else '1.',
+                       track=json.dumps(info['track'], separators=(',',':')), junctions=json.dumps(junctions,ensure_ascii=False),
+                       range=inline(encode(sky,82)), grove=texture if slug!='jikepulin' else inline(encode(Image.new('RGBA',(4,4)),80))))
+        target = DEST / slug / 'index.html'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(entry)
+        print(slug, len(info['track']), target.stat().st_size)
+    (DEST/'index.html').write_text(render((HERE/'index.html').read_text(), {'runs': '\n'.join(items)}))
+
+
+if __name__ == '__main__':
+    build()
