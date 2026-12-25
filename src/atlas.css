@@ -8,7 +8,7 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{max-width:108rem;margin:auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body{max-width:calc(113.3rem + 2 * var(--gutter));margin:auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 ::selection{background:var(--ink);color:white}
 h1,h2,h3,p{margin:0;min-width:0;overflow-wrap:anywhere}
 h1,h2,h3{line-height:1.2;text-wrap:balance;font-weight:700}
@@ -20,9 +20,9 @@ button,select,summary,a{cursor:pointer}
 button{padding:0 12px;border:0;background:transparent;min-height:44px;font-weight:550}
 button:disabled{cursor:default;color:var(--muted);text-decoration:line-through}
 :where(button:active:not(:disabled)){background:var(--tint)}
-#resorts button:active{color:white;background:#244656}
 :focus-visible,#widthList p:focus,#ref-satellite:focus,#ref-missing:focus,#liftInspect:focus{outline:3px solid var(--accent);outline-offset:-3px}
-header :focus-visible,#ink:focus-visible,#ride:focus-visible,.modes button[aria-pressed=true]:focus-visible{outline:2px solid white;outline-offset:-5px;box-shadow:inset 0 0 0 5px var(--ink)}
+header :focus-visible{outline:2px solid white;outline-offset:-4px}
+#ink:focus-visible,#ride:focus-visible,.modes button[aria-pressed=true]:focus-visible{outline:2px solid white;outline-offset:-5px;box-shadow:inset 0 0 0 5px var(--ink)}
 input[type=search],select{min-width:0;min-height:44px;padding:0 12px;border:1px solid #8499a3;border-radius:4px;color:var(--ink);background:var(--paper);font-size:16px}
 input::placeholder{color:var(--muted);opacity:1}
 header,nav,h1,nav label,#resorts,.bar,.title,.modes,.hints,.search,.detailhead,.detailactions,.indexhead,.ends,.dialogtop,.liftActions,.runhead,.runfoot,.imagebar,footer,#legend{display:flex;align-items:center}
@@ -30,12 +30,14 @@ header{min-height:64px;gap:32px;padding-inline:var(--gutter);background:var(--in
 h1{flex:none;gap:10px;font-size:22px;letter-spacing:.04em}
 h1 svg{width:36px}
 nav{min-width:0;flex:1;gap:24px}
-nav label{flex:none;gap:8px;color:#c0d0d8;font-size:13px}
-nav select{border:0;background:var(--ink);color:white;padding-inline:4px;font-weight:600}
+nav label{position:relative;flex:none}
+nav label::after{content:"";position:absolute;right:15px;top:calc(50% - 7px);width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+nav select{appearance:none;border-color:#96b2c0;background:var(--ink);color:white;padding-inline:12px 36px;font-weight:600}
 #resorts{min-width:0;gap:4px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#718d9b var(--ink)}
-#resorts button{white-space:nowrap;color:#d8e4e9;flex:none;min-height:56px;position:relative;font-size:15px}
+#resorts button{white-space:nowrap;color:#eef7fb;flex:none;min-height:56px;position:relative;font-size:15px}
+#resorts button::after{content:"";position:absolute;inset:auto 12px 0;height:1px;background:#7896a6}
 #resorts [aria-selected=true]{color:white;font-weight:700}
-#resorts [aria-selected=true]::after{content:"";position:absolute;inset:auto 12px 0;height:3px;background:var(--signal)}
+#resorts [aria-selected=true]::after{height:3px;background:var(--signal)}
 #advisory{padding:8px var(--gutter);background:#fff4e9;color:var(--lift);font-size:14px}
 .sheet{display:flex;flex-direction:column;height:clamp(652px,calc(100svh - 68px),1200px)}
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,22%,384px);border-bottom:1px solid var(--rule);flex:1;min-height:0}
@@ -126,6 +128,12 @@ aside{border-left:1px solid var(--rule)}
 #catalog{min-height:0;flex:1;overflow:auto;scrollbar-width:thin}
 .row{width:100%;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;text-align:left;gap:8px;font-size:15px;padding:11px var(--pad);border-bottom:1px solid var(--rule);min-height:49px;overflow-wrap:anywhere}
 .row em{font-style:normal;font-weight:400;white-space:nowrap}
+#catalog em{min-width:60px;text-align:right}
+.measure{display:block;position:relative;height:2px;margin:1px 0 2px;pointer-events:none}
+.measure::before{content:"";position:absolute;right:0;height:100%;width:clamp(32px,4.5vw,76px);background:var(--accent);opacity:.7;transform:scaleX(var(--share));transform-origin:right}
+#catalog .measure::before{width:60px}
+td .refLink:has(.measure){text-decoration:none}
+td .refLink:has(.measure) small{text-decoration:underline;text-underline-offset:2px}
 .row[aria-current]{background:var(--tint);font-weight:700}
 #catalog p{padding:var(--pad)}
 #runs{padding:36px var(--gutter) 20px}
@@ -208,10 +216,14 @@ footer strong{color:var(--ink)}footer a{margin-left:auto}
 #bigger,#smaller{font-size:23px}
 @media(hover:hover){
   #resorts button:hover,nav select:hover,#dismiss:hover{background:#244656;color:white}
-  .row:hover,tbody tr[data-route]:hover>*,.tools button:not(:disabled):not([aria-pressed=true]):hover,.hints>button:hover,thead th[aria-sort=none]:hover{background:var(--neutral)}
+  nav select:hover{border-color:white}
+  #resorts [aria-selected=false]:hover::after{background:white;height:2px}
+  .row:not([aria-current]):hover,tbody tr[data-route]:not([aria-current]):hover>*,.tools button:not(:disabled):not([aria-pressed=true]):hover,.hints>button:hover,thead th[aria-sort=none]:hover{background:var(--neutral)}
+  #catalog .row:hover>span,tbody tr[data-route]:hover th span{text-decoration:underline;text-underline-offset:3px}
   #ride:not(:disabled):hover,#rideHere:not(:disabled):hover{background:#ffa26d}
   a:hover,.related:hover,.refLink:hover{text-decoration-thickness:2px}
 }
+#resorts button:active,nav select:active{background:#345b6e;color:white}
 @media(max-width:1260px){
   header{gap:16px}nav{gap:10px}#resorts button{padding-inline:10px}
   #legend,.hints{column-gap:6px}#legend [data-count]::after{display:none}
@@ -226,7 +238,8 @@ footer strong{color:var(--ink)}footer a{margin-left:auto}
   :root{--gutter:16px}
   header{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;padding-inline:var(--gutter);min-height:0}
   h1{font-size:19px;gap:8px}h1 svg{width:30px}
-  header nav{display:contents}nav label{justify-content:end;min-width:0}nav select{max-width:100%;font-size:16px}
+  header nav{display:contents}nav label{justify-content:end;min-width:0;margin-top:6px}nav select{max-width:100%;padding-inline:8px 30px}
+  nav label::after{right:12px}
   #resorts{grid-column:1/-1;margin-inline:calc(-1 * var(--gutter));padding-inline:6px;gap:0;scrollbar-width:none}
   #resorts button{min-height:44px;font-size:15px}
   .sheet,.workspace{display:block;height:auto}.map{border-bottom:1px solid var(--rule)}
@@ -251,6 +264,7 @@ footer strong{color:var(--ink)}footer a{margin-left:auto}
   .runhead input{grid-column:2/-1}.runhead select,.runhead input{width:100%}
   #method,.runfoot{font-size:13px}#method{margin-block:10px 12px}
   .scrollgrid{container-type:inline-size}
+  td .measure::before{width:13cqw}
   #method span{display:inline}
   table{table-layout:fixed;width:148%;font-size:14px}
   th,td{padding:0 3px}th:first-child{width:28vw;width:29cqw;min-width:0;padding-left:9px}

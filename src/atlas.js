@@ -251,8 +251,8 @@ function inspect() {
   }
   panel.innerHTML=`<div class="detailhead"><h3>${esc(item.name)}</h3><button id="close" aria-label="取消选择">×</button></div>
     <div class="meta"><i class="${item.level}"></i>${lift?'上山设施':levels[item.level]} / ${item.kind}</div>
-    <div class="metrics"><div><small>平距估算</small><strong>${fmt(item.length)}</strong></div><div><small>端点高差</small><strong>${fmt(item.delta)}</strong></div><div><small>平均倾角</small><strong>${item.angle}°</strong></div></div>
-    ${chart(item)}${extra}${links}${lift?'':'<div class="detailactions"><button id="compare">返回参数表</button><button id="rideHere" aria-haspopup="dialog">漫游此段</button></div>'}`;
+    <div class="metrics"><div><small>平距估算</small><strong>${fmt(item.length)}</strong></div><div><small>端点高差</small><strong>${fmt(item.delta)}</strong></div><div><small>${item.guide?'估算均坡':'平均倾角'}</small><strong>${item.angle}°</strong></div></div>
+    ${chart(item)}${extra}${links}${lift?'':`<div class="detailactions"><button id="compare">返回参数表</button><button id="rideHere" aria-haspopup="dialog">${item.guide?'漫游全程':'漫游此段'}</button></div>`}`;
   panel.scrollTop=0;
   if(!lift){
     updateFacts(item);
@@ -267,11 +267,15 @@ function inspect() {
 }
 
 function matchesRoute(item,query){
+  if(scene.slug==='wanlong'&&/^#0?[12]$/.test(query))return item.guide==='W01';
+  if(item.guide==='W01'&&(/^(?:1\s*号?\s*)?长龙道(?:〔[12]〕)?$/.test(query)||item.ways.includes(Number(query))))return true;
   return [item.name,item.tags.name,item.tags['name:en'],item.tags.ref,item.tags['piste:ref'],item.tags.alt_name,item.kind,'#'+item.index].join(' ').toLowerCase().includes(query);
 }
 
-function routeButton(item){
-  return `<button class="row" data-route="${item.id}" aria-label="${esc(item.name)}，${isLift(item)?item.kind:levels[item.level]}，平距约 ${item.length} 米" ${selected===item?'aria-current="true"':''}><i class="${item.level}"></i><span>${esc(item.name)}${isLift(item)&&!item.name.includes(item.kind)?' / '+item.kind:''}</span><em>${fmt(item.length)}</em></button>`;
+function routeButton(item,longest){
+  const lift=isLift(item);
+  const label=lift?`<span>${esc(item.name)}${item.name.includes(item.kind)?'':' / '+esc(item.kind)}</span>`:runName(item);
+  return `<button class="row" data-route="${item.id}" aria-label="${esc(item.name)}，${lift?item.kind:levels[item.level]}，平距约 ${item.length} 米" ${selected===item?'aria-current="true"':''}><i class="${item.level}"></i>${label}<em>${fmt(item.length)}${lift?'':measure(item.length,longest)}</em></button>`;
 }
 
 function liftRows(){
@@ -290,9 +294,10 @@ function catalog() {
     key.hidden=!count;key.dataset.count=count;
   }
   pressed('lifts',showLifts);pressed('labels',labels);
-  const runs=visible.filter(item=>!isLift(item));
+  const runs=listedRuns();
+  const longest=Math.max(...scene.routes.slice(0,scene.count).map(item=>item.length));
   text('results',`${runs.length} 段`);
-  byId('catalog').innerHTML=runs.map(routeButton).join('')||'<p>没有匹配的雪道。<button id="clear">清除筛选</button></p>';
+  byId('catalog').innerHTML=runs.map(item=>routeButton(item,longest)).join('')||'<p>没有匹配的雪道。<button id="clear">清除筛选</button></p>';
   if (byId('clear')) byId('clear').onclick=()=>{clearFilters();catalog();fit();};
   liftRows();runRows();inspect();requestDraw(false);
 }
@@ -530,13 +535,13 @@ byId('mapReturn').onclick=returnToMap;
 byId('uphill').addEventListener('click',event=>{
   const row=event.target.closest('[data-route]');
   if(!row||!scene)return;
-  const item=scene.routes.find(route=>route.id===Number(row.dataset.route));
+  const item=routeById(Number(row.dataset.route));
   select(item);
   if(!isLift(item)){byId('uphill').open=false;returnToMap();}
 });
 document.querySelector('aside').addEventListener('click',event=>{
   const row=event.target.closest('[data-route]');
-  if (row&&scene) select(scene.routes.find(item=>item.id===Number(row.dataset.route)));
+  if (row&&scene) select(routeById(Number(row.dataset.route)));
 });
 let retries=0;
 byId('ride').onclick=openRide;
@@ -561,7 +566,7 @@ async function openRide(event){
   }finally{
     if(ticket===current){
       button.textContent='雪道漫游';button.disabled=!scene;
-      if(local){local.disabled=false;local.textContent=failed?'重试漫游':'漫游此段';}
+      if(local){local.disabled=false;local.textContent=failed?'重试漫游':selected?.guide?'漫游全程':'漫游此段';}
       if(failed)opener.focus({preventScroll:true});
     }
   }

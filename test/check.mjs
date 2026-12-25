@@ -24,9 +24,9 @@ assert.equal(new Set(widthsByRun.map(row=>row[0])).size,16);
 assert.equal(runs.filter(row=>row[20]).length,168);
 assert.equal(runs.filter(row=>!row[5]&&row[20]).length,137);
 assert.equal(runs.filter(row=>!row[5]&&row[22]).length,38);
-assert.equal(runs.filter(row=>!row[5]&&!row[20]).length,566);
-assert.equal(coverage.reduce((sum,row)=>sum+Number(row[16]),0),566);
-assert.equal(coverage.reduce((sum,row)=>sum+Number(row[17]),0),292);
+assert.equal(runs.filter(row=>!row[5]&&!row[20]).length,565);
+assert.equal(coverage.reduce((sum,row)=>sum+Number(row[16]),0),565);
+assert.equal(coverage.reduce((sum,row)=>sum+Number(row[17]),0),291);
 assert.equal(widthsByRun.filter(row=>row[0]==='xueruyi'&&!row[8]).length,22);
 assert.equal(widthsByRun.filter(row=>row[0]==='xueruyi'&&row[8]==='R118').length,1);
 assert.equal(widthsByRun.filter(row=>!row[6]).length,24);
@@ -73,6 +73,9 @@ assert.equal(runs.find(row=>row[19]==='alpine'&&row[2]==='岩石')[22],'38');
 let count=0,peaks=0,widths=0,forest=0,observations=0;
 assert.equal(digest('site/index.html'),htmlSHA);
 const page=read('site/index.html');
+const chongli=page.match(/<optgroup label="崇礼">(.*?)<\/optgroup>/)[1];
+assert.deepEqual([...chongli.matchAll(/<option value="([a-z]+)">/g)].map(match=>match[1]),
+  ['wanlong','yunding','thaiwoo','xueruyi','fulong','duolemeidi','cuiyunshan','shixuechuan']);
 const icons=[...page.matchAll(/<link rel="icon"[^>]*href="([^"]+)"/g)].map(match=>match[1]);
 assert.deepEqual(icons.map(name=>name.split('.').pop()),['png','svg']);
 for(const name of icons){
@@ -91,13 +94,14 @@ for(const [slug,compressed] of Object.entries(files)){
     if(!nodes.has(id))nodes.set(id,{});
     return nodes.get(id);
   };
-  const view=runInNewContext(read('src/runs.js')+'\n({widthNotes,runRows,updateFacts,widthExplanation})',{
+  const view=runInNewContext(read('src/runs.js')+'\n({widthNotes,runRows,updateFacts,widthExplanation,routeById})',{
     scene:{...scene,detail:extra},byId,esc:String,text:(id,value)=>{byId(id).textContent=value;},
-    visible:routes,isLift:route=>route.level==='lift',levels:{},keys:[],filter:'all',selected:null,related:String
+    visible:routes,isLift:route=>route.level==='lift',levels:{},colors:{},keys:[],filter:'all',selected:null,related:String
   });
   view.widthNotes();view.runRows();
-  const widthCells=[...byId('values').innerHTML.matchAll(/<button class="refLink" .*?<\/button>/g)].map(match=>match[0]);
-  assert.equal(widthCells.length,scene.count);
+  const widthCells=new Map([...byId('values').innerHTML.matchAll(/<tr data-route="(\d+)"[^>]*>(.*?)<\/tr>/g)].map(([,id,row])=>[Number(id),row.match(/<button class="refLink" .*?<\/button>/)[0]]));
+  assert.equal(widthCells.size,scene.count);
+  if(slug==='songhuahu')assert.deepEqual([...widthCells.keys()].slice(-5),[18,19,25,47,48].map(index=>routes[index-1].id));
   assert.equal(byId('trailData').hidden,false);
   assert(byId('trailTitle').textContent.startsWith(short+' · '));
   assert(!/undefined|NaN/.test(byId('widthList').innerHTML||''));
@@ -124,6 +128,32 @@ for(const [slug,compressed] of Object.entries(files)){
   const [west,south,east,north]=inRegion[region];
   assert(scene.center[0]>west&&scene.center[0]<east&&scene.center[1]>south&&scene.center[1]<north);
   const sheet=read(`site/maps/${slug}.svg`);
+  if(slug==='wanlong'){
+    const [whole,shortRun]=routes;
+    assert.equal(scene.count,34);
+    assert.deepEqual([whole.id,whole.name,whole.level,whole.guide],[1353185032,'1 长龙道','easy','W01']);
+    assert.equal(view.routeById(771169386),whole);
+    assert.equal(view.routeById(1353185032),whole);
+    assert.deepEqual([shortRun.id,shortRun.index,shortRun.name],[771169387,3,'2 短龙道']);
+    assert.equal(whole.points.length,328);
+    assert.deepEqual([whole.points[0],whole.points[83],whole.points.at(-1)],[[792,462,2105],[1395,-254,2008],[661,-1312,1681]]);
+    assert.equal(whole.points.filter(point=>point.join()==='1395,-254,2008').length,1);
+    assert.deepEqual([whole.length,whole.delta,whole.angle],[3963,424,6.1]);
+    assert.deepEqual(extra.metrics[whole.id],[3992,null,10.7,0,95]);
+    assert(!extra.metrics[771169386]);
+    assert.equal(whole.joins.length,6);
+    for(const item of routes.slice(0,scene.count))for(const id of item.joins){
+      assert(id!==item.id&&id!==771169386&&view.routeById(id).joins.includes(item.id));
+    }
+    for(const content of [sheet,byId('values').innerHTML]){
+      assert.equal(content.match(/>1 长龙道</g)?.length,1);
+      assert(!content.includes('长龙道〔'));
+    }
+    assert(!byId('trailList').innerHTML.includes('关联图 1、2 ·'));
+    const exported=runs.filter(row=>row[19]===slug&&row[2].includes('长龙道'));
+    assert.equal(exported.length,1);
+    assert.deepEqual(exported[0].slice(28),['W01','','','4160']);
+  }
   assert.match(sheet,/width="3000" height="2160"/);
   assert.doesNotMatch(sheet,/<script|<foreignObject|(?:href|src)="https?:/i);
   for(const path of [compressed,layers[slug]])assert.equal(path.split('.')[1],digest('site/'+path).slice(0,16));
@@ -145,7 +175,7 @@ for(const [slug,compressed] of Object.entries(files)){
     const geometry=JSON.stringify(route.points);
     assert(!geometries.has(geometry)&&!geometries.has(JSON.stringify([...route.points].reverse())));geometries.add(geometry);
     assert.notEqual(route.tags['piste:grooming'],'backcountry');
-    assert.equal(route.index,index+1);assert.equal(route.level==='lift',index>=scene.count);
+    assert.equal(route.index,index+1+(slug==='wanlong'&&index>0?1:0));assert.equal(route.level==='lift',index>=scene.count);
     for(const [pointIndex,[east,south]] of route.points.entries()){
       if(!pointIndex)continue;
       const [startX,startY]=route.points[pointIndex-1],deltaX=east-startX,deltaY=south-startY;
@@ -176,7 +206,8 @@ for(const [slug,compressed] of Object.entries(files)){
     const destination=record[30]==='估算'?'satellite':reference?extra.references.indexOf(reference):'missing';
     const binding=`data-ref="${destination}" data-width-id="${route.id}" aria-controls="ref-${destination}"`;
     view.updateFacts(route);
-    assert(widthCells[index].includes(binding)&&byId('facts').innerHTML.includes(binding));
+    assert(widthCells.get(route.id).includes(binding)&&byId('facts').innerHTML.includes(binding));
+    assert.equal(widthCells.get(route.id).includes('class="measure"'),!!record[29]);
     assert(byId('facts').innerHTML.includes(`>${record[29]?record[29]+' 米':'—'}</button>`));
     if(destination==='missing'||destination==='satellite'){
       const note=view.widthExplanation(route);
@@ -185,7 +216,7 @@ for(const [slug,compressed] of Object.entries(files)){
       if(reference)assert(note.includes(reference.scope));
     }else assert(byId('widthList').innerHTML.includes(`id="ref-${destination}"`));
     if(!record[22]&&width!=null)assert.deepEqual(record.slice(29),[String(width),'估算','']);
-    else if(!reference)assert.deepEqual(record.slice(29),['','','']);
+    else if(!reference)assert.deepEqual(record.slice(29),['','',route.guide?entry(route.guide).length:'']);
     else if(record[22]||record[29]){
       assert.equal(record[29],String(reference.width));
       if(record[22])assert.equal(record[29],record[22]);
@@ -209,15 +240,16 @@ for(const [slug,compressed] of Object.entries(files)){
     if(peak!=null)peaks++;count++;
   }
   for(const [first,second] of paired[slug]||[]){
-    const left=routes[first-1],right=routes[second-1];
+    const left=routes.find(item=>item.index===first),right=routes.find(item=>item.index===second);
+    view.updateFacts(left);assert(byId('facts').innerHTML.includes(String(right.id)));
     assert.equal(left.name.split(/[〔（]/)[0],right.name.split(/[〔（]/)[0]);
     assert(Math.hypot(...left.points.at(-1).slice(0,2).map((value,axis)=>value-right.points[0][axis]))<20);
   }
   seen.add(digest(`assets/maps/${slug}.json`));
 }
-assert.deepEqual([seen.size,ids.size,count,runs.length,widths,peaks,observations,sections.length,forest],[39,1035,754,754,51,731,450,450,513815]);
+assert.deepEqual([seen.size,ids.size,count,runs.length,widths,peaks,observations,sections.length,forest],[39,1034,753,753,51,730,450,450,513815]);
 const old=runs.filter(row=>row[17]==='崇礼');
-assert.deepEqual([old.length,old.filter(row=>row[5]).length,old.filter(row=>row[7]).length],[192,36,190]);
+assert.deepEqual([old.length,old.filter(row=>row[5]).length,old.filter(row=>row[7]).length],[191,36,189]);
 assert.equal(old.filter(row=>[1,2].includes(+row[13])).reduce((sum,row)=>sum+Number(row[13]),0),20);
 console.log({runs:count,peaks,widths,forest,observations});
 const Mountain=runInNewContext(read('src/relief.js')+'\nMountain',{atob,clamp:(value,min,max)=>Math.max(min,Math.min(max,value))});
