@@ -114,13 +114,14 @@ async function test(frame) {
     get('mapReturn').click();assert(doc.activeElement===get('ink'),'返回地图焦点');get('reset').click();
     const grid=body.closest('.scrollgrid');
     assert(body.rows[0].cells[4].getBoundingClientRect().right<=grid.getBoundingClientRect().left+grid.clientWidth+1,'表内首屏未显示最大坡');
-    const checkWidth=(row,expected)=>{
+    const checkWidth=(row,expected,source)=>{
       row.querySelector('th button').click();
       const name=row.querySelector('th span').textContent;
       for(const button of [row.cells[2].querySelector('button'),get('facts').querySelector('button[data-ref]')]){
         assert(button.dataset.widthId===row.dataset.route&&button.offsetHeight>=44,'宽度按钮与图段关联');
         button.click();
         assert(get('notes').open&&doc.activeElement.id===button.getAttribute('aria-controls')&&doc.activeElement.textContent.includes(expected),'宽度说明 '+name);
+        if(source)assert(doc.activeElement.querySelector('a')?.textContent.startsWith(source+' · '),'宽度出处 '+name);
         assert(get('backToRun').textContent===(button.closest('#facts')?'返回雪道详情':'返回参数表'),'返回位置');
         get('backToRun').click();
         assert(doc.activeElement===button&&!get('notes').open&&row.hasAttribute('aria-current')&&get('inspect').querySelector('h3').textContent===name,'返回宽度按钮并保留选道');
@@ -134,7 +135,9 @@ async function test(frame) {
     }
     if(slug==='xueruyi'){
       checkWidth(body.rows[0],'均宽 36 米');
-      checkWidth(body.querySelector('[data-route="1313133095"]'),'重号');
+      const b7=body.querySelector('[data-route="1313133095"]');
+      assert(b7.cells[2].textContent==='35整道均宽'&&b7.cells[1].textContent==='589整道561','雪如意 B7 整道资料与图段区分');
+      checkWidth(b7,'均宽 35 米','R118');
       get('reset').click();
       const first=body.rows[0],b1=body.querySelector('[data-route="1313133097"]');
       assert(first.cells[2].textContent==='36整道均宽'&&first.cells[1].textContent==='3586整道3518','改编图整道');
