@@ -4,7 +4,7 @@ import {runInNewContext, Script} from 'node:vm';
 
 const read = name => readFileSync(new URL(`../qa/lines/${name}index.html`, import.meta.url), 'utf8');
 const index = read('');
-const distances = {wanlong:4160, xueruyi:3586, jikepulin:858, huaibei:846};
+const distances = {wanlong:4160, xueruyi:3586, jikepulin:858, huaibei:846, alpine:7678};
 const backdrops = new Set();
 const tracks = new Set();
 for (const [slug, length] of Object.entries(distances)) {
@@ -44,17 +44,25 @@ for (const [slug, length] of Object.entries(distances)) {
   const runtime = [piece('const {PI,','function surface('),piece('class Batch','function skis('),
     piece('function naturalSpeed','function setPace'),piece('function advance','function syncTime'),
     'const keys=new Set();let drag=null;viewWidth=1440;viewHeight=900;',
-    '({state,rows,route,advance,keys,camera,structures,vegetation,Batch})'].join('\n');
-  const {state,rows,route,advance,keys,camera,structures,vegetation,Batch}=runInNewContext(runtime,{
+    '({state,rows,route,advance,keys,camera,structures,vegetation,Batch,naturalSpeed,junctions})'].join('\n');
+  const {state,rows,route,advance,keys,camera,structures,vegetation,Batch,naturalSpeed,junctions}=runInNewContext(runtime,{
     $:()=>({max:length}),matchMedia:()=>({matches:false})
   });
   assert.equal(rows.length, length+519);
+  if(slug==='alpine'){
+    assert(page.includes('山顶至回村下段交点')&&!page.includes('海陀穿越全程'));
+    assert(junctions.some(([distance,name])=>distance===3602&&name.includes('银河')));
+    assert(route(0).span>route(400).span&&route(400).span<6);
+    assert(route(160).yaw-route(100).yaw < -1.5 && route(460).yaw-route(400).yaw > 1.5);
+    assert(naturalSpeed(route(116))<naturalSpeed(route(40)));
+    assert(Math.abs(route(0).Y-route(length).Y-898)<2);
+  }
   tracks.add(JSON.stringify(rows.filter(row=>row.s%100===0).map(row=>[row.yaw,row.grade,row.left,row.right])));
   const props=new Batch(100),nets=new Batch(100),trees=new Batch(100);
   let maxTurn=0;
   for(let metre=0;metre<=length;metre++){
     const row=route(metre);
-    assert(Object.values(row).every(Number.isFinite)&&row.grade>0&&row.span>6);
+    assert(Object.values(row).every(Number.isFinite)&&row.grade>0&&row.span>(slug==='alpine'?3.8:6));
     maxTurn=Math.max(maxTurn,Math.abs(row.yaw-route(metre+1).yaw)*row.span);
     if(metre%96===0||metre===length){
       state.s=metre;
@@ -73,7 +81,7 @@ for (const [slug, length] of Object.entries(distances)) {
   assert(maxTurn<1,'inside edge crosses the center of curvature');
   for(const pace of [null,5,75]){
     Object.assign(state,{s:0,x:0,v:0,t:0,edge:0,lean:0,pace,auto:true});
-    for(let tick=0;state.s<length&&tick<180000;tick++){
+    for(let tick=0;state.s<length&&tick<length*32;tick++){
       advance(.025);
       assert(Math.abs(state.x)<route(state.s).span);
     }

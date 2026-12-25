@@ -19,6 +19,8 @@ STORIES = {
                 '按怀北 6 号道图线重建，止于与 8 号道的共点。两侧红网、左侧高灯和林缘参考场区视频 00:06、00:24，视频未定位到 6 号道。'),
     'jikepulin': ('从雪脊划过长弧，落入静泉谷。', 'Tim老师爱滑雪', '7722334396187120890',
                   '沿望泉道图线模拟至静泉谷交点，不是山脚。00:08 的高山雪沟与压雪棱用于材质参考，未定位到具体路段。'),
+    'alpine': ('穿过山顶风栅，沿发卡弯滑到回村下段交点。', '佚之狐_ty', '7616052477004602856',
+               '只滑海陀穿越的山顶至回村下段交点，不进入回村雪道。组合视频 00:05、00:07 用于起点风栅、红网、蓝白小屋与雪痕；终点按图线共点截取。整道资料 9,600 米、均宽 9 米不用于本段计量。'),
 }
 
 
@@ -65,6 +67,7 @@ def build():
                        km=f'{length/1000:.2f}', formatted=f'{length:,}', intro=intro, story=story, links=links,
                        credit=info['notice'], film=source, author=author,
                        valley=round(length*.89), grooves='.081' if slug=='jikepulin' else '.033',
+                       finish='海陀穿越模拟段' if slug=='alpine' else name+'全程',
                        wear='.63' if slug=='jikepulin' else '1.14' if slug=='xueruyi' else '1.',
                        track=json.dumps(info['track'], separators=(',',':')), junctions=json.dumps(junctions,ensure_ascii=False),
                        range=inline(encode(sky,82)), grove=texture if slug!='jikepulin' else inline(encode(Image.new('RGBA',(4,4)),80))))

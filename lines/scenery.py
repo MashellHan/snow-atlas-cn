@@ -30,6 +30,10 @@ def winter_slope(slug, layer, ridge, light, sharp, field):
     snow = np.clip((cover-.13)*1.8, 0, 1)
     rock = [49, 56, 66] + light[:, :, None]*([103, 84, 68] if valley else [89, 81, 72])
     bare = rock + (ice-rock)*snow[:, :, None]
+    if slug == 'alpine':
+        stone = [56, 53, 57] + light[:, :, None]*[108, 89, 69]
+        gullies = np.clip(hollow*1.45 - wind*.23 - sharp*.08 + .06, 0, 1)
+        return stone + (ice-stone)*gullies[:, :, None]
 
     timber = np.clip((.93 if forest else .49 if valley else .19) - wind*.55 - hollow*.38, 0, 1)
     timber *= np.clip(1.13 - ridge/(175 if valley else 110), 0, 1)
@@ -66,7 +70,8 @@ def panorama(slug):
     alpine = slug == 'jikepulin'
     basin = slug == 'xueruyi'
     valley = slug == 'huaibei'
-    randomizer = np.random.default_rng(761204310 if valley else 398 if alpine else 915 if basin else 719)
+    haituo = slug == 'alpine'
+    randomizer = np.random.default_rng(746140127 if haituo else 761204310 if valley else 398 if alpine else 915 if basin else 719)
     width, height = 4096, 928
     pixels = width / (math.pi * 2)
     cols = np.arange(width)
@@ -83,6 +88,8 @@ def panorama(slug):
     haze = np.array([199, 219, 236] if alpine else [192, 213, 235] if basin else [199, 222, 241])
     if valley:
         zenith, haze = np.array([45, 107, 164]), np.array([205, 222, 237])
+    if haituo:
+        zenith, haze = np.array([30, 102, 194]), np.array([180, 205, 232])
     sky = zenith + np.exp(-4.9*np.maximum(0, altitude))[:, :, None]*(haze-zenith)
     mist = sum(noise(14*2**part, 23*2**part, (width, height)) * .57**part for part in range(5))
     clouds = np.clip((mist-1.05)*.092, 0, .29) * np.clip(altitude*3, 0, 1)
@@ -101,6 +108,9 @@ def panorama(slug):
         if valley:
             bearing = cols/pixels - math.pi
             ridge += (1-np.cos(2*(bearing+1.32)))*42 + 23*np.sin(9*bearing) - 12
+        if haituo:
+            bearing = cols/pixels - math.pi
+            ridge += (30+layer*12)*np.cos(bearing+.57) + 13*np.sin(6*bearing+layer) - 41
         ridge -= np.maximum(0, 1 - np.arange(depth)[:, None]/32)*150
         ridge -= np.maximum(0, (np.arange(depth)[:, None]-248)/31)*230
         dy, dx = np.gradient(ridge)
@@ -108,6 +118,8 @@ def panorama(slug):
         sharp = np.abs(dx)+np.abs(dy)*.085
         color = winter_slope(slug, layer, ridge, diffuse, sharp, field)
         fog = (.63, .43, .25, .085)[layer]
+        if haituo:
+            fog = (.83, .65, .48, .27)[layer]
         color = color*(1-fog) + haze*fog
         edge = np.rint(.70*pixels-ridge).astype(int).clip(0, height-1)
         for line in range(depth-1):

@@ -21,7 +21,7 @@ const server=createServer(async(request,response)=>{
       const type={html:'text/html',json:'application/json',png:'image/png',svg:'image/svg+xml'}[path.split('.').pop()];
       return finish(200,readFileSync(file),type);
     }
-    if(!/^\/lines\/(?:(?:wanlong|xueruyi|jikepulin|huaibei)\/)?index\.html$/.test(path))return finish(404);
+    if(!/^\/lines\/(?:(?:wanlong|xueruyi|jikepulin|huaibei|alpine)\/)?index\.html$/.test(path))return finish(404);
     const source=readFileSync(root+path,'utf8');
     return finish(200,source.replace('<head>','<head><script>if(parent!==window&&parent.watch)parent.watch(window)</script>').replace('boot().catch','window.testReady=boot().catch'));
   }
@@ -31,10 +31,10 @@ const server=createServer(async(request,response)=>{
   if(path==='/done'){
     const report=JSON.parse(body);
     writeFileSync(`${dest}/result.json`,JSON.stringify(report,null,2));
-    process.exitCode=report.errors.length||report.results.length!==8||report.returns.length!==8?1:0;
+    process.exitCode=report.errors.length||report.results.length!==10||report.returns.length!==10?1:0;
     console.log(report);finish(200);server.close();server.closeIdleConnections();return;
   }
-  if(!/^\/frame\/(wanlong|xueruyi|jikepulin|huaibei)-(1440|390)-(start|middle|end)-(day|night)\.jpg$/.test(path))return finish(400);
+  if(!/^\/frame\/(wanlong|xueruyi|jikepulin|huaibei|alpine)-(1440|390)-(start|middle|end|turn|woods)-(day|night)\.jpg$/.test(path))return finish(400);
   writeFileSync(dest+'/'+path.slice(7),Buffer.from(body,'base64'));finish(200);
 });
 server.listen(port,'127.0.0.1',()=>console.log('http://'+host));

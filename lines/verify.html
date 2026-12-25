@@ -77,11 +77,17 @@ function navigate(link,persisted){
   });
 }
 async function roundTrip(slug,width,height){
-  const target={wanlong:1353185032,huaibei:761204310,jikepulin:1127891890,xueruyi:1313133090}[slug];
-  const level={wanlong:'easy',huaibei:'advanced',jikepulin:'intermediate',xueruyi:'easy'}[slug];
+  const target={wanlong:1353185032,huaibei:761204310,jikepulin:1127891890,xueruyi:1313133090,alpine:746140127}[slug];
+  const level={wanlong:'easy',huaibei:'advanced',jikepulin:'intermediate',xueruyi:'easy',alpine:'easy'}[slug];
   const opener=width===390?'rideHere':'ride';
   const win=await load('/chongli/#'+slug,width,height),doc=await arriveMap();
   const persisted=new Promise(resolve=>win.addEventListener('pageshow',event=>{if(event.persisted)resolve()}));
+  if(slug==='alpine'){
+    for(const id of [975941398,975941395]){
+      doc.querySelector(`#values tr[data-route="${id}"] button`).click();
+      check(!doc.querySelector('#ride[href],#rideHere'),'回村雪道不应有入口');
+    }
+  }
   if(slug==='huaibei'){
     doc.querySelector('#values tr[data-route="761204312"] button').click();
     check(doc.querySelector('#inspect h3').textContent==='8'&&doc.querySelector('#facts dl')&&doc.getElementById('ride').hidden&&!doc.querySelector('#ride[href],#rideHere,#skiView')&&!win.openRide,'未制作道详情');
@@ -122,7 +128,7 @@ async function run(){
   for(const [width,height] of [[1440,900],[390,844]]){
     const home=await load('/lines/index.html',width,height);
     const routes=[...home.document.querySelectorAll('main a')].map(link=>[link.id,link.href]);
-    check(routes.length===4,'入口缺失');layout(home.document,'entry');
+    check(routes.length===5,'入口缺失');layout(home.document,'entry');
     for(const [slug,url] of routes){
       log.textContent=slug+' · '+width;
       const win=await load(url,width,height),doc=win.document,by=id=>doc.getElementById(id);
@@ -149,7 +155,8 @@ async function run(){
         }
         frame.width=390;frame.height=844;win.resize();
       }
-      for(const [stage,distance] of [['start',0],['middle',mid],['end',total]]){
+      const stages=slug==='alpine'?[['start',0],['turn',111],['middle',mid],['woods',7100],['end',total]]:[['start',0],['middle',mid],['end',total]];
+      for(const [stage,distance] of stages){
         inputs(by('seek'),distance);
         for(const light of ['day','night']){
           if((by('lighting').getAttribute('aria-pressed')==='true')!==(light==='night'))by('lighting').click();
@@ -169,13 +176,13 @@ async function run(){
       doc.body.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
       check(!doc.querySelector('.notes').open,'关闭出处');
       check(doc.querySelector('.home').href.endsWith('/lines/index.html#'+slug),'返回');
-      report.results.push({slug,width,height,total,images:6,webgl2:true,syntheticTouch:true,offlineAudio:true,linksVisible:true,landscape:width===390});
+      report.results.push({slug,width,height,total,images:stages.length*2,webgl2:true,syntheticTouch:true,offlineAudio:true,linksVisible:true,landscape:width===390});
       await roundTrip(slug,width,height);
     }
   }
 }
 run().catch(error=>report.errors.push(log.textContent+': '+error.stack)).finally(async()=>{
-  log.textContent=report.errors.length?report.errors.join(' / '):'四条线路 · 两种视口 · 48 张日夜样张已核对';
+  log.textContent=report.errors.length?report.errors.join(' / '):'五条线路 · 两种视口 · 68 张日夜样张已核对';
   await fetch('/done',{method:'POST',body:JSON.stringify(report)});
 });
 </script></html>

@@ -7,7 +7,7 @@ const lineFor=runInNewContext(read('src/lines.js')+'\nlineFor');
 const link={removeAttribute(name){delete this[name]}};
 const location=new URL('https://local.invalid/ski/chongli/#huaibei');
 const show=runInNewContext(read('src/lines.js')+'\nshowLine',{byId:()=>link,location,URL});
-const expected={wanlong:[1353185032],xueruyi:[1313133090],jikepulin:[1127891890],huaibei:[761204310]};
+const expected={wanlong:[1353185032],xueruyi:[1313133090],jikepulin:[1127891890],huaibei:[761204310],alpine:[746140127]};
 const {files}=JSON.parse(read('qa/roundtrip.json'));
 const targets=[];
 let runs=0,lifts=0;
@@ -30,7 +30,7 @@ for(const slug of Object.keys(files)){
     if(!result)continue;
     assert.equal(lineFor(slug,route,[]),null);
     assert.equal(lineFor('another',route,routes),null);
-    assert.match(result.label,/^滑(长龙道全程| A1|望泉道| 6 号道)$/);
+    assert.match(result.label,/^滑(长龙道全程| A1|望泉道| 6 号道|海陀穿越选段)$/);
     targets.push(route.id);
   }
 }
