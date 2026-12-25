@@ -151,15 +151,15 @@ class Mountain {
     this.towers=data.pylons.map(([,east,south])=>position([east,south]));
   }
 
-  drawForest(camera,ratio,cols,rows,width,moving){
+  drawForest(camera,ratio,cols,rows,width,moving,scale){
     if(camera.tiltSin<=.1||!this.groves.length)return;
     winterCrowns??=firSheet();
     const {screenX,screenY,depth}=this,spacing=camera.zoom*this.step;
     const resolution=moving?clamp(spacing*ratio/7,.35,1):1;
     const budget=clamp(width*8.4,3400,8500)*resolution;
     const density=Math.min(1,budget/this.groves.length*Math.max(1,spacing/6)**1.6);
-    const scale=Math.min(2.65,camera.zoom*camera.tiltSin*2.32);
-    const bands=new Array(rows+Math.ceil(72*ratio)).fill(null);
+    const bands=new Array(rows+this.rootMargin).fill(null);
+    const {depthStride,rootSide}=this;
     function queue(tree,index,fade,size){
       const {first,second,along,across}=tree,center=1-along-across;
       const left=screenX[index]*center+screenX[first]*along+screenX[second]*across;
@@ -167,7 +167,7 @@ class Mountain {
       const span=Math.max(scale*tree.metres,4.4)*ratio*size;
       if(left< -span*.3||left>cols+span*.3||foot<0||foot-span>rows)return;
       const row=Math.round(foot),col=Math.round(left);
-      if(row<rows&&col>=0&&col<cols&&depth[row*cols+col]>tree.altitude+10)return;
+      if(depth[row*depthStride+col+rootSide]>tree.altitude+10)return;
       tree.left=left;tree.foot=foot;tree.span=span;tree.alpha=fade;
       tree.next=bands[row];bands[row]=tree;
     }
@@ -188,14 +188,18 @@ class Mountain {
     const ctx=this.context;
     ctx.save();ctx.scale(ratio,ratio);ctx.lineJoin='round';
     const {zoom,tiltSin}=camera;
+    const onTerrain=point=>{
+      const [xx,yy]=project(point);
+      return [xx+this.pad,yy+this.pad];
+    };
     const visibleAt=(xx,yy,altitude)=>{
       const col=Math.round(xx*ratio),row=Math.round(yy*ratio);
-      return col>=0&&col<cols&&row>=0&&row<rows&&this.depth[row*cols+col]<=altitude+10;
+      return col>=0&&col<cols&&row>=0&&row<rows&&this.depth[row*this.depthStride+col+this.rootSide]<=altitude+10;
     };
     for(const [index,layer] of this.features.entries()){
       ctx.strokeStyle=['#6998a6','#a39885','#756858'][index];ctx.lineWidth=index===1?clamp(zoom*5,.85,4):.8;
       for(const shape of layer){
-        const line=shape.map(project);
+        const line=shape.map(onTerrain);
         if(!line.some(([xx,yy],pos)=>visibleAt(xx,yy,shape[pos][2])))continue;
         const roof=index===2?clamp(zoom*7,1,8)*tiltSin:0;
         const path=new Path2D();line.forEach(([xx,yy],pos)=>pos?path.lineTo(xx,yy):path.moveTo(xx,yy));
@@ -208,22 +212,38 @@ class Mountain {
     }
     ctx.strokeStyle='#483f37';ctx.lineWidth=1.2;
     for(const point of this.towers){
-      const [xx,yy]=project(point),top=yy-tiltSin*clamp(zoom*14,6,25);
+      const [xx,yy]=onTerrain(point),top=yy-tiltSin*clamp(zoom*14,6,25);
       if(!visibleAt(xx,yy,point[2]))continue;
       ctx.beginPath();ctx.moveTo(xx,yy);ctx.lineTo(xx,top);ctx.moveTo(xx-3,top);ctx.lineTo(xx+3,top);ctx.stroke();
     }
     ctx.restore();
   }
 
+  covers(camera){
+    return Math.abs(camera.tx-this.anchorX)<=this.pad && Math.abs(camera.ty-this.anchorY)<=this.pad;
+  }
+
+  position(camera){
+    this.canvas.style.transform=`translate3d(${camera.tx-this.anchorX-this.pad}px,${camera.ty-this.anchorY-this.pad}px,0)`;
+  }
+
   render(camera, width, height, moving, showDetails) {
-    const ratio = Math.min(devicePixelRatio || 1, Math.sqrt((moving ? 350000 : 2450000)/(width*height)));
-    const cols = Math.max(1,Math.round(width*ratio)), rows = Math.max(1,Math.round(height*ratio));
+    this.anchorX=camera.tx;this.anchorY=camera.ty;
+    this.pad=Math.min(112,Math.floor(Math.min(width,height)*.28));
+    const across=width+2*this.pad,down=height+2*this.pad;
+    const budget = moving ? Math.min(245000,width*height)/(across*down) : 2450000/(width*height);
+    const ratio = Math.min(devicePixelRatio || 1, Math.sqrt(budget));
+    const cols = Math.max(1,Math.round(across*ratio)), rows = Math.max(1,Math.round(down*ratio));
+    this.canvas.style.width=across+'px';this.canvas.style.height=down+'px';
     if (this.canvas.width !== cols || this.canvas.height !== rows || !this.image) {
       this.canvas.width = cols;
       this.canvas.height = rows;
       this.image = this.context.createImageData(cols,rows);
       this.pixels = new Uint32Array(this.image.data.buffer);
-      this.depth = new Float32Array(cols*rows);
+      this.rootMargin=Math.ceil(72*ratio)+1;
+      this.rootSide=Math.ceil(this.rootMargin*.3)+1;
+      this.depthStride=cols+2*this.rootSide;
+      this.depth = new Float32Array(this.depthStride*(rows+this.rootMargin));
     }
     const {screenX,screenY,heights,side,light,depth,pixels} = this;
     const wood=showDetails&&this.canopy;
@@ -236,18 +256,22 @@ class Mountain {
       for (let col=0; col<side; col++) {
         const east = (col-(side-1)/2)*this.step;
         const index = row*side+col;
-        screenX[index] = tx*ratio+unit*(east*cosine-south*sine);
-        screenY[index] = ty*ratio+unit*((east*sine+south*cosine)*tiltCos-(heights[index]-this.origin[2])*tiltSin*1.25);
+        screenX[index] = (tx+this.pad)*ratio+unit*(east*cosine-south*sine);
+        screenY[index] = (ty+this.pad)*ratio+unit*((east*sine+south*cosine)*tiltCos-(heights[index]-this.origin[2])*tiltSin*1.25);
       }
     }
     const contourWidth = Math.max(.55, Math.min(2, .27/unit));
+    const {depthStride,rootSide}=this;
+    const scale=Math.min(2.65,zoom*tiltSin*2.32);
+    const reach=wood&&tiltSin>.1?Math.ceil(Math.max(4.4,27*scale)*ratio)+1:0;
+    const margin=reach?Math.ceil(reach*.3)+1:0;
     function face(first,second,third) {
       const startX=screenX[first], startY=screenY[first];
-      const left=Math.max(0,Math.ceil(Math.min(startX,screenX[second],screenX[third])));
-      const right=Math.min(cols-1,Math.floor(Math.max(startX,screenX[second],screenX[third])));
+      const left=Math.max(-margin,Math.ceil(Math.min(startX,screenX[second],screenX[third])));
+      const right=Math.min(cols-1+margin,Math.floor(Math.max(startX,screenX[second],screenX[third])));
       if (left>right) return;
       const top=Math.max(0,Math.ceil(Math.min(startY,screenY[second],screenY[third])));
-      const bottom=Math.min(rows-1,Math.floor(Math.max(startY,screenY[second],screenY[third])));
+      const bottom=Math.min(rows-1+reach,Math.floor(Math.max(startY,screenY[second],screenY[third])));
       if (top>bottom) return;
       const ax=screenX[second]-startX, ay=screenY[second]-startY;
       const bx=screenX[third]-startX, by=screenY[third]-startY;
@@ -260,11 +284,14 @@ class Mountain {
       for (let row=top;row<=bottom;row++) {
         let weightU=((left-startX)*by-(row-startY)*bx)/determinant;
         let weightV=((row-startY)*ax-(left-startX)*ay)/determinant;
-        for (let offset=row*cols+left, end=row*cols+right;offset<=end;offset++,weightU+=deltaU,weightV+=deltaV) {
+        const depthStart=row*depthStride+rootSide;
+        for (let col=left;col<=right;col++,weightU+=deltaU,weightV+=deltaV) {
           if (weightU<-.00001 || weightV<-.00001 || weightU+weightV>1.00001) continue;
           const altitude=base+weightU*dzU+weightV*dzV;
-          if (depth[offset]>=altitude) continue;
-          depth[offset]=altitude;
+          if (depth[depthStart+col]>=altitude) continue;
+          depth[depthStart+col]=altitude;
+          if(row>=rows||col<0||col>=cols)continue;
+          const offset=row*cols+col;
           const contour=Math.abs(altitude-50*Math.round(altitude/50));
           const tint=shade+lightU*weightU+lightV*weightV+(contour<contourWidth ? .19*(1-contour/contourWidth) : 0);
           const leaf=start+weightU*greenU+weightV*greenV;
@@ -280,7 +307,7 @@ class Mountain {
         face(index+1,index+side+1,index+side);
       }
     }
-    if(wood)this.drawForest(camera,ratio,cols,rows,width,moving);
+    if(wood)this.drawForest(camera,ratio,cols,rows,width,moving,scale);
     this.context.putImageData(this.image,0,0);
     if(wood&&!moving)this.landscape(camera,ratio,cols,rows);
   }

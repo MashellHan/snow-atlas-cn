@@ -245,6 +245,29 @@ for(const slug of Object.keys(files)){
   }
 }
 
+const edgeScene=json('assets/maps/alpine.json');
+edgeScene.grid=new Uint16Array(Uint8Array.from(Buffer.from(edgeScene.grid,'base64')).buffer);
+const painted=[];
+const EdgeMountain=runInNewContext(read('src/relief.js')+`\nwinterCrowns=[];paintFir=record;Mountain`,{
+  atob,devicePixelRatio:1,clamp:(value,min,max)=>Math.max(min,Math.min(max,value)),
+  record:(pixels,cols,rows,tree)=>painted.push(tree)
+});
+const edge=new EdgeMountain(edgeScene,{style:{},getContext:()=>({
+  createImageData:(cols,rows)=>({data:new Uint8ClampedArray(cols*rows*4)}),putImageData(){}
+})});
+edge.setDetail(json('layers/alpine.json'));
+edge.landscape=()=>{};
+const hidden=edge.groves.find(group=>group.index===21619).adult;
+const angle=155*Math.PI/180,tilt=69*Math.PI/180;
+const edgeCamera={tx:516,zoom:1.30691578451274,sine:Math.sin(angle),cosine:Math.cos(angle),tiltSin:Math.sin(tilt),tiltCos:Math.cos(tilt)};
+for(const ty of [450,451,470]){
+  painted.length=0;
+  edge.render({...edgeCamera,ty},1032,686,false,true);
+  assert(painted.length>0);
+  assert(!painted.includes(hidden),`前坡后方的树冠穿出：${ty}`);
+  if(ty===451)assert(painted.some(tree=>tree.foot>=edge.canvas.height),'未受遮挡的离屏树冠应可见');
+}
+
 const stamp=runInNewContext(read('src/relief.js')+`\n(sheet,...args)=>{
   winterCrowns=Array(5).fill(sheet);paintFir(...args);
 }`,{clamp:(value,min,max)=>Math.max(min,Math.min(max,value))});

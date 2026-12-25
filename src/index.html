@@ -33,11 +33,11 @@
         </div>
         <div id="viewport">
           <canvas id="surface" aria-hidden="true"></canvas>
-          <canvas id="ink" tabindex="0" aria-label="雪道地图。方向键平移，Q 和 E 旋转，加减键缩放，0 复位。也可从目录选择线路。"></canvas>
+          <canvas id="ink" tabindex="0" aria-label="雪道地图。方向键平移，Q 和 E 旋转，加减键缩放，0 复位。也可从目录选择线路。" aria-describedby="hint"></canvas>
           <div class="tools">
             <button id="north" title="正北向上" aria-label="正北向上"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 25 27 16 21Z" fill="currentColor"/><path d="M16 3 7 27 16 21Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>北</span></button>
             <button id="in" aria-label="放大">＋</button><button id="out" aria-label="缩小">−</button>
-            <button id="drag" aria-pressed="false">平移</button><button id="reset">复位</button>
+            <button id="drag" aria-pressed="false" title="左右拖动旋转，上下拖动调倾角。再点恢复平移。">旋转</button><button id="reset">复位</button>
           </div>
           <div id="scale"></div>
           <div id="status" role="status">正在读取山地高程…</div>
