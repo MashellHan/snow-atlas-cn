@@ -105,9 +105,16 @@ async function test(frame) {
     const grid=body.closest('.scrollgrid');
     assert(body.rows[0].cells[4].getBoundingClientRect().right<=grid.getBoundingClientRect().left+grid.clientWidth+1,'表内首屏未显示最大坡');
     if(slug==='xueruyi'){
+      const first=body.rows[0],b1=body.querySelector('[data-route="1313133097"]');
+      assert(first.cells[2].textContent==='36整道均宽'&&first.cells[1].textContent==='3586整道3518','改编图整道');
+      assert(b1.cells[2].textContent==='39整道均宽'&&b1.cells[1].textContent==='1088整道1080','可比整道优先于估算');
       const ref=body.rows[0].querySelector('[data-ref]');ref.click();
       assert(get('notes').open&&doc.activeElement.id===ref.getAttribute('aria-controls')&&doc.activeElement.textContent.includes('均宽 36 米')&&doc.activeElement.textContent.includes('用户提供'),'宽度索引');
       get('backToRun').click();assert(doc.activeElement===ref&&!get('notes').open,'返回原行');
+    }
+    if(slug==='fulong'){
+      const b2=body.querySelector('[data-route="832037055"]');
+      assert(b2.cells[2].textContent==='18整道均宽'&&b2.cells[1].textContent==='1719整道1830','富龙 B2 引文范围');
     }
     assert(get('columns').cells.length===8&&get('columns').cells[2].textContent==='宽度（米）'&&!body.querySelector('a'),'单宽度列，无线位列');
     assert([...body.rows].every(row=>row.cells.length===8&&!/图\s*\d/.test(row.querySelector('th small').textContent)),'难度不含内部图号');
@@ -323,6 +330,8 @@ async function cold(){
     const requests=win.performance.getEntriesByType('resource').map(entry=>entry.name);
     check(requests[0]?.includes('/data/'+wanted+'.')&&requests.every(url=>url.includes('/data/'+wanted+'.')||url.includes('/data/'+wanted+'-detail.')),wanted+' 首屏 '+requests.join(','));
     check(canvasStats(doc.getElementById('surface')).colors>20 && canvasStats(doc.getElementById('ink')).count>20,wanted+' 空画布');
+    temp.width=320;await enhanced(doc);
+    check(win.innerWidth===320&&[...doc.querySelectorAll('#values td small')].every(label=>label.scrollWidth<=label.clientWidth+1),wanted+' 320 像素宽度口径溢出');
     starts.push({slug,wanted,requests});temp.remove();
   }
   const chairPage=await openFrame('/site/#huaibei');await loaded(chairPage.contentDocument,'huaibei');

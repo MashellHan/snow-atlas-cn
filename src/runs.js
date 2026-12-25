@@ -5,13 +5,12 @@ const comparable=ref=>ref?.ids.length===1&&!/差异|末端|另有/.test(ref.scop
 function widthFor(item,detail=scene.detail){
   const ref=detail?.references?.find(row=>row.ids.includes(item.id));
   const estimate=detail?.metrics[item.id]?.[1];
-  const aligned=comparable(ref);
-  if(!aligned&&estimate!=null)return {value:estimate,label:'估算'};
+  if(!comparable(ref)&&estimate!=null)return {value:estimate,label:'估算'};
   if(!ref)return {value:null,label:''};
-  if(aligned&&!ref.scope.startsWith('整道'))return {value:ref.width,label:ref.kind==='宽度'?'资料':ref.kind,ref};
   if(ref.scope.includes('重号'))return {value:null,label:'重号待核',ref};
   if(/另有\d+米/.test(ref.scope))return {value:null,label:'宽度不一',ref};
-  if(ref.kind==='局部加宽至')return {value:ref.width,label:'末端加宽',ref};
+  if(ref.range==='局部')return {value:ref.width,label:'末端加宽',ref};
+  if(ref.range==='具名分段')return {value:ref.width,label:ref.kind==='宽度'?'资料':ref.kind,ref};
   return {value:ref.width,label:ref.kind==='宽度'?'整道参考':'整道'+ref.kind,ref,wholeLength:ref.length};
 }
 function evidenceFacts(row){
@@ -45,10 +44,10 @@ function widthNotes(){
   text('widthTitle',`${scene.short} · ${records.length} 条宽度资料与出处`);
   const source='https://github.com/alanxuyiyao-hash/skivista/blob/73051b7fdcd46f9f510e81c97688155b844f66e9/data/trails_lifts.json#L';
   byId('widthList').innerHTML='<p>按道名或编号关联，不代表同一起止点。改编图列水平长度；其他资料的长度口径未必一致。均非本站实测。</p>'+records.map((record,index)=>{
-    const {name,width,kind,length,drop,scope,source:line,link,season}=record;
+    const {name,width,kind,length,drop,scope,range,source:line,link,season}=record;
     const entry=scene.detail.evidence.find(row=>row.id===line);
     const evidence=entry?`<a href="${esc(link)}" target="_blank" rel="noopener">${line} · ${esc(entry.source)} ↗</a>`:line?`<a href="${source}${Number(line)}" target="_blank" rel="noopener">Skivista 转述 ↗</a> · <a href="${esc(link)}" target="_blank" rel="noopener">所引资料（未核）↗</a>`:'用户提供的改编图 · 非官方';
-    return `<p id="ref-${index}" tabindex="-1"><strong>${esc(name)}　${esc(kind)} ${width} 米</strong>${length?` · 长 ${+length} 米`:''}${drop?` · 落差 ${+drop} 米`:''}<br>${esc(scope)} · ${esc(season)} · ${evidence}</p>`;
+    return `<p id="ref-${index}" tabindex="-1"><strong>${esc(name)}　${esc(kind)} ${width} 米</strong> · ${esc(range)}${length?` · ${line?'长':'水平长'} ${+length} 米`:''}${drop?` · 落差 ${+drop} 米`:''}<br>${esc(scope)} · ${esc(season)} · ${evidence}</p>`;
   }).join('')+'<a href="widths.csv" download>下载各场宽度资料</a>';
 }
 let ordering='',direction=1,detailsOn=true,detailRequest;

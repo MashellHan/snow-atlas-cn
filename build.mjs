@@ -77,9 +77,13 @@ for(const line of csvRows('widths').slice(1)){
   const entry=evidence.get(source);
   if(source.startsWith('R')){
     assert(entry&&entry.slug===slug&&entry.name===name&&entry.width===width&&entry.url===link);
+    assert.equal(entry.length??'',length);
     assert(ids.every(id=>entry.ids.includes(id)));
   }
-  const ref={name,width:+width,kind,length,drop,ids,scope,source,link,season};
+  const range=entry?.scope??'整道';
+  assert(/^(?:历史)?整道(?:跨段)?$|^具名分段$|^局部$/.test(range));
+  assert.equal(range==='局部',kind==='局部加宽至');
+  const ref={name,width:+width,kind,length,drop,ids,scope,range,source,link,season};
   rows.push(ref);
   const aligned=comparable(ref);
   for(const id of ids){

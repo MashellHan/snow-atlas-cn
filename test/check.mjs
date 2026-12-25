@@ -37,7 +37,13 @@ assert.deepEqual(shown('alpine','回村雪道（下）'),['13','均宽','']);
 assert.deepEqual(shown('alpine','冰河'),['50','整道均宽','1122']);
 assert.deepEqual(shown('alpine','瑞雪连接道'),['','','']);
 assert.deepEqual(shown('alpine','瑞雪'),['70','估算','']);
-assert.deepEqual(shown('xueruyi','B1'),['39','均宽','']);
+assert.deepEqual(shown('xueruyi','B1'),['39','整道均宽','1080']);
+assert.deepEqual(shown('xueruyi','B12'),['38','整道均宽','507']);
+assert.deepEqual(shown('xueruyi','C1'),['50','整道均宽','657']);
+assert.deepEqual(shown('xueruyi','A1'),['36','整道均宽','3518']);
+assert.deepEqual(shown('fulong','B2'),['18','整道均宽','1830']);
+assert.deepEqual(shown('cuiyunshan','1 天蝎座'),['31','整道均宽','1538']);
+assert.equal(runs.filter(row=>row[30].startsWith('整道')).length,132);
 assert.deepEqual(shown('xueruyi','B7'),['','重号待核','']);
 assert.deepEqual(shown('huaibei','2'),['','宽度不一','']);
 assert.deepEqual(shown('huaibei','6'),['','宽度不一','']);
@@ -95,7 +101,8 @@ for(const [slug,compressed] of Object.entries(files)){
   for(const ref of extra.references||[]){
     assert(ref.width>0&&ref.width<=200);
     if(!ref.source)assert.equal(slug,'xueruyi');
-    if(ref.source.startsWith('R'))assert(extra.evidence.some(row=>row.id===ref.source&&row.url===ref.link));
+    if(ref.source.startsWith('R'))assert(extra.evidence.some(row=>row.id===ref.source&&row.url===ref.link&&row.scope===ref.range));
+    else assert.equal(ref.range,'整道');
     for(const id of ref.ids)assert(runs.some(row=>row[19]===slug&&row[20]===ref.name&&row[14].endsWith('/'+id)));
   }
   const region=groups.find(([key])=>key===slug)[1];
@@ -155,14 +162,15 @@ for(const [slug,compressed] of Object.entries(files)){
     assert.equal(record[28],extra.evidence.filter(row=>row.ids.includes(route.id)).map(row=>row.id).join(' '));
     assert.equal(record[13],String(total??''));assert.equal(record[12],String(good));
     const reference=extra.references?.find(row=>row.ids.includes(route.id));
-    if(record[22])assert.equal(record[29],record[22]);
-    else if(width!=null)assert.deepEqual(record.slice(29),[String(width),'估算','']);
+    if(!record[22]&&width!=null)assert.deepEqual(record.slice(29),[String(width),'估算','']);
     else if(!reference)assert.deepEqual(record.slice(29),['','','']);
-    else if(record[29]){
+    else if(record[22]||record[29]){
       assert.equal(record[29],String(reference.width));
+      if(record[22])assert.equal(record[29],record[22]);
       assert(!/重号|另有\d+米/.test(reference.scope));
-      assert.equal(record[31],reference.length);
-      assert(record[30].startsWith('整道')||reference.kind==='局部加宽至');
+      const whole=reference.range.includes('整道');
+      assert.equal(record[30].startsWith('整道'),whole);
+      assert.equal(record[31],whole?reference.length:'');
     }else assert.match(record[30],/^(宽度不一|重号待核)$/);
     if(extra.images?.length===0)assert.equal(total,null);
     assert.equal(+record[4],length);assert.equal(record[5],String(width??''));assert.equal(+record[6],route.angle);
