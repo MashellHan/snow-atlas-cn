@@ -168,11 +168,12 @@ async function test(frame) {
     const compact=width<=850;
     assert(get('totals').textContent.includes('线网估算海拔')&&get('totals').textContent.includes(data.bounds[1].toLocaleString('en-US')),'线网海拔');
     const jump=compact?get('jump'):get('toTable');
-    const finished={wanlong:[1353185032],xueruyi:[1313133090],jikepulin:[1127891890],huaibei:[761204310],alpine:[746140127]}[slug]||[];
+    const finished={wanlong:[1353185032],xueruyi:[1313133090],jikepulin:[1127891890],huaibei:[761204310,761204314],alpine:[746140127]}[slug]||[];
     function checkLine(id){
       const link=get('ride'),detail=get('rideHere'),available=id==null?finished.length>0:finished.includes(id);
       assert(!get('skiView')&&!win.openRide,'旧漫游残留');
-      assert(available?link.offsetHeight>=44&&link.href===`https://mxhan.com/ski/lines/${slug}/#atlas`&&link.textContent.trim():link.hidden&&!link.hasAttribute('href')&&!link.offsetHeight,'首屏线路 '+id);
+      const path=id===761204314?'huaibei-10':slug;
+      assert(available?link.offsetHeight>=44&&link.href===`https://mxhan.com/ski/lines/${path}/#atlas`&&link.textContent.trim():link.hidden&&!link.hasAttribute('href')&&!link.offsetHeight,'首屏线路 '+id);
       assert(available&&id!=null?detail?.href===link.href&&detail.textContent===link.textContent&&detail.offsetHeight>=44:!detail,'详情线路 '+id);
     }
     checkLine();assert(jump.offsetHeight>=44,'首屏快捷操作');jump.click();

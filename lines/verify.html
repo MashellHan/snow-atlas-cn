@@ -77,10 +77,11 @@ function navigate(link,persisted){
   });
 }
 async function roundTrip(slug,width,height){
-  const target={wanlong:1353185032,huaibei:761204310,jikepulin:1127891890,xueruyi:1313133090,alpine:746140127}[slug];
-  const level={wanlong:'easy',huaibei:'advanced',jikepulin:'intermediate',xueruyi:'easy',alpine:'easy'}[slug];
+  const target={wanlong:1353185032,huaibei:761204310,'huaibei-10':761204314,jikepulin:1127891890,xueruyi:1313133090,alpine:746140127}[slug];
+  const level={wanlong:'easy',huaibei:'advanced','huaibei-10':'intermediate',jikepulin:'intermediate',xueruyi:'easy',alpine:'easy'}[slug];
+  const area=slug==='huaibei-10'?'huaibei':slug;
   const opener=width===390?'rideHere':'ride';
-  const win=await load('/chongli/#'+slug,width,height),doc=await arriveMap();
+  const win=await load('/chongli/#'+area,width,height),doc=await arriveMap();
   const persisted=new Promise(resolve=>win.addEventListener('pageshow',event=>{if(event.persisted)resolve()}));
   if(slug==='alpine'){
     for(const id of [975941398,975941395]){
@@ -94,6 +95,11 @@ async function roundTrip(slug,width,height){
   }
   const picker=doc.getElementById('difficulty');
   picker.value=level;picker.dispatchEvent(new win.Event('change'));
+  if(slug==='huaibei-10'){
+    check(doc.getElementById('ride').href.endsWith('/lines/huaibei-10/#atlas'),'中级筛选应进入 10 号');
+    doc.querySelector('#values tr[data-route="761204313"] button').click();
+    check(!doc.querySelector('#ride[href],#rideHere'),'9 号不能进入 10 号');
+  }
   doc.querySelector('[data-order="slope"]').click();
   const row=doc.querySelector(`#values tr[data-route="${target}"] button`),name=row.querySelector('span').textContent;
   inputs(doc.getElementById('findRun'),name);
@@ -111,7 +117,7 @@ async function roundTrip(slug,width,height){
   const scroll=win.scrollY;
   await navigate(link);
   const page=frame.contentDocument,home=page.querySelector('.home');
-  check(page.location.pathname===`/lines/${slug}/`&&page.location.hash==='#atlas'&&home.href.endsWith('/chongli/#'+slug),'独立页指向 '+slug);
+  check(page.location.pathname===`/lines/${slug}/`&&page.location.hash==='#atlas'&&home.href.endsWith('/chongli/#'+area),'独立页指向 '+slug);
   const method=await navigate(home,persisted);
   const returned=await arriveMap();
   await new Promise(resolve=>requestAnimationFrame(resolve));
@@ -128,13 +134,14 @@ async function run(){
   for(const [width,height] of [[1440,900],[390,844]]){
     const home=await load('/lines/index.html',width,height);
     const routes=[...home.document.querySelectorAll('main a')].map(link=>[link.id,link.href]);
-    check(routes.length===5,'入口缺失');layout(home.document,'entry');
+    check(routes.length===6,'入口缺失');layout(home.document,'entry');
     for(const [slug,url] of routes){
       log.textContent=slug+' · '+width;
       const win=await load(url,width,height),doc=win.document,by=id=>doc.getElementById(id);
       await Promise.all([...doc.images].map(image=>image.decode()));
       await win.testReady;
       check(!by('start').disabled&&by('notice').hidden,'加载失败 '+by('notice').textContent);
+      check(by('lighting').getAttribute('aria-pressed')===String(slug==='huaibei-10'),'默认场次 '+slug);
       layout(doc,'intro');
       const total=Number(by('seek').max), mid=Math.round(total/2);
       by('sound').click();check(by('sound').getAttribute('aria-pressed')==='false','静音');
@@ -156,6 +163,7 @@ async function run(){
         frame.width=390;frame.height=844;win.resize();
       }
       const stages=slug==='alpine'?[['start',0],['turn',111],['middle',mid],['woods',7100],['end',total]]:[['start',0],['middle',mid],['end',total]];
+      if(slug==='huaibei-10')stages.splice(1,1,['split',135],['middle',mid],['cable',365],['cliff',495]);
       for(const [stage,distance] of stages){
         inputs(by('seek'),distance);
         for(const light of ['day','night']){
@@ -165,6 +173,7 @@ async function run(){
         }
       }
       check(by('percent').textContent==='100.0%'&&doc.querySelector('h1').textContent==='抵达终点','抵达');
+      if(slug==='huaibei-10')check(by('intro').textContent.includes('10 号道模拟段 625 米'),'10 号道终点口径');
       by('start').click();check(Number(by('seek').value)===0,'重滑');by('pause').click();
       doc.querySelector('summary').click();check(doc.querySelector('.notes').open,'换场');
       const siblings=doc.querySelectorAll('.notes a[href^="../"]:not(#atlas)');
@@ -182,7 +191,7 @@ async function run(){
   }
 }
 run().catch(error=>report.errors.push(log.textContent+': '+error.stack)).finally(async()=>{
-  log.textContent=report.errors.length?report.errors.join(' / '):'五条线路 · 两种视口 · 68 张日夜样张已核对';
+  log.textContent=report.errors.length?report.errors.join(' / '):`两种视口 · ${report.results.reduce((sum,item)=>sum+item.images,0)} 张日夜样张已核对`;
   await fetch('/done',{method:'POST',body:JSON.stringify(report)});
 });
 </script></html>

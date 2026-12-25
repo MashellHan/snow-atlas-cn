@@ -19,7 +19,7 @@ def winter_slope(slug, layer, ridge, light, sharp, field):
         rock = [56, 64, 81] + light[:, :, None]*[73, 63, 53]
         return rock + (ice-rock)*cover[:, :, None]
 
-    valley = slug == 'huaibei'
+    valley = slug in ('huaibei', 'huaibei-10')
     forest = slug == 'wanlong'
     drainage = sum((np.roll(ridge, offset, 1) + np.roll(ridge, -offset, 1) - 2*ridge)/offset
                    for offset in (6, 22, 60))
@@ -47,7 +47,7 @@ def tree_line(image, edge, layer, slug, haze, fog):
     forest = slug == 'wanlong'
     randomizer = np.random.default_rng(1726+layer)
     width = image.shape[1]
-    count = (17000 if forest else 5700 if slug == 'huaibei' else 2100)*layer
+    count = (17000 if forest else 5700 if slug in ('huaibei', 'huaibei-10') else 2100)*layer
     cols = randomizer.integers(0, width, count)
     skyline = edge.min(axis=0)
     rows = skyline[cols]+randomizer.integers(0, 275, count)
@@ -69,9 +69,10 @@ def tree_line(image, edge, layer, slug, haze, fog):
 def panorama(slug):
     alpine = slug == 'jikepulin'
     basin = slug == 'xueruyi'
-    valley = slug == 'huaibei'
+    ravine = slug == 'huaibei-10'
+    valley = ravine or slug == 'huaibei'
     haituo = slug == 'alpine'
-    randomizer = np.random.default_rng(746140127 if haituo else 761204310 if valley else 398 if alpine else 915 if basin else 719)
+    randomizer = np.random.default_rng(746140127 if haituo else 761204314 if ravine else 761204310 if valley else 398 if alpine else 915 if basin else 719)
     width, height = 4096, 928
     pixels = width / (math.pi * 2)
     cols = np.arange(width)
@@ -107,7 +108,11 @@ def panorama(slug):
         ridge += np.sin(cols*(2*math.pi/width)*(5+layer)+layer*1.7)*amplitude*.65
         if valley:
             bearing = cols/pixels - math.pi
-            ridge += (1-np.cos(2*(bearing+1.32)))*42 + 23*np.sin(9*bearing) - 12
+            if ravine:
+                shoulder = np.sin(bearing-.15)**2
+                ridge += (112 + 21*layer)*shoulder + 19*np.sin(11*bearing+layer) - 23
+            else:
+                ridge += (1-np.cos(2*(bearing+1.32)))*42 + 23*np.sin(9*bearing) - 12
         if haituo:
             bearing = cols/pixels - math.pi
             ridge += (30+layer*12)*np.cos(bearing+.57) + 13*np.sin(6*bearing+layer) - 41

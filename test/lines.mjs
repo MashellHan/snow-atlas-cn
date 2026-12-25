@@ -4,14 +4,15 @@ import {runInNewContext, Script} from 'node:vm';
 
 const read = name => readFileSync(new URL(`../qa/lines/${name}index.html`, import.meta.url), 'utf8');
 const index = read('');
-const distances = {wanlong:4160, xueruyi:3586, jikepulin:858, huaibei:846, alpine:7678};
+const distances = {wanlong:4160, xueruyi:3586, jikepulin:858, huaibei:846, 'huaibei-10':625, alpine:7678};
 const backdrops = new Set();
 const tracks = new Set();
 for (const [slug, length] of Object.entries(distances)) {
   const page = read(slug+'/');
   assert(index.includes(`href="${slug}/index.html"`));
   assert(page.includes(`href="../index.html#${slug}"`));
-  assert(page.includes(`href="../../chongli/#${slug}"`));
+  const area=slug==='huaibei-10'?'huaibei':slug;
+  assert(page.includes(`href="../../chongli/#${area}"`));
   assert(!/<select|<dialog|openRide|skiView|漫游此段/.test(page));
   for (const other of Object.keys(distances)) {
     if (slug!==other) assert(page.includes(`href="../${other}/index.html"`));
@@ -26,7 +27,7 @@ for (const [slug, length] of Object.entries(distances)) {
     assert(start>=0&&end>start);
     return code.slice(start,end);
   };
-  const origin='https://local.invalid',map=`${origin}/ski/chongli/#${slug}`;
+  const origin='https://local.invalid',map=`${origin}/ski/chongli/#${area}`;
   const routing=piece("if(location.hash==='#atlas')",'const canvas=');
   for(const [referrer,previous,shouldReturn] of [[map,null,true],['',map,true],['',null,false],[map,`${origin}/ski/chongli/#wrong`,false],['https://other.invalid/ski/chongli/',null,false]]){
     const home={setAttribute(){}},atlas={href:map};
@@ -56,6 +57,13 @@ for (const [slug, length] of Object.entries(distances)) {
     assert(route(160).yaw-route(100).yaw < -1.5 && route(460).yaw-route(400).yaw > 1.5);
     assert(naturalSpeed(route(116))<naturalSpeed(route(40)));
     assert(Math.abs(route(0).Y-route(length).Y-898)<2);
+  }
+  if(slug==='huaibei-10'){
+    assert(page.includes('BV1mM6EBcEiE')&&page.includes('非图列整道 946 米'));
+    assert.deepEqual(Array.from(junctions,entry=>entry[0]),[160,412,625]);
+    assert(Math.abs(route(0).Y-route(length).Y-131)<1);
+    assert(route(200).yaw>route(95).yaw+.2&&route(610).yaw<route(475).yaw-.4);
+    assert(route(195).grade>route(418).grade+.17&&route(615).span>route(490).span);
   }
   tracks.add(JSON.stringify(rows.filter(row=>row.s%100===0).map(row=>[row.yaw,row.grade,row.left,row.right])));
   const props=new Batch(100),nets=new Batch(100),trees=new Batch(100);
