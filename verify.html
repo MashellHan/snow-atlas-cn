@@ -284,6 +284,26 @@ async function test(frame) {
     get('reset').click();win.draw();
     const send=(type,id,xx,yy,device='touch')=>canvas.dispatchEvent(new win.PointerEvent('pointer'+type,{pointerType:device,pointerId:id,clientX:rect.left+xx,clientY:rect.top+yy,bubbles:true}));
     canvas.setPointerCapture=()=>{};
+    if(slug==='wanlong'){
+      const whole=data.routes[0],query=get('query');
+      for(const name of ['1 长龙道〔1〕','1 长龙道〔2〕','1号长龙道','#1','#2','771169386','1353185032']){
+        query.value=name;query.dispatchEvent(new win.Event('input'));
+        assert(body.rows.length===1&&body.rows[0].dataset.route===String(whole.id),'长龙道旧选择 '+name);
+      }
+      change(doc,'difficulty','intermediate');assert(!body.querySelector('[data-route]'),'长龙道不属中级');
+      change(doc,'difficulty','easy');
+      const row=body.rows[0];
+      assert(row.cells[1].textContent==='4160图列'&&row.cells[3].textContent==='8°图列'&&row.cells[4].textContent==='12°图列','全景图整道资料');
+      for(const points of [whole.points.slice(10,70),whole.points.slice(180,300)]){
+        get('reset').click();win.draw();
+        const spot=points.map(win.project).find(([xx,yy])=>xx>0&&xx<rect.width&&yy>0&&yy<rect.height&&win.pick(xx,yy)?.id===whole.id);
+        assert(spot,'长龙道地图可点');send('down',12,...spot);send('up',12,...spot);win.draw();
+        const panel=get('inspect');
+        assert(body.querySelector('[aria-current]')?.dataset.route===String(whole.id)&&panel.querySelector('polyline').points.length===328,'整道选中和剖面');
+        assert(!panel.textContent.includes('同道另段')&&panel.textContent.includes('图未标雪季')&&panel.textContent.includes('3,992 米'),'长龙道资料与估算分列');
+      }
+      get('reset').click();win.draw();
+    }
     const [east,south,high]=data.mid;
     const anchors=()=>[data.mid,[east+100,south,high],[east,south+100,high]].map(win.project);
     const shifted=(before,dx,dy)=>anchors().every(([xx,yy],index)=>Math.hypot(xx-before[index][0]-dx,yy-before[index][1]-dy)<.001);
@@ -419,7 +439,7 @@ async function test(frame) {
     checks.push({slug,width,clientWidth,rows:rows.length,sheet:[image.naturalWidth,image.naturalHeight],terrain:stats.hash,overflow:doc.documentElement.scrollWidth-doc.documentElement.clientWidth});
     note(`${width} ${data.short} ${rows.length} 项 ✓`);
   }
-  assert(hashes.size===39&&count===1035,'地形去重或总数');
+  assert(hashes.size===39&&count===1034,'地形去重或总数');
   const slug=width===390?'shixuechuan':'wanlong';win.location.hash=slug;await loaded(doc,slug);await next();
   if(width===390) {doc.querySelector('.row').click();win.scrollTo(0,0);}
   if(width===1440) {get('reset').click();win.scrollTo(0,0);}
@@ -459,7 +479,7 @@ async function cold(){
   check(!fresh.getElementById('uphill').open&&!fresh.querySelector('#liftInspect h3')&&!fresh.querySelector('[data-route="761204303"]')&&fresh.getElementById('values').clientHeight>0,'切场残留设施');chairPage.remove();
   const missing=await openFrame('/fail/site/#wanlong');
   await loaded(missing.contentDocument,'wanlong');missing.contentWindow.draw();
-  check(missing.contentDocument.querySelectorAll('.row').length===43&&canvasStats(missing.contentDocument.getElementById('surface')).colors>20,'404 自动回退');
+  check(missing.contentDocument.querySelectorAll('.row').length===42&&canvasStats(missing.contentDocument.getElementById('surface')).colors>20,'404 自动回退');
   check(missing.contentWindow.performance.getEntriesByType('resource').some(item=>item.name.endsWith('/maps/wanlong.json')),'原版回退缺失');
   const fallback=missing.contentDocument;
   if(!fallback.getElementById('retryDetails'))await new Promise((resolve,reject)=>{

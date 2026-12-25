@@ -251,8 +251,8 @@ function inspect() {
   }
   panel.innerHTML=`<div class="detailhead"><h3>${esc(item.name)}</h3><button id="close" aria-label="取消选择">×</button></div>
     <div class="meta"><i class="${item.level}"></i>${lift?'上山设施':levels[item.level]} / ${item.kind}</div>
-    <div class="metrics"><div><small>平距估算</small><strong>${fmt(item.length)}</strong></div><div><small>端点高差</small><strong>${fmt(item.delta)}</strong></div><div><small>平均倾角</small><strong>${item.angle}°</strong></div></div>
-    ${chart(item)}${extra}${links}${lift?'':'<div class="detailactions"><button id="compare">返回参数表</button><button id="rideHere" aria-haspopup="dialog">漫游此段</button></div>'}`;
+    <div class="metrics"><div><small>平距估算</small><strong>${fmt(item.length)}</strong></div><div><small>端点高差</small><strong>${fmt(item.delta)}</strong></div><div><small>${item.guide?'估算均坡':'平均倾角'}</small><strong>${item.angle}°</strong></div></div>
+    ${chart(item)}${extra}${links}${lift?'':`<div class="detailactions"><button id="compare">返回参数表</button><button id="rideHere" aria-haspopup="dialog">${item.guide?'漫游全程':'漫游此段'}</button></div>`}`;
   panel.scrollTop=0;
   if(!lift){
     updateFacts(item);
@@ -267,6 +267,8 @@ function inspect() {
 }
 
 function matchesRoute(item,query){
+  if(scene.slug==='wanlong'&&/^#0?[12]$/.test(query))return item.guide==='W01';
+  if(item.guide==='W01'&&(/^(?:1\s*号?\s*)?长龙道(?:〔[12]〕)?$/.test(query)||item.ways.includes(Number(query))))return true;
   return [item.name,item.tags.name,item.tags['name:en'],item.tags.ref,item.tags['piste:ref'],item.tags.alt_name,item.kind,'#'+item.index].join(' ').toLowerCase().includes(query);
 }
 
@@ -533,13 +535,13 @@ byId('mapReturn').onclick=returnToMap;
 byId('uphill').addEventListener('click',event=>{
   const row=event.target.closest('[data-route]');
   if(!row||!scene)return;
-  const item=scene.routes.find(route=>route.id===Number(row.dataset.route));
+  const item=routeById(Number(row.dataset.route));
   select(item);
   if(!isLift(item)){byId('uphill').open=false;returnToMap();}
 });
 document.querySelector('aside').addEventListener('click',event=>{
   const row=event.target.closest('[data-route]');
-  if (row&&scene) select(scene.routes.find(item=>item.id===Number(row.dataset.route)));
+  if (row&&scene) select(routeById(Number(row.dataset.route)));
 });
 let retries=0;
 byId('ride').onclick=openRide;

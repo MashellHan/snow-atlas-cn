@@ -112,13 +112,19 @@ for(const filename of readdirSync('assets/maps').filter(name=>name.endsWith('.js
   data.references=references[slug];
   data.evidence=byResort.get(slug);
   assert.equal(data.evidence.filter(row=>row.id.startsWith('S')).length,1);
-  for(const row of [...data.evidence,...(data.references||[])])for(const id of row.ids)assert(data.metrics[id]);
+  for(const row of [...data.evidence,...(data.references||[])])for(const id of row.ids)
+    assert(data.metrics[id]||original.routes.some(route=>route.guide===row.id&&route.ways.includes(id)));
   for(const route of original.routes.slice(0,original.count)){
     const heights=route.points.map(point=>point[2]);
     const ids=data.evidence.filter(row=>row.ids.includes(route.id)).map(row=>row.id);
     assert(!profiles.has(route.id));
     const {value,label,wholeLength}=widthFor(route,data);
-    profiles.set(route.id,[Math.max(...heights),Math.min(...heights),ids.join(' '),value,label,wholeLength]);
+    const guide=evidence.get(route.guide);
+    if(route.guide){
+      assert.deepEqual(guide.ids,route.ways);
+      assert(guide.slug===slug&&guide.grade==='初级'&&route.level==='easy'&&guide.unit==='°'&&guide.length&&guide.avg&&guide.peak);
+    }
+    profiles.set(route.id,[Math.max(...heights),Math.min(...heights),ids.join(' '),value,label,guide?.length??wholeLength]);
   }
   const detail=Buffer.from(JSON.stringify(data));
   assert.equal(slug,data.slug);
@@ -131,7 +137,7 @@ for(const filename of readdirSync('assets/maps').filter(name=>name.endsWith('.js
   summary.push({slug,grid:original.size**2,runs:test.count,lifts:test.lifts,points:test.routes.reduce((sum,route)=>sum+route.points.length,0),originalBr:packedSize(raw),packedBr:packedSize(encoded)});
 }
 assert.deepEqual([...byResort.keys()].sort(),Object.keys(files).sort());
-extend('runs','关联资料道名（非本段宽度）,关联限制,可对照的资料道宽m（非本段）,资料口径,来源索引见widths.csv,资料雪季或日期,沿线最高估算海拔m,沿线最低估算海拔m,相关证据编号见evidence.csv（非等同）,页面宽度m,页面宽度口径,整道参考长度m（非本段）',row=>{
+extend('runs','关联资料道名（非本段宽度）,关联限制,可对照的资料道宽m（非本段）,资料口径,来源索引见widths.csv,资料雪季或日期,沿线最高估算海拔m,沿线最低估算海拔m,相关证据编号见evidence.csv（非等同）,页面宽度m,页面宽度口径,整道参考长度m',row=>{
   const id=Number(row[14].split('/').pop()),record=lookup.get(id),profile=profiles.get(id);
   const count=counts.get(row[0])||[0,0,0];counts.set(row[0],count);
   if(record){assert.equal(record[0],row[19]);count[0]++;if(!row[5])count[1]++;}

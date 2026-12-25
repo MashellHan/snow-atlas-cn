@@ -34,12 +34,18 @@ function evidenceFacts(row){
   const measures=[['summit','最高海拔'],['base','场址或基地'],['start','起点海拔'],['end','终点海拔'],['drop','落差'],['length','长'],['width',row.kind],['avg','均坡'],['peak','最大坡'],['other','坡度']];
   return measures.filter(([key])=>row[key]).map(([key,label])=>`${label} ${row[key]}${['avg','peak','other'].includes(key)?row.unit:' 米'}`).join(' · ');
 }
+function routeById(id){
+  return scene.routes.find(item=>item.id===id||item.ways?.includes(id));
+}
+function guideFor(item){
+  return item.guide&&scene.detail?.evidence.find(row=>row.id===item.guide);
+}
 function evidenceNotes(){
   const rows=scene.detail?.evidence||[],trails=rows.filter(row=>row.scope!=='上山设施');
   byId('trailData').hidden=!trails.length;
   text('trailTitle',`${scene.short} · 海拔与历史参数（${trails.length} 条资料）`);
   const render=row=>{
-    const numbers=row.ids.map(id=>scene.routes.find(item=>item.id===id).index);
+    const numbers=[...new Set(row.ids.map(id=>routeById(id).index))];
     const name=[row.name,row.alias,row.grade].filter(Boolean).join(' · ');
     const heading=[row.scope,numbers.length?'关联图 '+numbers.join('、'):'',row.date,row.status].filter(Boolean).join(' · ');
     const facts=evidenceFacts(row);
@@ -68,7 +74,8 @@ function widthNotes(){
   }).join('')+'<a href="widths.csv" download>下载各场宽度资料</a>';
 }
 let ordering='',direction=1,detailsOn=true,detailRequest;
-const paired={wanlong:[[1,2],[16,17],[23,24],[31,32]],fulong:[[16,17],[26,27]],yunding:[[21,22]]};
+const paired={wanlong:[[16,17],[23,24],[31,32]],fulong:[[16,17],[26,27]],yunding:[[21,22]]};
+const guideFields={slope:'length',angle:'avg',peak:'peak'};
 
 function listedRuns(){
   const rank=item=>/连接[道路]|\bconnect(?:ing)?\b/i.test(item.name)?2:item.name.startsWith('未命名雪道')?1:0;
@@ -92,6 +99,7 @@ function runRows(){
   const value=(item,key)=>{
     const stats=detail?.metrics[item.id];
     if(key==='width')return widths.get(item.id).value;
+    if(item.guide&&guideFields[key])return detail?Number(guideFor(item)[guideFields[key]]):null;
     return ({slope:stats?.[0],peak:stats?.[2],high:item.points[0][2],low:item.points.at(-1)[2]})[key]??item[key];
   };
   const maxima=Object.fromEntries(fields.slice(1).map(([key])=>[key,Math.max(...all.map(item=>value(item,key)??0))]));
@@ -108,6 +116,7 @@ function runRows(){
     const values=fields.slice(1).map(([key])=>{
       const field=value(item,key);
       const bar=measure(field,maxima[key]);
+      if(item.guide&&guideFields[key]&&field!=null)return `<td>${field}${key==='slope'?'':'°'}${bar}<small>图列</small></td>`;
       if(key==='slope'&&wholeLength)return `<td aria-label="图段 ${field} 米，整道 ${+wholeLength} 米">${field}${bar}<small>整道${+wholeLength}</small></td>`;
       if(key==='width'&&detail)return `<td${!width.ref&&field==null?' class="na"':''}>${widthButton(item,width,false,bar)}</td>`;
       if(field==null){
@@ -164,14 +173,16 @@ function updateFacts(item){
   const [length,,peak]=stats;
   const width=widthFor(item);
   const pair=paired[scene.slug]?.find(rows=>rows.includes(item.index));
-  const sibling=pair?scene.routes[pair.find(index=>index!==item.index)-1]:null;
+  const sibling=pair?scene.routes.find(route=>route.index!==item.index&&pair.includes(route.index)):null;
   const heights=item.points.map(point=>point[2]);
-  const fields=[['坡面长',length],['最大连续坡',peak,'90 米','°'],['宽度',width.value,width.label],['沿线最高',Math.max(...heights)],['沿线最低',Math.min(...heights)]];
+  const guide=guideFor(item);
+  const fields=[['坡面长',length,guide?'估算':''],['最大连续坡',peak,'90 米','°'],['宽度',width.value,width.label],['沿线最高',Math.max(...heights)],['沿线最低',Math.min(...heights)]];
   const rows=fields.map(([label,value,note,unit=' 米'])=>{
     const display=label==='宽度'?widthButton(item,width,true):value==null?'—':value.toLocaleString('en-US')+unit;
     return `<div><dt>${label}${note?`<small>${esc(note)}</small>`:''}</dt><dd>${display}</dd></div>`;
   });
-  byId('facts').innerHTML=`<dl>${rows.join('')}</dl>${sibling?`<p>同道另段：${related(sibling.id)}${scene.slug==='wanlong'&&item.index>=31?'（线位有缺口）':''}</p>`:''}`;
+  const source=guide?`<p>全景图（${esc(guide.date)}）：坡道长 ${+guide.length} 米，均坡 ${+guide.avg}°，最大坡 ${+guide.peak}°。图列最高海拔与剖面不符，剖面为估算。</p>`:'';
+  byId('facts').innerHTML=`${source}<dl>${rows.join('')}</dl>${sibling?`<p>同道另段：${related(sibling.id)}${scene.slug==='wanlong'&&item.index>=31?'（线位有缺口）':''}</p>`:''}`;
 }
 
 function clearWidthContext(){
@@ -216,7 +227,7 @@ function setupRuns(){
     if(panel==='inspect')return;
     const row=event.target.closest('[data-route]');
     if(!row||!scene)return;
-    select(scene.routes.find(item=>item.id===Number(row.dataset.route)));
+    select(routeById(Number(row.dataset.route)));
     const target=matchMedia('(max-width:850px)').matches?byId('inspect'):ink;
     target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
   };
