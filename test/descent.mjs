@@ -72,12 +72,12 @@ for(const slug of Object.keys(files)){
     }
   }
 }
-assert.equal(count,754);console.log({count,samples,snowSamples,panelCount});
+assert.equal(count,753);console.log({count,samples,snowSamples,panelCount});
 
 for(const [slug,number,centre] of [['wanlong',3,660],['jikepulin',56,217],['alpine',13,3546],['jiangjunshan',18,1592]]){
   const scene=read(`assets/maps/${slug}.json`);
   scene.grid=new Uint16Array(Uint8Array.from(Buffer.from(scene.grid,'base64')).buffer);
-  const path=pathFor(scene.routes[number-1]),land=terrain(scene);
+  const path=pathFor(scene.routes.find(route=>route.index===number)),land=terrain(scene);
   for(const reduced of [false,true])for(const multiplier of [.5,1,1.5,2]){
     const maximum=reduced?2.2*Math.min(1,multiplier):4.6*multiplier;
     let camera=viewpoint(path,land,centre-65);

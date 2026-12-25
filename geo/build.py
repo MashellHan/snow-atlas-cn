@@ -98,6 +98,23 @@ def regional(slug, area):
     return render(slug, area['short'], area['name'], key, area['location'], '', area['area'], area['center'], rows, sampler(slug), area['region'])
 
 
+def changlong(routes):
+    first, last = routes[:2]
+    ways = [first['id'], last['id']]
+    if ways != [1353185032, 771169386] or first['points'][-1] != last['points'][0]:
+        raise ValueError('Recheck Wanlong W01 geometry')
+    points = first['points'] + last['points'][1:]
+    distance = round(sum(hypot(end[0]-start[0], end[1]-start[1]) for start, end in zip(points, points[1:])))
+    drop = points[0][2] - points[-1][2]
+    first.update(name='1 长龙道', level='easy', guide='W01', ways=ways, points=points,
+                 length=distance, delta=drop, angle=round(degrees(atan2(drop, distance)), 1),
+                 joins=[other['id'] for other in routes[2:] if other['id'] in first['joins'] + last['joins']])
+    routes.remove(last)
+    for other in routes[1:]:
+        if last['id'] in other.get('joins', []):
+            other['joins'] = list(dict.fromkeys(first['id'] if key == last['id'] else key for key in other['joins']))
+
+
 def render(slug, short, name, area_id, location, website, area, center, rows, sample, region=None):
     lon, lat = center
     east, north = 111320 * cos(radians(lat)), 111060
@@ -165,6 +182,8 @@ def render(slug, short, name, area_id, location, website, area, center, rows, sa
         choices = sorted((round(hypot(top[0] - stop['point'][0], top[1] - stop['point'][1])), oid, stop['title']) for oid, stop in stations if abs(top[2] - stop['point'][2]) <= 45)
         entry['near'] = [choice for choice in choices if choice[0] <= 150][:3]
         entry['joins'] = [other['id'] for other in routes if other['level'] != 'lift' and other is not entry and nodes[entry['id']] & nodes[other['id']]]
+    if slug == 'wanlong':
+        changlong(routes)
     runs = [entry for entry in routes if entry['level'] != 'lift']
     all_points = np.array([point for entry in routes for point in entry['points']])
     mid = (all_points.min(axis=0) + all_points.max(axis=0)) / 2
@@ -191,7 +210,7 @@ def render(slug, short, name, area_id, location, website, area, center, rows, sa
 
 if __name__ == '__main__':
     summary = [build(*args) for args in resorts]
-    assert sum(entry['count'] for entry in summary) == 192 and sum(entry['lifts'] for entry in summary) == 54
+    assert sum(entry['count'] for entry in summary) == 191 and sum(entry['lifts'] for entry in summary) == 54
     summary.extend(regional(slug, area) for slug, area in destinations().items())
     write(root / 'qa/summary.json', summary)
     write(root / 'qa/source-digests.json', {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in source.glob('*') if path.is_file() and path.stat().st_size < 150000000})
