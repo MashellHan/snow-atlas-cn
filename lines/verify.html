@@ -65,17 +65,40 @@ async function arriveMap(){
   });
   return doc;
 }
-function navigate(link){
-  return new Promise(resolve=>{frame.onload=resolve;link.click()});
+function navigate(link,persisted){
+  return new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>{
+      frame.onload=null;reject(Error('未到达 '+link.href));
+    },15000);
+    const finish=method=>{clearTimeout(timeout);frame.onload=null;resolve(method)};
+    frame.onload=()=>finish('load');
+    persisted?.then(()=>finish('pageshow'));
+    link.click();
+  });
 }
 async function roundTrip(slug,width,height){
   const target={wanlong:771169386,huaibei:761204310,jikepulin:1127891890,xueruyi:1313133090}[slug];
+  const level={wanlong:'easy',huaibei:'advanced',jikepulin:'intermediate',xueruyi:'easy'}[slug];
   const opener=width===390?'rideHere':'ride';
   const win=await load('/chongli/#'+slug,width,height),doc=await arriveMap();
+  const persisted=new Promise(resolve=>win.addEventListener('pageshow',event=>{if(event.persisted)resolve()}));
+  if(slug==='huaibei'){
+    doc.querySelector('#values tr[data-route="761204312"] button').click();
+    check(doc.querySelector('#inspect h3').textContent==='8'&&doc.querySelector('#facts dl')&&doc.getElementById('ride').hidden&&!doc.querySelector('#ride[href],#rideHere,#skiView')&&!win.openRide,'未制作道详情');
+  }
+  const picker=doc.getElementById('difficulty');
+  picker.value=level;picker.dispatchEvent(new win.Event('change'));
+  doc.querySelector('[data-order="slope"]').click();
   const row=doc.querySelector(`#values tr[data-route="${target}"] button`),name=row.querySelector('span').textContent;
   inputs(doc.getElementById('findRun'),name);
   doc.querySelector(`#values tr[data-route="${target}"] button`).click();
-  doc.getElementById('in').click();win.draw();
+  doc.getElementById('in').click();
+  doc.getElementById('ink').dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowRight'}));
+  if(width===390){
+    doc.getElementById('drag').click();
+    doc.getElementById('ink').dispatchEvent(new win.KeyboardEvent('keydown',{key:'q'}));
+  }
+  win.draw();
   const before=win.project([0,0,0]);
   const link=doc.getElementById(opener);
   link.scrollIntoView({block:'center'});
@@ -83,13 +106,17 @@ async function roundTrip(slug,width,height){
   await navigate(link);
   const page=frame.contentDocument,home=page.querySelector('.home');
   check(page.location.pathname===`/lines/${slug}/`&&page.location.hash==='#atlas'&&home.href.endsWith('/chongli/#'+slug),'独立页指向 '+slug);
-  await navigate(home);
+  const method=await navigate(home,persisted);
   const returned=await arriveMap();
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  check(returned.getElementById('difficulty').value===level&&returned.querySelector(`[data-key="${level}"]`).getAttribute('aria-pressed')==='true','返回难度 '+slug);
+  check(returned.querySelector('[data-order="slope"]').closest('th').getAttribute('aria-sort')==='descending','返回排序 '+slug);
+  check(returned.getElementById('drag').getAttribute('aria-pressed')===String(width===390),'返回旋转模式 '+slug);
   check(returned.getElementById('findRun').value===name&&returned.querySelector('#values [aria-current]')?.dataset.route===String(target),'返回选道 '+slug);
   check(returned.activeElement.id===opener&&Math.abs(frame.contentWindow.scrollY-scroll)<2,'返回位置 '+slug+' '+returned.activeElement.id+' '+frame.contentWindow.scrollY+'/'+scroll);
   const after=frame.contentWindow.project([0,0,0]);
   check(Math.hypot(after[0]-before[0],after[1]-before[1])<.1,'返回视角 '+slug);
-  report.returns.push({slug,width,target,opener,scroll});
+  report.returns.push({slug,width,target,opener,level,scroll,method});
 }
 async function run(){
   for(const [width,height] of [[1440,900],[390,844]]){
@@ -116,8 +143,10 @@ async function run(){
       await controls(win);
       by('pause').click();check(doc.body.classList.contains('paused'),'暂停');layout(doc,'pause');
       if(width===390){
-        frame.width=844;frame.height=390;
-        layout(doc,'landscape');
+        for(const [across,down] of [[844,390],[667,375],[568,320]]){
+          frame.width=across;frame.height=down;
+          layout(doc,'landscape '+across);
+        }
         frame.width=390;frame.height=844;win.resize();
       }
       for(const [stage,distance] of [['start',0],['middle',mid],['end',total]]){

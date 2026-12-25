@@ -8,7 +8,7 @@ const host=`127.0.0.1:${port}`;
 const dest=`${root}report-${port}`;
 mkdirSync(dest);
 const server=createServer(async(request,response)=>{
-  const finish=(status,body='',type='text/html')=>{response.writeHead(status,{'content-type':type+'; charset=utf-8','cache-control':'no-store'});response.end(body)};
+  const finish=(status,body='',type='text/html')=>{response.writeHead(status,{'content-type':type+'; charset=utf-8','cache-control':'no-cache'});response.end(body)};
   if(request.headers.host!==host)return finish(403);
   const path=request.url.replace(/\/$/,'/index.html');
   if(request.method==='GET'){

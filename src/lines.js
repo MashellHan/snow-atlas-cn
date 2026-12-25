@@ -27,21 +27,28 @@ function saveMap(event){
   if(!scene||event.defaultPrevented||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   const opener=event.target.closest('#ride[href],#rideHere[href]');
   if(!opener)return;
-  const skiReturn={slug:scene.slug,id:selected?.id,query:byId('query').value,ordering,direction,showLifts,labels,detailsOn,
+  const skiReturn={slug:scene.slug,id:selected?.id,query:byId('query').value,filter,ordering,direction,showLifts,labels,detailsOn,
     camera,width,height,scrollY,list:byId('catalog').scrollTop,detail:byId('inspect').scrollTop,focus:opener.id};
   history.replaceState({...history.state,skiReturn},'');
 }
 
 function restoreMap(saved){
   byId('query').value=saved.query;
+  if(keys.some(key=>key.dataset.key===saved.filter))filter=saved.filter;
   ordering=saved.ordering;direction=saved.direction;labels=saved.labels;showLifts=saved.showLifts;
   detailsOn=saved.detailsOn;pressed('nature',detailsOn);
   selected=scene.routes.find(route=>route.id===saved.id)||null;
   mode(saved.camera.flat);catalog();
   if(saved.width===width&&saved.height===height)Object.assign(camera,saved.camera);
-  pressed('drag',camera.pan);requestDraw();
+  camera.rotate=!camera.flat&&saved.camera.rotate===true;
+  pressed('drag',camera.rotate);orientation();requestDraw();
+  byId(saved.focus)?.focus({preventScroll:true});
+  restorePosition(saved);
+}
+
+function restorePosition(saved){
   byId('catalog').scrollTop=saved.list;byId('inspect').scrollTop=saved.detail;
-  byId(saved.focus)?.focus({preventScroll:true});window.scrollTo(0,saved.scrollY);
+  window.scrollTo(0,saved.scrollY);
 }
 
 function takeMap(){

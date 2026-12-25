@@ -198,8 +198,11 @@ const $=selector=>document.querySelector(selector);
 if(location.hash==='#atlas'){
   const home=$('.home'),atlas=$('#atlas');
   home.href=atlas.href;home.setAttribute('aria-label','返回雪道图集');
-  const previous=document.referrer&&new URL(document.referrer);
-  if(previous&&previous.origin===location.origin&&previous.pathname.replace(/index\.html$/,'')===new URL(atlas.href).pathname&&history.length>1){
+  const current=window.navigation?.currentEntry;
+  const source=current&&window.navigation.entries()[current.index-1]?.url||document.referrer;
+  const previous=source&&new URL(source);
+  const target=new URL(atlas.href);
+  if(previous&&previous.origin===location.origin&&previous.pathname.replace(/index\.html$/,'')===target.pathname&&(!previous.hash||previous.hash===target.hash)&&history.length>1){
     home.onclick=atlas.onclick=event=>{
       if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
       event.preventDefault();history.back();

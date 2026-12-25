@@ -55,7 +55,7 @@ const group = item => item.level==='novice'?'easy':item.level;
 const isLift = item => item.level==='lift';
 const fmt = meters => meters.toLocaleString('en-US')+' m';
 const shortName = item => item.name.replace('未命名雪道','未命名').split('（')[0].split('/')[0];
-const camera = {flat:false,pan:false,yaw:0,tilt:47,zoom:1,tx:0,ty:0};
+const camera = {flat:false,rotate:false,yaw:0,tilt:47,zoom:1,tx:0,ty:0};
 const cache = new Map(), touches = new Map();
 let scene, ground, selected, visible=[], filter='all', showLifts=true, labels=true;
 let width=0, height=0, ticket=0, scheduled=0, finishTimer, moveQuality=false, dirty=true, gesture, labelsOnMap=[];
@@ -122,6 +122,7 @@ function draw() {
   if (!scene || !width || !height) return;
   orientation();
   if (dirty) ground.render(camera,width,height,moveQuality,detailsOn);
+  ground.position(camera);
   dirty=false;
   pen.clearRect(0,0,width,height);pen.lineJoin='round';pen.lineCap='round';
   const ordered=visible.filter(item=>item!==selected).sort((first,second)=>Number(isLift(first))-Number(isLift(second)));
@@ -348,19 +349,28 @@ function showSources() {
   byId('sources').innerHTML=`<h3>${esc(scene.name)}</h3><p>${esc(scene.region||'河北张家口崇礼')} · ${esc(scene.location)}。参考中心：北纬 ${lat.toFixed(4)}°，东经 ${lon.toFixed(4)}°（WGS84）。</p><p>${osm}<a href="https://openskimap.org/#14/${lat}/${lon}" target="_blank" rel="noopener">开放雪图 ↗</a>${site}</p><p>${source}</p><p><a download="${scene.slug}.json" href="maps/${scene.slug}.json">下载本站线网及高程数据</a>　<a href="https://github.com/MashellHan/snow-atlas-cn/blob/main/SOURCES.md">分场核对记录 ↗</a></p>`;
 }
 
+function cancelGesture() {
+  touches.clear();gesture=null;
+}
+
 function reset() {
   if (!scene) return;
+  cancelGesture();
   camera.yaw=camera.flat?0:scene.angle;camera.tilt=camera.flat?0:47;
-  camera.pan=false;pressed('drag',false);
+  camera.rotate=false;pressed('drag',false);
   fit();
 }
 
 function mode(flat) {
   camera.flat=flat;pressed('globe',!flat);pressed('flat',flat);
   byId('drag').disabled=flat;
-  text('hint',flat?'拖动平移，双指或滚轮缩放。点线看剖面。':matchMedia('(pointer:coarse)').matches?'单指转山，双指平移或缩放。点线看剖面。':'拖动转山，滚轮缩放，按住 Shift 平移。点线看剖面。');
+  mapHint();
   reset();
   if (selected) fit(selected);
+}
+
+function mapHint(){
+  text('hint',camera.flat?'拖动平移，双指或滚轮缩放。点线看剖面。':'拖动平移，双指或滚轮缩放。点「旋转」后左右转、上下调倾角，再点恢复平移。点线看剖面。');
 }
 
 async function load(original=false) {
@@ -384,7 +394,7 @@ async function load(original=false) {
   byId('status').hidden=false;text('status','正在读取山地高程…');
   clearTimeout(finishTimer);moveQuality=false;
   if (pending && pending.slug!==slug) {pending.controller.abort();pending=null;}
-  scene=null;ground=null;selected=null;visible=[];touches.clear();gesture=null;
+  scene=null;ground=null;selected=null;visible=[];cancelGesture();
   pen.clearRect(0,0,ink.width,ink.height);
   const surface=byId('surface'),terrain=surface.getContext('2d',{alpha:false});
   terrain.fillStyle=shade('mist');terrain.fillRect(0,0,surface.width,surface.height);
@@ -418,10 +428,20 @@ async function load(original=false) {
     else{mode(camera.flat);catalog();byId('catalog').scrollTop=0;}
     byId('status').hidden=true;
     const target=scene;
-    let queued=true;
-    const enhance=()=>{if(queued&&current===ticket)loadDetails(target);queued=false;};
-    requestAnimationFrame(()=>requestAnimationFrame(enhance));
-    setTimeout(enhance,350);
+    if(saved){
+      const interaction=new AbortController();
+      for(const event of ['pointerdown','keydown','wheel','touchstart']){
+        window.addEventListener(event,()=>interaction.abort(),{signal:interaction.signal,passive:true});
+      }
+      loadDetails(target).then(()=>{
+        if(current===ticket&&!interaction.signal.aborted&&selected?.id===saved.id)restorePosition(saved);
+      }).finally(()=>interaction.abort());
+    }else{
+      let queued=true;
+      const enhance=()=>{if(queued&&current===ticket)loadDetails(target);queued=false;};
+      requestAnimationFrame(()=>requestAnimationFrame(enhance));
+      setTimeout(enhance,350);
+    }
   } catch (error) {
     if (ticket!==current) return;
     scene=null;cache.delete(slug);
@@ -453,9 +473,9 @@ ink.addEventListener('pointerdown',event=>{
   if (!scene) return;
   ink.setPointerCapture(event.pointerId);
   const start=pointer(event);touches.set(event.pointerId,start);
-  gesture={start,last:start,moved:touches.size>1,pan:event.shiftKey||event.button!==0||camera.pan||camera.flat};
+  gesture={start,last:start,moved:touches.size>1,rotate:camera.rotate&&!camera.flat&&!event.shiftKey&&event.button===0};
 });
-ink.addEventListener('pointermove',event=>{
+function moveTouch(event){
   if (!scene || !touches.has(event.pointerId) || !gesture) return;
   const point=pointer(event);
   if (touches.size>1) {
@@ -467,15 +487,26 @@ ink.addEventListener('pointermove',event=>{
     if (!gesture.moved && Math.hypot(point[0]-gesture.start[0],point[1]-gesture.start[1])<5) return;
     const dx=point[0]-gesture.last[0], dy=point[1]-gesture.last[1];
     gesture.last=point;gesture.moved=true;
-    if (gesture.pan) {camera.tx+=dx;camera.ty+=dy;}
-    else {camera.yaw+=dx*.36;camera.tilt=clamp(camera.tilt+dy*.22,12,69);}
+    if (!dx&&!dy) return;
+    if (gesture.rotate) {
+      camera.yaw+=dx*.36;camera.tilt=clamp(camera.tilt+dy*.22,12,69);
+      requestDraw(true,true);
+    } else {
+      camera.tx+=dx;camera.ty+=dy;
+      const refresh=!ground.covers(camera);
+      requestDraw(refresh,refresh||moveQuality);
+    }
   }
-  requestDraw(true,true);
-});
+}
+ink.addEventListener('pointermove',moveTouch);
 function endTouch(event) {
+  if(event.type==='pointerup'&&touches.size===1)moveTouch(event);
   if (!touches.delete(event.pointerId)) return;
-  if (gesture&&!gesture.moved && event.type==='pointerup') select(pick(...pointer(event)));
-  if (touches.size===1) gesture={moved:true,last:[...touches.values()][0],pan:true};
+  if (gesture&&!gesture.moved && event.type==='pointerup' && event.button===0) {
+    if(scheduled){cancelAnimationFrame(scheduled);draw();}
+    select(pick(...pointer(event)));
+  }
+  if (touches.size===1) gesture={moved:true,last:[...touches.values()][0],rotate:false};
   else if (!touches.size) gesture=null;
 }
 for (const kind of ['pointerup','pointercancel','lostpointercapture']) ink.addEventListener(kind,endTouch);
@@ -488,8 +519,8 @@ ink.addEventListener('keydown',event=>{
 byId('globe').onclick=()=>mode(false);
 byId('flat').onclick=()=>mode(true);
 byId('reset').onclick=()=>{clearFilters();if (scene) catalog();reset();};
-byId('drag').onclick=()=>{camera.pan=!camera.pan;pressed('drag',camera.pan);};
-byId('north').onclick=()=>{camera.yaw=0;fit(selected);};
+byId('drag').onclick=()=>{cancelGesture();camera.rotate=!camera.rotate;pressed('drag',camera.rotate);};
+byId('north').onclick=()=>{cancelGesture();camera.yaw=0;fit(selected);};
 byId('in').onclick=()=>magnify(1.4);
 byId('out').onclick=()=>magnify(1/1.4);
 byId('lifts').onclick=()=>{if (scene) {showLifts=!showLifts;catalog();}};

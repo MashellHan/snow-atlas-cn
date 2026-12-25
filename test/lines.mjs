@@ -26,6 +26,21 @@ for (const [slug, length] of Object.entries(distances)) {
     assert(start>=0&&end>start);
     return code.slice(start,end);
   };
+  const origin='https://local.invalid',map=`${origin}/ski/chongli/#${slug}`;
+  const routing=piece("if(location.hash==='#atlas')",'const canvas=');
+  for(const [referrer,previous,shouldReturn] of [[map,null,true],['',map,true],['',null,false],[map,`${origin}/ski/chongli/#wrong`,false],['https://other.invalid/ski/chongli/',null,false]]){
+    const home={setAttribute(){}},atlas={href:map};
+    let back=0;
+    runInNewContext(routing,{
+      $:selector=>selector==='.home'?home:atlas,location:{origin,hash:'#atlas'},document:{referrer},URL,
+      window:previous?{navigation:{currentEntry:{index:1},entries:()=>[{url:previous}]}}:{},
+      history:{length:2,back:()=>back++}
+    });
+    assert.equal(home.href,map);
+    assert.equal(home.onclick,atlas.onclick);
+    home.onclick?.({ctrlKey:true});assert.equal(back,0);
+    home.onclick?.({preventDefault(){}});assert.equal(back,Number(shouldReturn));
+  }
   const runtime = [piece('const {PI,','function surface('),piece('class Batch','function skis('),
     piece('function naturalSpeed','function setPace'),piece('function advance','function syncTime'),
     'const keys=new Set();let drag=null;viewWidth=1440;viewHeight=900;',

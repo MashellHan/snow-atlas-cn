@@ -39,4 +39,24 @@ location.pathname='/';
 show({label:'滑 A1',href:'../lines/xueruyi/#atlas'});
 assert.equal(link.href.href,'https://mxhan.com/ski/lines/xueruyi/#atlas');
 assert.doesNotMatch(read('site/index.html'),/openRide|skiView|漫游此段|雪道漫游|ride\.[a-f0-9]+\.js|<button id="ride/);
+const scene=JSON.parse(read('site/maps/huaibei.json'));
+const selected=scene.routes.find(item=>item.id===761204310);
+const controls={query:{value:'6'},catalog:{scrollTop:23},inspect:{scrollTop:42},rideHere:{id:'rideHere',focus(){this.focused=true}}};
+const history={state:{},replaceState(state){this.state=structuredClone(state)}};
+const context={scene,selected,history,filter:'advanced',ordering:'slope',direction:-1,showLifts:false,labels:false,detailsOn:true,
+  camera:{flat:false,rotate:true,tx:172},width:390,height:330,scrollY:470,keys:[{dataset:{key:'advanced'}}],
+  byId:id=>controls[id],pressed:(id,value)=>{controls[id]=value},window:{scrollTo(left,top){context.scrollY=top}},
+  mode(){context.camera.rotate=false},catalog(){assert.equal(context.filter,'advanced')},orientation(){},requestDraw(){}};
+const {saveMap,takeMap,restoreMap}=runInNewContext(read('src/lines.js')+'\n;({saveMap,takeMap,restoreMap})',context);
+const target={closest:()=>controls.rideHere};
+saveMap({target,ctrlKey:true});assert.equal(takeMap(),null);
+saveMap({target});
+Object.assign(context,{selected:null,filter:'all',ordering:'',direction:1,scrollY:0,camera:{flat:false,rotate:false,tx:0}});
+controls.query.value='';controls.catalog.scrollTop=0;controls.inspect.scrollTop=0;
+restoreMap(takeMap());
+assert.equal(takeMap(),null);
+assert.equal(context.selected,selected);
+assert.deepEqual([context.filter,context.ordering,context.direction,context.camera.tx,controls.drag],['advanced','slope',-1,172,true]);
+assert.deepEqual([controls.query.value,controls.rideHere.focused,context.scrollY,controls.catalog.scrollTop,controls.inspect.scrollTop],['6',true,470,23,42]);
+saveMap({target});context.scene={slug:'wanlong'};assert.equal(takeMap(),null);
 console.log(`Entry audit: ${Object.keys(files).length} resorts, ${runs} runs, ${lifts} lifts; ${targets.length} matched segments`);
