@@ -13,10 +13,10 @@ function widthFor(item,detail=scene.detail){
   if(ref.range==='具名分段')return {value:ref.width,label:ref.kind==='宽度'?'资料':ref.kind,ref};
   return {value:ref.width,label:ref.kind==='宽度'?'整道参考':'整道'+ref.kind,ref,wholeLength:ref.length};
 }
-function widthButton(item,{value,label,ref},profile=false){
+function widthButton(item,{value,label,ref},profile=false,bar=''){
   const target=ref?scene.detail.references.indexOf(ref):value==null?'missing':'satellite';
   const number=value==null?'—':profile?`${value} 米`:`${ref?'':'≈'}${value}`;
-  const content=!profile&&label?`${value==null?'':number}<small>${esc(label)}</small>`:number;
+  const content=!profile&&label?`${value==null?'':number}${bar}<small>${esc(label)}</small>`:number;
   const action=value==null?'查看缺值原因':'查看出处';
   return `<button class="refLink" data-ref="${target}" data-width-id="${item.id}" aria-controls="ref-${target}" aria-label="${esc(item.name)}，宽度${esc(label)}${value==null?'':` ${value} 米`}，${action}">${content}</button>`;
 }
@@ -70,15 +70,32 @@ function widthNotes(){
 let ordering='',direction=1,detailsOn=true,detailRequest;
 const paired={wanlong:[[1,2],[16,17],[23,24],[31,32]],fulong:[[16,17],[26,27]],yunding:[[21,22]]};
 
+function listedRuns(){
+  const rank=item=>/连接[道路]|\bconnect(?:ing)?\b/i.test(item.name)?2:item.name.startsWith('未命名雪道')?1:0;
+  return visible.filter(item=>!isLift(item)).sort((first,second)=>rank(first)-rank(second));
+}
+
+function runName(item){
+  return `<span style="color:${colors[item.level]}">${esc(item.name)}</span>`;
+}
+
+function measure(value,maximum){
+  if(!Number.isFinite(value)||!maximum)return '';
+  return `<span class="measure" aria-hidden="true" style="--share:${value/maximum}"></span>`;
+}
+
 function runRows(){
-  const runs=visible.filter(item=>!isLift(item));
+  const runs=listedRuns();
+  const all=scene.routes.slice(0,scene.count);
   const detail=scene.detail;
-  const widths=new Map(runs.map(item=>[item.id,widthFor(item,detail)]));
+  const widths=new Map(all.map(item=>[item.id,widthFor(item,detail)]));
   const value=(item,key)=>{
     const stats=detail?.metrics[item.id];
     if(key==='width')return widths.get(item.id).value;
     return ({slope:stats?.[0],peak:stats?.[2],high:item.points[0][2],low:item.points.at(-1)[2]})[key]??item[key];
   };
+  const maxima=Object.fromEntries(fields.slice(1).map(([key])=>[key,Math.max(...all.map(item=>value(item,key)??0))]));
+  maxima.high=maxima.low=Math.max(maxima.high,maxima.low);
   if(ordering)runs.sort((first,second)=>{
     const left=value(first,ordering),right=value(second,ordering);
     if(left==null||right==null)return Number(left==null)-Number(right==null);
@@ -90,15 +107,16 @@ function runRows(){
     const width=widths.get(item.id),{wholeLength}=width;
     const values=fields.slice(1).map(([key])=>{
       const field=value(item,key);
-      if(key==='slope'&&wholeLength)return `<td aria-label="图段 ${field} 米，整道 ${+wholeLength} 米">${field}<small>整道${+wholeLength}</small></td>`;
-      if(key==='width'&&detail)return `<td${!width.ref&&field==null?' class="na"':''}>${widthButton(item,width)}</td>`;
+      const bar=measure(field,maxima[key]);
+      if(key==='slope'&&wholeLength)return `<td aria-label="图段 ${field} 米，整道 ${+wholeLength} 米">${field}${bar}<small>整道${+wholeLength}</small></td>`;
+      if(key==='width'&&detail)return `<td${!width.ref&&field==null?' class="na"':''}>${widthButton(item,width,false,bar)}</td>`;
       if(field==null){
         const why=!detail?(scene.failed?'未载入':'载入中'):key==='peak'?'不足90米':'未查到';
         return `<td class="na" title="${why}">${why==='未查到'?'<span aria-label="未查到" role="img">—</span>':why}</td>`;
       }
-      return `<td>${field}${key==='angle'||key==='peak'?'°':''}</td>`;
+      return `<td>${field}${key==='angle'||key==='peak'?'°':''}${bar}</td>`;
     }).join('');
-    return `<tr data-route="${item.id}" ${item===selected?'aria-current="true"':''}><th scope="row"><button><span>${esc(item.name)}</span><small><i class="${item.level}"></i>${levels[item.level]}</small></button></th>${values}</tr>`;
+    return `<tr data-route="${item.id}" ${item===selected?'aria-current="true"':''}><th scope="row"><button>${runName(item)}<small><i class="${item.level}"></i>${levels[item.level]}</small></button></th>${values}</tr>`;
   }).join('')||`<tr><td colspan="${fields.length}">没有符合条件的雪道段。<button id="resetRuns">清除筛选</button></td></tr>`;
   if(byId('resetRuns'))byId('resetRuns').onclick=()=>{clearFilters();catalog();fit();};
   byId('findRun').value=byId('query').value;
