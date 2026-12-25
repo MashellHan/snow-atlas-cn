@@ -114,7 +114,28 @@ async function test(frame) {
     get('mapReturn').click();assert(doc.activeElement===get('ink'),'返回地图焦点');get('reset').click();
     const grid=body.closest('.scrollgrid');
     assert(body.rows[0].cells[4].getBoundingClientRect().right<=grid.getBoundingClientRect().left+grid.clientWidth+1,'表内首屏未显示最大坡');
+    const checkWidth=(row,expected)=>{
+      row.querySelector('th button').click();
+      const name=row.querySelector('th span').textContent;
+      for(const button of [row.cells[2].querySelector('button'),get('facts').querySelector('button[data-ref]')]){
+        assert(button.dataset.widthId===row.dataset.route&&button.offsetHeight>=44,'宽度按钮与图段关联');
+        button.click();
+        assert(get('notes').open&&doc.activeElement.id===button.getAttribute('aria-controls')&&doc.activeElement.textContent.includes(expected),'宽度说明 '+name);
+        assert(get('backToRun').textContent===(button.closest('#facts')?'返回雪道详情':'返回参数表'),'返回位置');
+        get('backToRun').click();
+        assert(doc.activeElement===button&&!get('notes').open&&row.hasAttribute('aria-current')&&get('inspect').querySelector('h3').textContent===name,'返回宽度按钮并保留选道');
+        assert(get('ref-missing').hidden&&!get('ref-missing').textContent&&!get('sampleContext').textContent,'清空上一条宽度说明');
+      }
+    };
+    if(slug==='wanlong'){
+      checkWidth(body.rows[0],'不能可靠估宽');
+      checkWidth(body.querySelector('[data-ref="satellite"]').closest('tr'),'候选断面');
+      get('reset').click();
+    }
     if(slug==='xueruyi'){
+      checkWidth(body.rows[0],'均宽 36 米');
+      checkWidth(body.querySelector('[data-route="1313133095"]'),'重号');
+      get('reset').click();
       const first=body.rows[0],b1=body.querySelector('[data-route="1313133097"]');
       assert(first.cells[2].textContent==='36整道均宽'&&first.cells[1].textContent==='3586整道3518','改编图整道');
       assert(b1.cells[2].textContent==='39整道均宽'&&b1.cells[1].textContent==='1088整道1080','可比整道优先于估算');
@@ -189,6 +210,7 @@ async function test(frame) {
         const values=[...get('facts').querySelectorAll('dd')].map(field=>field.textContent);
         assert(terms.join()==='坡面长,最大连续坡,宽度,沿线最高,沿线最低'&&values.length===5&&!/R\d{3}|未查到/.test(get('facts').textContent),'逐道参数列表');
         const widthCell=body.querySelector(`[data-route="${route.id}"]`).cells[2];
+        assert(get('facts').querySelector('[data-ref]').dataset.ref===widthCell.querySelector('[data-ref]').dataset.ref,'表格与详情宽度入口不一致');
         const shown=widthCell.querySelector('button')?.firstChild.textContent.replace('≈','');
         assert(values[2]===(Number(shown)>0?shown+' 米':'—')&&(get('facts').querySelectorAll('dt')[2].querySelector('small')?.textContent||'')===(widthCell.querySelector('small')?.textContent||''),'宽度数值或口径与雪道表不一致');
         const heights=route.points.map(point=>point[2]);

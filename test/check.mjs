@@ -85,8 +85,13 @@ for(const [slug,compressed] of Object.entries(files)){
     if(!nodes.has(id))nodes.set(id,{});
     return nodes.get(id);
   };
-  const render=runInNewContext(read('src/runs.js')+'\nwidthNotes',{scene:{...scene,detail:extra},byId,esc:String,text:(id,value)=>{byId(id).textContent=value;}});
-  render();
+  const view=runInNewContext(read('src/runs.js')+'\n({widthNotes,runRows,updateFacts,widthExplanation})',{
+    scene:{...scene,detail:extra},byId,esc:String,text:(id,value)=>{byId(id).textContent=value;},
+    visible:routes,isLift:route=>route.level==='lift',levels:{},keys:[],filter:'all',selected:null,related:String
+  });
+  view.widthNotes();view.runRows();
+  const widthCells=[...byId('values').innerHTML.matchAll(/<button class="refLink" .*?<\/button>/g)].map(match=>match[0]);
+  assert.equal(widthCells.length,scene.count);
   assert.equal(byId('trailData').hidden,false);
   assert(byId('trailTitle').textContent.startsWith(short+' · '));
   assert(!/undefined|NaN/.test(byId('widthList').innerHTML||''));
@@ -162,6 +167,17 @@ for(const [slug,compressed] of Object.entries(files)){
     assert.equal(record[28],extra.evidence.filter(row=>row.ids.includes(route.id)).map(row=>row.id).join(' '));
     assert.equal(record[13],String(total??''));assert.equal(record[12],String(good));
     const reference=extra.references?.find(row=>row.ids.includes(route.id));
+    const destination=record[30]==='估算'?'satellite':reference?extra.references.indexOf(reference):'missing';
+    const binding=`data-ref="${destination}" data-width-id="${route.id}" aria-controls="ref-${destination}"`;
+    view.updateFacts(route);
+    assert(widthCells[index].includes(binding)&&byId('facts').innerHTML.includes(binding));
+    assert(byId('facts').innerHTML.includes(`>${record[29]?record[29]+' 米':'—'}</button>`));
+    if(destination==='missing'||destination==='satellite'){
+      const note=view.widthExplanation(route);
+      assert(note.includes(route.name)&&!note.includes('undefined'));
+      assert(note.includes(destination==='missing'?'不能可靠估宽':`约 ${width} 米`));
+      if(reference)assert(note.includes(reference.scope));
+    }else assert(byId('widthList').innerHTML.includes(`id="ref-${destination}"`));
     if(!record[22]&&width!=null)assert.deepEqual(record.slice(29),[String(width),'估算','']);
     else if(!reference)assert.deepEqual(record.slice(29),['','','']);
     else if(record[22]||record[29]){
