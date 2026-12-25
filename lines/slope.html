@@ -161,7 +161,7 @@ body.in-trip.paused::after{background:linear-gradient(95deg,var(--shadow),var(--
       @@links@@
       <p>@@story@@</p>
       <p>走向和高程参照图集平滑重建，路牌、宽窄、林木、建筑与灯位为布景。夜景不代表开放夜滑，不可导航。</p>
-      <a id="atlas" href="../../chongli/#@@area@@">查看雪道图集</a><a href="@@film@@">@@author@@ · 实拍原作</a><a href="https://github.com/MashellHan/snow-atlas-cn/blob/main/SOURCES.md">地图数据与许可</a>
+      <a id="atlasLink" href="../../chongli/#@@area@@">查看雪道图集</a><a href="@@film@@">@@author@@ · 实拍原作</a><a href="https://github.com/MashellHan/snow-atlas-cn/blob/main/SOURCES.md">地图数据与许可</a>
       <p class="credit">@@credit@@ © ESA WorldCover project 2021 · CC BY 4.0，重采样及掩膜。Contains modified Copernicus Sentinel data 2026.</p>
     </details>
   </section>
@@ -196,7 +196,7 @@ body.in-trip.paused::after{background:linear-gradient(95deg,var(--shadow),var(--
 'use strict';
 const $=selector=>document.querySelector(selector);
 if(location.hash==='#atlas'){
-  const home=$('.home'),atlas=$('#atlas');
+  const home=$('.home'),atlas=$('#atlasLink');
   home.href=atlas.href;home.setAttribute('aria-label','返回雪道图集');
   const current=window.navigation?.currentEntry;
   const source=current&&window.navigation.entries()[current.index-1]?.url||document.referrer;
