@@ -4,12 +4,15 @@ import {runInNewContext, Script} from 'node:vm';
 
 const read = name => readFileSync(new URL(`../qa/lines/${name}index.html`, import.meta.url), 'utf8');
 const index = read('');
-const distances = {wanlong:4160, xueruyi:3586, jikepulin:858};
+const distances = {wanlong:4160, xueruyi:3586, jikepulin:858, huaibei:846};
 const backdrops = new Set();
+const tracks = new Set();
 for (const [slug, length] of Object.entries(distances)) {
   const page = read(slug+'/');
   assert(index.includes(`href="${slug}/index.html"`));
   assert(page.includes(`href="../index.html#${slug}"`));
+  assert(page.includes(`href="../../chongli/#${slug}"`));
+  assert(!/<select|<dialog|openRide|skiView|漫游此段/.test(page));
   for (const other of Object.keys(distances)) {
     if (slug!==other) assert(page.includes(`href="../${other}/index.html"`));
   }
@@ -23,6 +26,21 @@ for (const [slug, length] of Object.entries(distances)) {
     assert(start>=0&&end>start);
     return code.slice(start,end);
   };
+  const origin='https://local.invalid',map=`${origin}/ski/chongli/#${slug}`;
+  const routing=piece("if(location.hash==='#atlas')",'const canvas=');
+  for(const [referrer,previous,shouldReturn] of [[map,null,true],['',map,true],['',null,false],[map,`${origin}/ski/chongli/#wrong`,false],['https://other.invalid/ski/chongli/',null,false]]){
+    const home={setAttribute(){}},atlas={href:map};
+    let back=0;
+    runInNewContext(routing,{
+      $:selector=>selector==='.home'?home:atlas,location:{origin,hash:'#atlas'},document:{referrer},URL,
+      window:previous?{navigation:{currentEntry:{index:1},entries:()=>[{url:previous}]}}:{},
+      history:{length:2,back:()=>back++}
+    });
+    assert.equal(home.href,map);
+    assert.equal(home.onclick,atlas.onclick);
+    home.onclick?.({ctrlKey:true});assert.equal(back,0);
+    home.onclick?.({preventDefault(){}});assert.equal(back,Number(shouldReturn));
+  }
   const runtime = [piece('const {PI,','function surface('),piece('class Batch','function skis('),
     piece('function naturalSpeed','function setPace'),piece('function advance','function syncTime'),
     'const keys=new Set();let drag=null;viewWidth=1440;viewHeight=900;',
@@ -31,6 +49,7 @@ for (const [slug, length] of Object.entries(distances)) {
     $:()=>({max:length}),matchMedia:()=>({matches:false})
   });
   assert.equal(rows.length, length+519);
+  tracks.add(JSON.stringify(rows.filter(row=>row.s%100===0).map(row=>[row.yaw,row.grade,row.left,row.right])));
   const props=new Batch(100),nets=new Batch(100),trees=new Batch(100);
   let maxTurn=0;
   for(let metre=0;metre<=length;metre++){
@@ -65,4 +84,5 @@ for (const [slug, length] of Object.entries(distances)) {
   assert(state.x<0);
   console.log(slug,'natural + 5/75 km/h + manual; curvature × half-width',maxTurn.toFixed(3));
 }
-assert.equal(backdrops.size,3);
+assert.equal(backdrops.size,Object.keys(distances).length);
+assert.equal(tracks.size,Object.keys(distances).length);

@@ -223,6 +223,8 @@ function related(id,suffix='') {
 
 function inspect() {
   const item=selected, lift=item&&isLift(item);
+  const line=lineFor(scene.slug,item,visible);
+  showLine(line);
   text('liftInspect','');
   if (!item||lift) {
     byId('inspect').innerHTML=`<div class="detailhead"><h3>雪道索引</h3><button class="related" id="toTable">比较参数</button></div><p class="caption">选一段查看海拔剖面。林区来自卫星分类，树形仅示意。</p>`;
@@ -252,11 +254,14 @@ function inspect() {
   panel.innerHTML=`<div class="detailhead"><h3>${esc(item.name)}</h3><button id="close" aria-label="取消选择">×</button></div>
     <div class="meta"><i class="${item.level}"></i>${lift?'上山设施':levels[item.level]} / ${item.kind}</div>
     <div class="metrics"><div><small>平距估算</small><strong>${fmt(item.length)}</strong></div><div><small>端点高差</small><strong>${fmt(item.delta)}</strong></div><div><small>${item.guide?'估算均坡':'平均倾角'}</small><strong>${item.angle}°</strong></div></div>
-    ${chart(item)}${extra}${links}${lift?'':`<div class="detailactions"><button id="compare">返回参数表</button><button id="rideHere" aria-haspopup="dialog">${item.guide?'漫游全程':'漫游此段'}</button></div>`}`;
+    ${chart(item)}${extra}${links}${lift?'':'<div class="detailactions"><button id="compare">返回参数表</button></div>'}`;
   panel.scrollTop=0;
   if(!lift){
     updateFacts(item);
-    byId('rideHere').onclick=openRide;
+    if(line){
+      const link=byId('ride').cloneNode(true);link.id='rideHere';
+      byId('compare').after(link);
+    }
     byId('compare').onclick=()=>{
       const row=byId('values').querySelector('[aria-current] button');
       if(!row)return showTable('difficulty');
@@ -374,7 +379,7 @@ function mapHint(){
 }
 
 async function load(original=false) {
-  byId('skiView')?.close();byId('ride').disabled=true;text('ride','雪道漫游');
+  showLine(null);
   const current=++ticket;
   const hash=location.hash.slice(1),slug=places.has(hash)?hash:'wanlong',area=places.get(slug);
   regionPicker.value=area.label;
@@ -422,14 +427,26 @@ async function load(original=false) {
     byId('lifts').hidden=!scene.lifts;
     byId('uphill').hidden=!scene.lifts;text('liftCount',`${scene.lifts} 条`);
     if (byId('notes').open) showSources();
-    clearFilters(true);resize(false);mode(camera.flat);catalog();byId('catalog').scrollTop=0;
+    clearFilters(true);resize(false);
+    const saved=takeMap();
+    if(saved)restoreMap(saved);
+    else{mode(camera.flat);catalog();byId('catalog').scrollTop=0;}
     byId('status').hidden=true;
-    byId('ride').disabled=false;
     const target=scene;
-    let queued=true;
-    const enhance=()=>{if(queued&&current===ticket)loadDetails(target);queued=false;};
-    requestAnimationFrame(()=>requestAnimationFrame(enhance));
-    setTimeout(enhance,350);
+    if(saved){
+      const interaction=new AbortController();
+      for(const event of ['pointerdown','keydown','wheel','touchstart']){
+        window.addEventListener(event,()=>interaction.abort(),{signal:interaction.signal,passive:true});
+      }
+      loadDetails(target).then(()=>{
+        if(current===ticket&&!interaction.signal.aborted&&selected?.id===saved.id)restorePosition(saved);
+      }).finally(()=>interaction.abort());
+    }else{
+      let queued=true;
+      const enhance=()=>{if(queued&&current===ticket)loadDetails(target);queued=false;};
+      requestAnimationFrame(()=>requestAnimationFrame(enhance));
+      setTimeout(enhance,350);
+    }
   } catch (error) {
     if (ticket!==current) return;
     scene=null;cache.delete(slug);
@@ -543,36 +560,12 @@ document.querySelector('aside').addEventListener('click',event=>{
   const row=event.target.closest('[data-route]');
   if (row&&scene) select(routeById(Number(row.dataset.route)));
 });
-let retries=0;
-byId('ride').onclick=openRide;
-async function openRide(event){
-  if(!scene||byId('ride').disabled)return;
-  const opener=event.currentTarget;
-  const current=ticket,button=byId('ride'),local=byId('rideHere');
-  button.disabled=true;button.textContent='加载中';
-  if(local){local.disabled=true;local.textContent='加载中';}
-  let failed=false;
-  try{
-    const module=await import('RIDE_MODULE'+(retries?'?v='+retries:''));
-    if(ticket!==current)return;
-    const runs=scene.routes.slice(0,scene.count);
-    const active=selected&&!isLift(selected)?selected:visible.filter(item=>!isLift(item)).sort((first,second)=>second.length-first.length)[0]||runs[0];
-    module.enter(scene,ground,runs,active,opener);
-    byId('skiView').addEventListener('close',()=>resize(),{once:true});
-    if(retries)mapHint();
-  }catch(error){
-    retries++;failed=true;
-    if(ticket===current)text('hint','漫游未能载入，请重新点「雪道漫游」。');
-  }finally{
-    if(ticket===current){
-      button.textContent='雪道漫游';button.disabled=!scene;
-      if(local){local.disabled=false;local.textContent=failed?'重试漫游':selected?.guide?'漫游全程':'漫游此段';}
-      if(failed)opener.focus({preventScroll:true});
-    }
-  }
-}
 let ratioLast;
 setupRuns();setupViewer();
-new ResizeObserver(()=>{if(!byId('skiView')?.open&&!document.documentElement.classList.contains('locked'))resize();}).observe(frame);
+document.addEventListener('click',saveMap);
+window.addEventListener('pageshow',event=>{
+  if(event.persisted){const saved=takeMap();if(saved)byId(saved.focus)?.focus({preventScroll:true});}
+});
+new ResizeObserver(()=>{if(!document.documentElement.classList.contains('locked'))resize();}).observe(frame);
 window.addEventListener('hashchange',()=>load());
 load();
