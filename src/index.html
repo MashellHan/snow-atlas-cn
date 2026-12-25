@@ -59,11 +59,16 @@
     </div>
     <section id="runs" aria-labelledby="table-title">
       <div class="runhead"><h2 id="table-title">雪道参数</h2><span id="runCount"></span><select id="difficulty" aria-label="筛选雪道难度"></select><input type="search" id="findRun" aria-label="搜索线路" placeholder="雪道名或编号" autocomplete="off"></div>
-      <p id="method">雪带宽为卫星估算，资料宽非本段实测。点表头排序，点行看剖面。</p>
+      <p id="method">起终点、落差、长度与坡度为图段模型估算，雪带宽为卫星估算。资料宽非本段实测。点行看剖面和沿线最高、最低海拔。</p>
       <div class="scrollgrid" role="region" tabindex="0" aria-label="雪道参数，左右滑动查看落差和来源">
         <table aria-describedby="method"><thead><tr id="columns"></tr></thead><tbody id="values"></tbody></table>
       </div>
       <div class="runfoot"><span id="gaps" role="status"></span><a href="runs.csv" download>下载各场雪道表</a></div>
+      <details id="trailData" hidden>
+        <summary id="trailTitle"></summary>
+        <p>以下按资料原有范围列出，不随上方图段筛选变化。图号仅供对照，不能认定起终点相同。基地不是最低点，最高点也未必是起点。未注明的数值不推算。</p>
+        <div id="trailList"></div>
+      </details>
     </section>
     <details id="uphill" hidden>
       <summary>上山设施 <span id="liftCount"></span></summary>
@@ -71,6 +76,7 @@
       <section id="liftInspect" class="inspection" tabindex="-1" aria-label="上山设施详情"></section>
       <input type="search" id="findLift" aria-label="搜索上山设施" placeholder="设施名、类型或图号" autocomplete="off">
       <div id="liftCatalog" aria-label="上山设施目录"></div>
+      <div id="liftData"></div>
     </details>
     <footer><strong>非实时，不能用于滑行导航。</strong><span>2026-12-23 数据快照。名称、难度取自开放地图；开放情况以现场为准。</span><a href="https://github.com/MashellHan/snow-atlas-cn" rel="noopener" target="_blank">GitHub 源码 ↗</a></footer>
     <noscript><p>交互地图需要 JavaScript。可直接打开各场高清平面索引图：</p>
@@ -79,6 +85,9 @@
   <details id="notes">
     <summary>资料与出处</summary>
     <div id="sources"></div>
+    <h3>分项资料索引</h3>
+    <p>2026-12-25 整理。保留历年异文、二手摘录和不能唯一定位的资料，编号不是独立来源数。<a href="evidence.csv" download>下载各场参数及出处</a></p>
+    <div id="evidenceSources"></div>
     <section id="widthNotes" hidden aria-labelledby="widthTitle"><h3 id="widthTitle"></h3><div id="widthList"></div></section>
     <h3>如何读图</h3>
     <p>ATLAS_TOTALS。按开放地图的独立线段计，同名分段用〔 〕区分，不等于雪场公布的雪道总数。高清图的圆点编号仅为本图索引。黑线为专家级，虚线为索道或魔毯，方框为站点或端点。初级筛选包含入门。</p>
@@ -86,7 +95,7 @@
     <p>平距为沿线水平长度；高差取两端海拔之差的绝对值，平均倾角为高差与平距比值的反正切，不是最陡坡度。剖面按高端至低端显示雪道，索道相反。无标记的站名以高、低端代称，不表示可上下客。</p>
     <p>相交仅指共用地图节点；邻站为雪道高端周围平距 150 米、高差 45 米以内的站点或端点，至多列三处。两者均不保证互通，不能据此穿林、跨场或进入封闭区。</p>
     <h3>依据与限制</h3>
-    <p>整道参考值来自用户提供的雪如意改编图与 GitHub 社区资料 Skivista，核对日为 2026-12-24。未独立核实原始发布者。平均宽、约宽和未注明口径的宽度分开保留。<a href="widths.csv" download>下载宽度资料及引文</a></p>
+    <p>资料包括雪如意改编图、万龙全景图、<a href="https://zhuanlan.zhihu.com/p/337586919" target="_blank" rel="noopener">北京各场参数图文</a>、赛事记录和社区资料 Skivista。原图未标雪季时不认作当季值。均宽、最宽和局部加宽分列。<a href="widths.csv" download>下载宽度资料及引文</a></p>
     <p>非官方自制图。未核实当季开放和逐道官方参数。按线段而非整道比较：同名相接段可有不同难度；五彩龙道两段间有约 15 米缺口。跨场连接只计算本场记录。检索蓝刺头也可用迪桑特挑战之道。</p>
     <p>坡面长沿剖面约每 15 米累计三维距离。最大坡为顺线每 1 米起算、水平连续 90 米的最大净下降倾角，短段不算；并非瞬时陡坡。坡度百分比 = tan(倾角) × 100。相对平均坡的微小反差可能来自格网和取整。</p>
     <p>雪带均宽来自 2026 年 11–12 月分场选取的 Sentinel-2 光谱及雪分类，像元 10–20 米。每隔 40 米横切，去除交汇、雪边不清或三期不一致处。至少 3 个合格断面，求均值并取整至 10 米。仅代表样本，边缘可能偏差数十米。缺数不代表窄。</p>

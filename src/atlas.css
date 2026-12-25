@@ -141,6 +141,14 @@ dialog::backdrop{background:var(--veil)}
 .hints button[aria-pressed]{font-weight:500;background:none;color:var(--accent)}
 #nature[aria-pressed=false]{text-decoration:line-through}
 #runs{padding:28px 0 12px;border-bottom:1px solid var(--rule)}
+#trailData{margin-top:12px;border-top:1px solid var(--rule)}
+#trailData summary{padding:14px 0;font-size:16px;font-weight:650;color:var(--accent)}
+#trailData p,#liftData p{max-width:56rem;line-height:1.65;font-size:15px;padding:10px 0;overflow-wrap:anywhere}
+#trailData>p,#trailData small,#liftData small{display:block;font-size:14px;color:var(--muted)}
+#trailList p,#liftData p{border-top:1px solid var(--rule)}
+#trailList button,#liftData button{color:var(--accent);padding:0 6px;text-decoration:underline;text-underline-offset:3px}
+#evidenceSources p:focus{background:var(--tint);outline:2px solid var(--accent)}
+@media(max-width:850px){#trailData{margin-inline:16px}}
 .runhead,.runfoot,.imagebar{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .runhead input{max-width:260px;flex:0 1 220px}
 .runhead select{font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--rule);padding:0 8px;min-height:44px}

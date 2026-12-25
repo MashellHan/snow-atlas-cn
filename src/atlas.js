@@ -218,7 +218,7 @@ function inspect() {
   const item=selected, lift=item&&isLift(item);
   text('liftInspect','');
   if (!item||lift) {
-    byId('inspect').innerHTML=`<h3>海拔 ${scene.bounds[0]}–${scene.bounds[1]} 米</h3><p>点雪道看剖面，或<button class="related" id="toTable">比较雪道参数 ↓</button></p><p class="caption">目录为平距估算。林区来自卫星分类，树形仅示意。</p>`;
+    byId('inspect').innerHTML=`<h3>线网估算海拔 ${scene.bounds[0]}–${scene.bounds[1]} 米</h3><p>点雪道看剖面，或<button class="related" id="toTable">比较雪道参数 ↓</button></p><p class="caption">目录为平距估算。林区来自卫星分类，树形仅示意。</p>`;
     byId('toTable').onclick=()=>byId('runs').scrollIntoView();
     if(!item)return;
   }
@@ -357,6 +357,8 @@ async function load(original=false) {
   byId('uphill').open=false;byId('uphill').hidden=true;
   for(const key of ['liftInspect','liftCatalog','liftCount'])text(key,'');
   byId('notes').open=false;byId('widthNotes').hidden=true;text('widthList','');
+  byId('trailData').open=false;byId('trailData').hidden=true;
+  for(const key of ['trailTitle','trailList','liftData','evidenceSources'])text(key,'');
   for(const key of ['values','columns','gaps','runCount','difficulty'])text(key,'');
   byId('findRun').value='';
   byId('status').hidden=false;text('status','正在读取山地高程…');

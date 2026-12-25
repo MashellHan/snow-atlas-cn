@@ -3,15 +3,40 @@
 const standardFields=[['name','雪道 / 难度'],['slope','长度','米'],['width','雪带宽','米'],['angle','平均坡','°'],['peak','最大坡','°'],['delta','落差','米'],['high','起点','米'],['low','终点','米']];
 const referenceFor=item=>scene.detail?.references?.find(row=>row.ids.includes(item.id));
 const comparable=ref=>ref?.ids.length===1&&!/差异|末端|另有/.test(ref.scope);
+function evidenceFacts(row){
+  const measures=[['summit','最高海拔'],['base','场址或基地'],['start','起点海拔'],['end','终点海拔'],['drop','落差'],['length','长'],['width',row.kind],['avg','均坡'],['peak','最大坡'],['other','坡度']];
+  return measures.filter(([key])=>row[key]).map(([key,label])=>`${label} ${row[key]}${['avg','peak','other'].includes(key)?row.unit:' 米'}`).join(' · ');
+}
+function evidenceNotes(){
+  const rows=scene.detail?.evidence||[],trails=rows.filter(row=>row.scope!=='上山设施');
+  byId('trailData').hidden=!trails.length;
+  text('trailTitle',`${scene.short} · 海拔与历史参数（${trails.length} 条资料）`);
+  const render=row=>{
+    const numbers=row.ids.map(id=>scene.routes.find(item=>item.id===id).index);
+    const name=[row.name,row.alias,row.grade].filter(Boolean).join(' · ');
+    const heading=[row.scope,numbers.length?'关联图 '+numbers.join('、'):'',row.date,row.status].filter(Boolean).join(' · ');
+    const facts=evidenceFacts(row);
+    return `<p><small>${esc(heading)}</small><strong>${esc(name)}</strong><button data-entry="${row.id}" aria-label="查看 ${esc(row.name)} 的出处 ${row.id}">${row.id}</button>${facts?`<br>${esc(facts)}`:''}<small>${esc(row.note||'')}</small></p>`;
+  };
+  byId('trailList').innerHTML=trails.map(render).join('');
+  byId('liftData').innerHTML=rows.filter(row=>row.scope==='上山设施').map(render).join('');
+  byId('evidenceSources').innerHTML=rows.map(row=>{
+    const title=esc(row.source);
+    const origin=row.url?`<a href="${esc(row.url)}" target="_blank" rel="noopener">${title} ↗</a>`:title;
+    return `<p id="src-${row.id}" tabindex="-1"><strong>${row.id} · ${esc(row.name)}</strong>　${origin}<br>${esc(row.date)} · ${esc(row.status)}</p>`;
+  }).join('');
+}
 function widthNotes(){
+  evidenceNotes();
   const records=scene.detail?.references||[],notes=byId('widthNotes');
   notes.hidden=!records.length;
   if(!records.length){text('widthList','');return;}
   text('widthTitle',`${scene.short} · ${records.length} 条宽度资料与出处`);
   const source='https://github.com/alanxuyiyao-hash/skivista/blob/73051b7fdcd46f9f510e81c97688155b844f66e9/data/trails_lifts.json#L';
-  byId('widthList').innerHTML='<p>2026-12-24 核对。按道名或编号关联，不代表同一起止点。改编图列水平长度；转述资料的长度口径未必一致。均非本站核实的官方值。</p>'+records.map((record,index)=>{
+  byId('widthList').innerHTML='<p>按道名或编号关联，不代表同一起止点。改编图列水平长度；其他资料的长度口径未必一致。均非本站实测。</p>'+records.map((record,index)=>{
     const {name,width,kind,length,drop,scope,source:line,link,season}=record;
-    const evidence=line?`<a href="${source}${Number(line)}" target="_blank" rel="noopener">Skivista 转述 ↗</a> · <a href="${esc(link)}" target="_blank" rel="noopener">所引资料（未核）↗</a>`:'用户提供的改编图 · 非官方';
+    const entry=scene.detail.evidence.find(row=>row.id===line);
+    const evidence=entry?`<a href="${esc(link)}" target="_blank" rel="noopener">${line} · ${esc(entry.source)} ↗</a>`:line?`<a href="${source}${Number(line)}" target="_blank" rel="noopener">Skivista 转述 ↗</a> · <a href="${esc(link)}" target="_blank" rel="noopener">所引资料（未核）↗</a>`:'用户提供的改编图 · 非官方';
     return `<p id="ref-${index}" tabindex="-1"><strong>${esc(name)}　${esc(kind)} ${width} 米</strong>${length?` · 长 ${+length} 米`:''}${drop?` · 落差 ${+drop} 米`:''}<br>${esc(scope)} · ${esc(season)} · ${evidence}</p>`;
   }).join('')+'<a href="widths.csv" download>下载各场宽度资料</a>';
 }
@@ -99,10 +124,28 @@ function updateFacts(item){
   const pair=paired[scene.slug]?.find(rows=>rows.includes(item.index));
   const sibling=pair?scene.routes[pair.find(index=>index!==item.index)-1]:null;
   byId('facts').innerHTML=`坡面长约 ${length} 米 · 最大连续坡${peak==null?'不足 90 米，未算':`约 ${peak}°`}<br>雪带均宽${width?`约 ${width} 米（${good}/${total} 个有效断面）`:'未查到可靠边界'}${sibling?`<br>同道另段：${related(sibling.id)}${scene.slug==='wanlong'&&item.index>=31?'（线位有缺口）':''}`:''}`;
-  if(ref)byId('facts').append(document.createElement('br'),`${ref.name}资料${ref.kind} ${ref.width} 米 · ${ref.source?'社区转述':'改编图'} · ${ref.scope}，非本段实测。`);
+  const heights=item.points.map(point=>point[2]);
+  byId('facts').append(document.createElement('br'),`沿线模型估算：最高 ${Math.max(...heights)} 米 · 最低 ${Math.min(...heights)} 米`);
+  if(ref)byId('facts').append(document.createElement('br'),`${ref.name}资料${ref.kind} ${ref.width} 米 · ${ref.source.startsWith('R')?ref.source:ref.source?'社区转述':'改编图'} · ${ref.scope}，非本段实测。`);
+}
+
+function showReference(ref,record){
+  byId('notes').open=true;showSources();
+  byId('backToRun')?.remove();
+  const back=document.createElement('button');back.id='backToRun';back.textContent=ref.dataset.entry?'返回资料':'返回参数表';
+  back.onclick=()=>{
+    const target=ref.isConnected?ref:byId('findRun');
+    byId('notes').open=false;back.remove();
+    target.focus({preventScroll:true});target.scrollIntoView({block:'center',inline:'nearest'});
+  };
+  record.append(back);record.focus({preventScroll:true});record.scrollIntoView({block:'center'});
 }
 
 function setupRuns(){
+  for(const key of ['trailList','liftData'])byId(key).onclick=event=>{
+    const ref=event.target.closest('[data-entry]');
+    if(ref)showReference(ref,byId('src-'+ref.dataset.entry));
+  };
   byId('columns').onclick=event=>{
     const key=event.target.closest('button')?.dataset.order;
     if(!key||!scene)return;
@@ -111,18 +154,7 @@ function setupRuns(){
   };
   byId('values').onclick=event=>{
     const ref=event.target.closest('[data-ref]');
-    if(ref){
-      const record=byId('ref-'+ref.dataset.ref);
-      byId('notes').open=true;showSources();
-      byId('backToRun')?.remove();
-      const back=document.createElement('button');back.id='backToRun';back.textContent='返回参数表';
-      back.onclick=()=>{
-        const target=ref.isConnected?ref:byId('findRun');
-        target.focus({preventScroll:true});target.scrollIntoView({block:'center',inline:'nearest'});
-        byId('notes').open=false;back.remove();
-      };
-      record.append(back);record.focus({preventScroll:true});record.scrollIntoView({block:'center'});return;
-    }
+    if(ref)return showReference(ref,byId('ref-'+ref.dataset.ref));
     if(event.target.closest('a'))return;
     const row=event.target.closest('[data-route]');
     if(!row||!scene)return;
