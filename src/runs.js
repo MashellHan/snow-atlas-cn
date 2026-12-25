@@ -130,12 +130,13 @@ function updateFacts(item){
   if(!byId('facts'))return;
   if(!stats){text('facts',scene.failed?'参数未载入，可在表格下方重试。':'正在读取参数…');return;}
   const [length,,peak]=stats;
-  const {value,label}=widthFor(item);
+  const {value:width,label:widthNote}=widthFor(item);
   const pair=paired[scene.slug]?.find(rows=>rows.includes(item.index));
   const sibling=pair?scene.routes[pair.find(index=>index!==item.index)-1]:null;
-  byId('facts').innerHTML=`坡面长约 ${length} 米 · 最大连续坡${peak==null?'不足 90 米，未算':`约 ${peak}°`}${value==null?'':`<br>宽度 ${value} 米 · ${esc(label)}`}${sibling?`<br>同道另段：${related(sibling.id)}${scene.slug==='wanlong'&&item.index>=31?'（线位有缺口）':''}`:''}`;
   const heights=item.points.map(point=>point[2]);
-  byId('facts').append(document.createElement('br'),`沿线模型估算：最高 ${Math.max(...heights)} 米 · 最低 ${Math.min(...heights)} 米`);
+  const fields=[['坡面长',length],['最大连续坡',peak,'90 米','°'],['宽度',width,widthNote],['沿线最高',Math.max(...heights)],['沿线最低',Math.min(...heights)]];
+  const rows=fields.map(([label,value,note,unit=' 米'])=>`<div><dt>${label}${note?`<small>${esc(note)}</small>`:''}</dt><dd>${value==null?'—':value.toLocaleString('en-US')+unit}</dd></div>`);
+  byId('facts').innerHTML=`<dl>${rows.join('')}</dl>${sibling?`<p>同道另段：${related(sibling.id)}${scene.slug==='wanlong'&&item.index>=31?'（线位有缺口）':''}</p>`:''}`;
 }
 
 function showReference(ref,record){
@@ -167,8 +168,8 @@ function setupRuns(){
     const row=event.target.closest('[data-route]');
     if(!row||!scene)return;
     select(scene.routes.find(item=>item.id===Number(row.dataset.route)));
-    if(frame.getBoundingClientRect().top<0)frame.scrollIntoView({block:'start'});
-    ink.focus({preventScroll:true});
+    const target=matchMedia('(max-width:850px)').matches?byId('inspect'):ink;
+    target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
   };
   byId('findRun').oninput=event=>{byId('query').value=event.target.value;byId('query').oninput();};
   byId('difficulty').onchange=event=>keys.find(button=>button.dataset.key===event.target.value)?.click();

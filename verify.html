@@ -21,8 +21,9 @@ window.addEventListener('unhandledrejection',event=>failures.push(String(event.r
 const next=async()=>{for(const frame of frames) frame.contentWindow.draw();};
 const note=value=>el('report').textContent+=value+'\n';
 function layout() {
-  const zoom=Math.max(.1,Math.floor(Math.min(1,(innerWidth-50)/(1440+390+320))*10)/10);
-  document.querySelector('main').style.zoom=zoom;
+  const main=document.querySelector('main');
+  main.style.transformOrigin='top left';
+  main.style.transform=`scale(${Math.min(1,(innerWidth-50)/(1440+390+320))})`;
 }
 layout();
 function check(truth,context) {if (!truth) throw Error(context);}
@@ -74,6 +75,7 @@ async function test(frame) {
     const {scrollWidth,clientWidth}=doc.documentElement;
     assert(scrollWidth<=clientWidth&&win.innerWidth===width,`页面宽度 ${scrollWidth}/${clientWidth}/${win.innerWidth}`);
     assert(get('legend').scrollWidth<=get('legend').clientWidth+1,'图例溢出');
+    assert(doc.querySelectorAll('#terrainNote').length===1&&get('terrainNote').offsetHeight>0&&get('terrainNote').textContent.includes('不代表可通行'),'缺少场级说明');
     const stats=canvasStats(get('surface'));assert(stats.colors>20&&canvasStats(get('ink')).count>20,'空图');hashes.add(stats.hash);
     get('nature').click();win.draw();assert(canvasStats(get('surface')).hash!==stats.hash,'地物未渲染');get('nature').click();win.draw();
     assert(get('values').rows.length===data.count,'雪道表混入索道');
@@ -91,7 +93,17 @@ async function test(frame) {
     assert(!get('catalog').querySelector('.lift')&&get('liftCatalog').querySelectorAll('.lift').length===data.lifts,'设施目录未分离');
     if(data.lifts)assert(get('runs').getBoundingClientRect().bottom<=uphill.getBoundingClientRect().top+1&&uphill.getBoundingClientRect().bottom<=get('notes').getBoundingClientRect().top+1,'目录重叠');
     const body=get('values'),firstName=body.rows[0].querySelector('span').textContent;
-    assert(body.rows[0].cells[4].getBoundingClientRect().right<=width+1,'手机首屏未显示最大坡');
+    const compact=width<=850;
+    assert(get('totals').textContent.includes('线网估算海拔')&&get('totals').textContent.includes(data.bounds[1].toLocaleString('en-US')),'线网海拔');
+    const jump=compact?get('jump'):get('toTable');
+    assert(jump.offsetHeight>=44&&get('ride').offsetHeight>=44,'首屏快捷操作');jump.click();
+    assert(doc.activeElement===get(compact?'findRun':'difficulty'),'查找焦点');
+    body.rows[0].querySelector('button').click();
+    assert(doc.activeElement===get(compact?'inspect':'ink'),'选道焦点');
+    get('compare').click();assert(doc.activeElement===body.rows[0].querySelector('button'),'剖面返回原行');
+    get('mapReturn').click();assert(doc.activeElement===get('ink'),'返回地图焦点');get('reset').click();
+    const grid=body.closest('.scrollgrid');
+    assert(body.rows[0].cells[4].getBoundingClientRect().right<=grid.getBoundingClientRect().left+grid.clientWidth+1,'表内首屏未显示最大坡');
     if(slug==='xueruyi'){
       const first=body.rows[0],b1=body.querySelector('[data-route="1313133097"]');
       assert(first.cells[2].textContent==='36整道均宽'&&first.cells[1].textContent==='3586整道3518','改编图整道');
@@ -159,7 +171,24 @@ async function test(frame) {
     for(const row of rows){
       row.click();const route=data.routes.find(item=>item.id===Number(row.dataset.route));
       const panel=route.level==='lift'?liftPanel:get('inspect');
-      if(route.level==='lift')assert(uphill.open&&!get('inspect').querySelector('.profile')&&doc.activeElement===liftPanel&&panel.textContent.includes('邻近不代表可通行'),'设施详情位置');
+      assert(!doc.querySelector('.inspection a')&&![panel,liftPanel].some(section=>/不代表可通行|线位记录|地表模型估算/.test(section.textContent)),'单道或设施重复说明');
+      if(route.level==='lift')assert(uphill.open&&!get('inspect').querySelector('.profile')&&doc.activeElement===liftPanel,'设施详情位置');
+      else{
+        const terms=[...get('facts').querySelectorAll('dt')].map(term=>term.firstChild.textContent);
+        const values=[...get('facts').querySelectorAll('dd')].map(field=>field.textContent);
+        assert(terms.join()==='坡面长,最大连续坡,宽度,沿线最高,沿线最低'&&values.length===5&&!/R\d{3}|未查到/.test(get('facts').textContent),'逐道参数列表');
+        const widthCell=body.querySelector(`[data-route="${route.id}"]`).cells[2];
+        const shown=widthCell.querySelector('button')?.firstChild.textContent.replace('≈','');
+        assert(values[2]===(Number(shown)>0?shown+' 米':'—')&&(get('facts').querySelectorAll('dt')[2].querySelector('small')?.textContent||'')===(widthCell.querySelector('small')?.textContent||''),'宽度数值或口径与雪道表不一致');
+        const heights=route.points.map(point=>point[2]);
+        assert(values[3]===Math.max(...heights).toLocaleString('en-US')+' 米'&&values[4]===Math.min(...heights).toLocaleString('en-US')+' 米','沿线极值');
+        if(route.id===975941398){
+          assert(values.join()==='3,118 米,15.5°,13 米,1,282 米,911 米'&&panel.querySelector('.ends').textContent.includes('终点 912 m'),'回村雪道终点与沿线最低点');
+          const joins=panel.querySelector('details');joins.querySelector('summary').click();
+          assert(joins.open&&joins.querySelector('[data-route="746140127"]'),'共用节点');
+        }
+        if(route.id===746140127)assert(values[2]==='9 米'&&get('facts').textContent.includes('整道'),'海陀整道参考');
+      }
       assert(panel.querySelector('h3').textContent===route.name && panel.querySelector('polyline').getAttribute('points').length>6 && row.hasAttribute('aria-current'),'目录与剖面不匹配');
       assert(panel.querySelector('.profile').getBoundingClientRect().height>0 && panel.querySelector('polyline').getBBox().width===320,'剖面图越界');
       assert(panel.scrollWidth<=panel.clientWidth+1&&doc.querySelectorAll('.profile').length===1,'详情横向溢出或重复');count++;
@@ -201,7 +230,7 @@ async function test(frame) {
       assert(spot&&chair.name==='双人吊椅'&&chair.length===654,'怀北图 14 地图定位');
       win.select(win.pick(...spot));
       const filtered=()=>get('difficulty').value==='intermediate'&&body.rows.length===8&&get('runCount').textContent==='8 / 13 段';
-      assert(filtered()&&uphill.open&&!get('notes').open&&liftPanel.querySelector('h3').textContent===chair.name&&liftPanel.querySelector('a').href.endsWith('/'+chair.id),'怀北中级与双人吊椅');
+      assert(filtered()&&uphill.open&&!get('notes').open&&liftPanel.querySelector('h3').textContent===chair.name&&get('liftCatalog').querySelector('[aria-current]').dataset.route===String(chair.id),'怀北中级与双人吊椅');
       assert(liftPanel.querySelector('.metrics').textContent.includes('76 m')&&liftPanel.querySelector('summary').textContent.includes('（1）')&&liftPanel.getBoundingClientRect().top>=-1&&liftPanel.getBoundingClientRect().top<win.innerHeight,'吊椅指标与定位');
       liftPanel.querySelector('summary').click();liftPanel.querySelector('.related').click();
       assert(filtered()&&!uphill.open&&get('inspect').querySelector('h3').textContent==='5'&&doc.activeElement===get('ink'),'邻近雪道返回');
@@ -220,7 +249,7 @@ async function test(frame) {
     assert(get('notes').open && get('sources').textContent.includes(data.name),'出处');
     assert(get('sources').querySelector('[download]').href.endsWith('/maps/'+slug+'.json')&&get('notes').textContent.includes('ODbL 1.0'),'数据授权');
     assert(get('notes').scrollWidth<=get('notes').clientWidth+1,'页尾出处');
-    doc.querySelector('.row').click();get('ride').focus({preventScroll:true});get('ride').click();
+    doc.querySelector('.row').click();const opener=get(compact?'rideHere':'ride');opener.focus({preventScroll:true});opener.click();
     await new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>reject(Error(slug+' 沉浸加载失败')),6000);
       const observer=new MutationObserver(()=>{
@@ -254,12 +283,26 @@ async function test(frame) {
       slider.dispatchEvent(new win.PointerEvent('pointerup'));await tick();
       assert(slider.value==='6500'&&canvasStats(canvas).hash!==fixed,'松手未换景');
       get('skiPlay').click();get('skiReset').click();await tick();assert(get('skiPlay').textContent==='播放','回正未暂停');
+      if(frame===el('mobile')){
+        const original=[frame.width,frame.height];
+        for(const [shortWidth,shortHeight] of [[320,480],[390,480],[480,320],[568,320]]){
+          frame.width=shortWidth;frame.height=shortHeight;await tick();await tick();
+          for(const radio of speeds){
+            const box=radio.getBoundingClientRect(),label=`${shortWidth}×${shortHeight} / ${radio.value}×`;
+            assert(box.left>=0&&box.right<=win.innerWidth&&box.top>=0&&box.bottom<=win.innerHeight&&box.width>=44&&box.height>=44,'速度越界 '+label);
+            const target=doc.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
+            assert(target===radio,'速度遮挡 '+label);
+            if(!radio.disabled){target.click();assert(radio.checked,'速度未切换 '+label);}
+          }
+        }
+        [frame.width,frame.height]=original;await tick();await tick();
+      }
     }
     slider.value=10000;slider.dispatchEvent(new win.Event('input'));
     await new Promise(resolve=>win.requestAnimationFrame(()=>win.requestAnimationFrame(resolve)));
     assert(get('skiPlay').textContent==='重播'&&get('skiAltitude').textContent.includes(data.routes[0].points.at(-1)[2]),'终点海拔');
     const exited=new Promise(resolve=>ride.addEventListener('close',resolve,{once:true}));get('skiExit').click();await exited;
-    assert(!get('skiView')&&doc.activeElement===get('ride')&&get('inspect').querySelector('h3').textContent===data.routes[0].name,'漫游退出恢复');
+    assert(!get('skiView')&&doc.activeElement===opener&&get('inspect').querySelector('h3').textContent===data.routes[0].name,'漫游退出恢复');
     checks.push({slug,width,clientWidth,rows:rows.length,sheet:[image.naturalWidth,image.naturalHeight],terrain:stats.hash,overflow:doc.documentElement.scrollWidth-doc.documentElement.clientWidth});
     note(`${width} ${data.short} ${rows.length} 项 ✓`);
   }
@@ -350,6 +393,7 @@ el('start').onclick=async()=>{
   document.title='图集本地双端验收 / '+el('summary').textContent;
   const mobile=el('mobile');const preview=await openFrame('/site/#shixuechuan');preview.id='detail';preview.title='手机下半页';
   el('report').style.display='none';const main=document.querySelector('main');
+  main.style.transform='none';
   main.style.zoom=Math.min(1,(innerWidth-56)/2220,(innerHeight-75)/925);
   preview.style.position='absolute';preview.style.left='1854px';preview.style.top='0';
   main.style.position='relative';
@@ -364,7 +408,7 @@ el('start').onclick=async()=>{
 };
 el('view').onclick=()=>{
   const mobile=el('mobile');mobile.contentWindow.scrollTo(0,0);mobile.height=1650;
-  el('desktop').style.display='none';document.querySelector('main').style.zoom=Math.min(1,(innerHeight-95)/1650);
+  el('desktop').style.display='none';document.querySelector('main').style.transform='none';document.querySelector('main').style.zoom=Math.min(1,(innerHeight-95)/1650);
 };
 el('large').onclick=async()=>{
   const plates=el('plates');plates.hidden=!plates.hidden;document.querySelector('main').style.display=plates.hidden?'flex':'none';

@@ -1,35 +1,52 @@
 html:has(#skiView[open]){overflow:hidden}
-#skiView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#293c53;color:white;isolation:isolate;touch-action:manipulation;font-family:var(--body);font-size:15px}
+#skiView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:var(--ink);color:white;isolation:isolate;touch-action:manipulation;font:15px/1.4 var(--body);font-variant-numeric:tabular-nums}
 #skiView canvas{touch-action:none;cursor:grab}
 #skiView canvas:active{cursor:grabbing}
-#skiView :focus-visible{outline:3px solid #ffdf95;outline-offset:-3px}
-#skiView button,#skiView select{font:inherit;color:white;min-height:44px;background:#102234a6;border:1px solid #ffffff52;border-radius:7px;white-space:nowrap}
-#skiView button:hover{background:#19344d}
+#skiView :focus-visible,#skiView .pace input:focus-visible+span{outline:2px solid white;outline-offset:-4px;box-shadow:inset 0 0 0 5px var(--ink)}
+#skiView button,#skiView select{font:inherit;color:white;min-height:44px;background:transparent;border:0;border-radius:3px;white-space:nowrap}
 #skiView option{color:var(--ink);background:white}
-#skiView select{max-width:100%;min-width:0;padding:0 8px;font-size:16px;text-overflow:ellipsis}
-#skiView .skybar,#skiView .controls{position:absolute;left:0;right:0;display:flex;align-items:center;gap:12px;padding-inline:max(4%,env(safe-area-inset-left),env(safe-area-inset-right))}
-#skiView .skybar{top:0;padding-top:max(20px,env(safe-area-inset-top));padding-bottom:48px;background:linear-gradient(#112137af,transparent);pointer-events:none}
-#skiView .skybar>*{pointer-events:auto}
-#skiView strong{font-size:18px;text-shadow:0 1px 5px #142430}
+#skiView select{max-width:min(48vw,28rem);min-width:0;padding:0 8px;font-size:16px;text-overflow:ellipsis;background:#244656}
+#skiView .skybar,#skiView .controls{position:absolute;left:0;right:0;display:flex;align-items:center;gap:16px;padding-inline:max(var(--gutter),env(safe-area-inset-left)) max(var(--gutter),env(safe-area-inset-right));background:var(--ink)}
+#skiView .skybar{top:0;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:6px}
+#skiView strong{font-size:19px;white-space:nowrap}
 #skiExit{margin-left:auto}
-#skiView .controls{bottom:0;flex-direction:column;align-items:stretch;padding-top:60px;padding-bottom:max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#102234b8 36%,#102234e8);pointer-events:none}
-#skiView .controls>*{pointer-events:auto}
-#skiView .progress,#skiView .transport{display:flex;align-items:center;gap:10px}
-#skiView .progress{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 3px #123}
-#skiSeek{flex:1;min-width:44px;margin:0;height:44px;accent-color:#ffe0ab;cursor:ew-resize;touch-action:pan-y}
-#skiView #skiPlay{color:#142d40;background:#ffebc6;min-width:84px;font-weight:700}
-#skiView small{font-size:13px;color:#e4ecf4;line-height:1.5}
-#skiView .transport>span{margin-left:auto;font-size:14px}
-#skiView .pace{display:flex;align-items:center;gap:4px;margin-left:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-#skiSpeed{font-size:14px;margin-right:6px}
+#skiView .controls{bottom:0;display:grid;grid-template-columns:1fr auto;gap:0 24px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#skiView .progress,#skiView .transport,#skiView .pace{display:flex;align-items:center;gap:8px}
+#skiView .progress{font-size:14px;white-space:nowrap;flex:1;min-width:0}
+#skiSeek{flex:1;min-width:44px;margin:0;height:44px;accent-color:var(--signal);cursor:ew-resize;touch-action:pan-y}
+#skiView #skiPlay{color:var(--ink);background:var(--signal);min-width:80px;font-weight:700}
+#skiView small{grid-column:1/-1;font-size:12px;color:#d4e1e7;line-height:1.45;padding-top:4px}
+#skiView small span{float:right;white-space:nowrap}
+#skiView .transport>span{display:none}
+#skiView .pace{gap:0;margin-left:12px;white-space:nowrap}
+#skiSpeed{font-size:13px;margin-right:12px;color:#d4e1e7}
 #skiView .pace label{position:relative;min-width:48px;cursor:pointer}
 #skiView .pace input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}
-#skiView .pace label span{display:grid;place-items:center;height:44px;border-radius:6px;background:#102234a6}
-#skiView small span{display:inline-block;white-space:nowrap}
-#skiView .pace input:checked+span{background:#ffebc6;color:#142d40;font-weight:700}
-#skiView .pace input:focus-visible+span{outline:2px solid white;outline-offset:1px}
-#skiView .pace input:disabled+span{opacity:.48;text-decoration:line-through}
+#skiView .pace label span{display:grid;place-items:center;min-height:44px;background:#244656}
+#skiView .pace input:checked+span{background:white;color:var(--ink);font-weight:700}
+#skiView .pace input:disabled+span{color:#bdcdd4;text-decoration:line-through;cursor:default}
+@media(hover:hover){#skiView button:hover,#skiView .pace label:hover input:not(:checked):not(:disabled)+span{background:#365969}#skiView #skiPlay:hover{background:#ffa26d}}
+@media(min-width:1300px){#skiView .transport>span{display:block;font-size:13px;color:#d4e1e7;margin-left:12px}}
+@media(max-width:1100px){
+  #skiView .controls{grid-template-columns:minmax(0,1fr)}
+  #skiView .pace{margin-left:auto}#skiView .transport{justify-content:space-between;gap:4px}
+  #skiView button{padding:0 8px;font-size:14px}#skiView .progress{font-size:13px}
+}
+@media(max-width:760px){
+  #skiView .skybar{gap:6px}#skiView strong{font-size:15px;max-width:5em;white-space:normal;line-height:1.2}
+  #skiView select{flex:1;max-width:none}#skiView .pace label{min-width:44px}
+  #skiView #skiPlay{min-width:56px}#skiView .progress{font-size:12px;gap:6px}
+  #skiView small{font-size:11px}#skiView .controls{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+}
+@media(max-width:600px){
+  #skiView .transport{flex-wrap:wrap;row-gap:6px}#skiView .pace{flex:1 0 100%}
+  #skiView .pace label{flex:1}#skiView .transport>button{flex:1}
+  #skiView small span{float:none;display:inline-block}
+}
+@media(max-height:500px){
+  #skiView .skybar{padding-top:max(2px,env(safe-area-inset-top));padding-bottom:2px}
+  #skiView .controls{padding-bottom:max(3px,env(safe-area-inset-bottom))}
+  #skiView .transport{flex-wrap:wrap;gap:0}#skiView .pace{flex-basis:auto}#skiView .transport>button{flex-basis:auto;padding-inline:5px}
+  #skiView small{padding-top:0;font-size:11px}#skiView .pace label{min-width:44px}
+}
 @media(forced-colors:active){#skiView .pace input:checked+span{outline:2px solid Highlight;outline-offset:-4px}}
-@media(max-width:1050px),(max-height:500px){#skiView .transport>span{display:none}}
-@media(max-width:760px){#skiView .skybar,#skiView .controls{gap:6px;padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}#skiView strong{font-size:15px;max-width:5em;line-height:1.2;flex:none}#skiView .transport{gap:6px;justify-content:space-between;flex-wrap:wrap}#skiView .pace{margin-left:0;flex:1 0 100%}#skiView .pace label{flex:1}#skiView button{padding:0 8px;font-size:14px}#skiView #skiPlay{min-width:57px}#skiView .progress{font-size:12px;gap:6px}#skiView small{font-size:11px}}
-@media(max-height:500px){#skiView .skybar{padding-top:max(5px,env(safe-area-inset-top));padding-bottom:10px}#skiView .controls{gap:2px;padding-top:16px;padding-bottom:max(5px,env(safe-area-inset-bottom))}#skiView small{font-size:11px}#skiView .pace{flex-basis:auto;max-width:280px}}
