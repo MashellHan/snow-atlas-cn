@@ -269,8 +269,10 @@ function matchesRoute(item,query){
   return [item.name,item.tags.name,item.tags['name:en'],item.tags.ref,item.tags['piste:ref'],item.tags.alt_name,item.kind,'#'+item.index].join(' ').toLowerCase().includes(query);
 }
 
-function routeButton(item){
-  return `<button class="row" data-route="${item.id}" aria-label="${esc(item.name)}，${isLift(item)?item.kind:levels[item.level]}，平距约 ${item.length} 米" ${selected===item?'aria-current="true"':''}><i class="${item.level}"></i><span>${esc(item.name)}${isLift(item)&&!item.name.includes(item.kind)?' / '+item.kind:''}</span><em>${fmt(item.length)}</em></button>`;
+function routeButton(item,longest){
+  const lift=isLift(item);
+  const label=lift?`<span>${esc(item.name)}${item.name.includes(item.kind)?'':' / '+esc(item.kind)}</span>`:runName(item);
+  return `<button class="row" data-route="${item.id}" aria-label="${esc(item.name)}，${lift?item.kind:levels[item.level]}，平距约 ${item.length} 米" ${selected===item?'aria-current="true"':''}><i class="${item.level}"></i>${label}<em>${fmt(item.length)}${lift?'':measure(item.length,longest)}</em></button>`;
 }
 
 function liftRows(){
@@ -289,9 +291,10 @@ function catalog() {
     key.hidden=!count;key.dataset.count=count;
   }
   pressed('lifts',showLifts);pressed('labels',labels);
-  const runs=visible.filter(item=>!isLift(item));
+  const runs=listedRuns();
+  const longest=Math.max(...scene.routes.slice(0,scene.count).map(item=>item.length));
   text('results',`${runs.length} 段`);
-  byId('catalog').innerHTML=runs.map(routeButton).join('')||'<p>没有匹配的雪道。<button id="clear">清除筛选</button></p>';
+  byId('catalog').innerHTML=runs.map(item=>routeButton(item,longest)).join('')||'<p>没有匹配的雪道。<button id="clear">清除筛选</button></p>';
   if (byId('clear')) byId('clear').onclick=()=>{clearFilters();catalog();fit();};
   liftRows();runRows();inspect();requestDraw(false);
 }
