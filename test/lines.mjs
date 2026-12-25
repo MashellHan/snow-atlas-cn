@@ -1,0 +1,68 @@
+import {strict as assert} from 'node:assert';
+import {readFileSync} from 'node:fs';
+import {runInNewContext, Script} from 'node:vm';
+
+const read = name => readFileSync(new URL(`../qa/lines/${name}index.html`, import.meta.url), 'utf8');
+const index = read('');
+const distances = {wanlong:4160, xueruyi:3586, jikepulin:858};
+const backdrops = new Set();
+for (const [slug, length] of Object.entries(distances)) {
+  const page = read(slug+'/');
+  assert(index.includes(`href="${slug}/index.html"`));
+  assert(page.includes(`href="../index.html#${slug}"`));
+  for (const other of Object.keys(distances)) {
+    if (slug!==other) assert(page.includes(`href="../${other}/index.html"`));
+  }
+  assert(!/@@|<script[^>]+src=|<img[^>]+src="https?:|<iframe|<video/.test(page));
+  assert.equal(Number(page.match(/id="seek"[^>]+max="(\d+)"/)[1]),length);
+  backdrops.add(page.match(/id="range" src="([^"]+)"/)[1]);
+  const code = page.match(/<script>([\s\S]*?)<\/script>/)[1];
+  new Script(code);
+  const piece = (before,after) => {
+    const start=code.indexOf(before),end=code.indexOf(after,start);
+    assert(start>=0&&end>start);
+    return code.slice(start,end);
+  };
+  const runtime = [piece('const {PI,','function surface('),piece('class Batch','function skis('),
+    piece('function naturalSpeed','function setPace'),piece('function advance','function syncTime'),
+    'const keys=new Set();let drag=null;viewWidth=1440;viewHeight=900;',
+    '({state,rows,route,advance,keys,camera,structures,vegetation,Batch})'].join('\n');
+  const {state,rows,route,advance,keys,camera,structures,vegetation,Batch}=runInNewContext(runtime,{
+    $:()=>({max:length}),matchMedia:()=>({matches:false})
+  });
+  assert.equal(rows.length, length+519);
+  const props=new Batch(100),nets=new Batch(100),trees=new Batch(100);
+  let maxTurn=0;
+  for(let metre=0;metre<=length;metre++){
+    const row=route(metre);
+    assert(Object.values(row).every(Number.isFinite)&&row.grade>0&&row.span>6);
+    maxTurn=Math.max(maxTurn,Math.abs(row.yaw-route(metre+1).yaw)*row.span);
+    if(metre%96===0||metre===length){
+      state.s=metre;
+      assert(camera().eye.every(Number.isFinite));
+      for(const night of [false,true]){
+        state.night=night;
+        const lights=[];
+        props.n=nets.n=trees.n=0;
+        structures(props,nets,lights,metre-80,metre+341);
+        vegetation(trees,metre-80,metre+341);
+        assert(lights.length<=128&&(night?lights.length>0:!lights.length));
+        for(const batch of [props,nets,trees])assert(batch.data.subarray(0,batch.n*9).every(Number.isFinite));
+      }
+    }
+  }
+  assert(maxTurn<1,'inside edge crosses the center of curvature');
+  for(const pace of [null,5,75]){
+    Object.assign(state,{s:0,x:0,v:0,t:0,edge:0,lean:0,pace,auto:true});
+    for(let tick=0;state.s<length&&tick<180000;tick++){
+      advance(.025);
+      assert(Math.abs(state.x)<route(state.s).span);
+    }
+    assert.equal(state.s,length);assert.equal(state.v,0);
+  }
+  Object.assign(state,{auto:false,s:0,x:0,edge:0,lean:0,v:9});keys.add('ArrowLeft');
+  for(let tick=0;tick<40;tick++)advance(.025);
+  assert(state.x<0);
+  console.log(slug,'natural + 5/75 km/h + manual; curvature × half-width',maxTurn.toFixed(3));
+}
+assert.equal(backdrops.size,3);
