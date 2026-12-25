@@ -245,18 +245,23 @@ for(const slug of Object.keys(files)){
   }
 }
 
-const edgeScene=json('assets/maps/alpine.json');
-edgeScene.grid=new Uint16Array(Uint8Array.from(Buffer.from(edgeScene.grid,'base64')).buffer);
 const painted=[];
-const EdgeMountain=runInNewContext(read('src/relief.js')+`\nwinterCrowns=[];paintFir=record;Mountain`,{
+const screen={
   atob,devicePixelRatio:1,clamp:(value,min,max)=>Math.max(min,Math.min(max,value)),
   record:(pixels,cols,rows,tree)=>painted.push(tree)
-});
-const edge=new EdgeMountain(edgeScene,{style:{},getContext:()=>({
-  createImageData:(cols,rows)=>({data:new Uint8ClampedArray(cols*rows*4)}),putImageData(){}
-})});
-edge.setDetail(json('layers/alpine.json'));
-edge.landscape=()=>{};
+};
+const EdgeMountain=runInNewContext(read('src/relief.js')+`\nwinterCrowns=[];paintFir=record;Mountain`,screen);
+function edgeMountain(slug){
+  const scene=json(`assets/maps/${slug}.json`);
+  scene.grid=new Uint16Array(Uint8Array.from(Buffer.from(scene.grid,'base64')).buffer);
+  const mountain=new EdgeMountain(scene,{style:{},getContext:()=>({
+    createImageData:(cols,rows)=>({data:new Uint8ClampedArray(cols*rows*4)}),putImageData(){}
+  })});
+  mountain.setDetail(json(`layers/${slug}.json`));
+  mountain.landscape=()=>{};
+  return mountain;
+}
+const edge=edgeMountain('alpine');
 const hidden=edge.groves.find(group=>group.index===21619).adult;
 const angle=155*Math.PI/180,tilt=69*Math.PI/180;
 const edgeCamera={tx:516,zoom:1.30691578451274,sine:Math.sin(angle),cosine:Math.cos(angle),tiltSin:Math.sin(tilt),tiltCos:Math.cos(tilt)};
@@ -266,6 +271,32 @@ for(const ty of [450,451,470]){
   assert(painted.length>0);
   assert(!painted.includes(hidden),`前坡后方的树冠穿出：${ty}`);
   if(ty===451)assert(painted.some(tree=>tree.foot>=edge.canvas.height),'未受遮挡的离屏树冠应可见');
+}
+
+for(const moving of [false,true]){
+  const mountain=edgeMountain('jundushan');
+  const camera=moving?{...edgeCamera,zoom:3.305816277811322,tx:1324.4425383314756,ty:110.15023439109412}:
+    {...edgeCamera,zoom:2.552676682261565,tx:1004.6461535906353,ty:105.94866889473599};
+  screen.devicePixelRatio=1;
+  mountain.render(camera,moving?1096:1172,moving?784:992,moving,true);
+  const image=mountain.image;
+  screen.devicePixelRatio=moving?1:2;
+  const render=()=>mountain.render(camera,moving?656:480,moving?448:390,moving,true);
+  painted.length=0;
+  render();
+  assert(mountain.image===image);
+  assert(painted.some(tree=>tree.foot>=mountain.canvas.height),'可见离屏树冠不能全部被裁掉');
+  for(const index of moving?[4657,4658,4659,4871,5631,5741]:[5092]){
+    const tree=mountain.groves.find(group=>group.index===index).adult;
+    const root=axis=>Math.round(axis[index]*(1-tree.along-tree.across)+axis[tree.first]*tree.along+axis[tree.second]*tree.across);
+    const row=root(mountain.screenY),col=root(mountain.screenX);
+    assert(row>=mountain.canvas.height);
+    assert(!painted.includes(tree),`变倍率后军都山树冠穿坡：${index}`);
+    assert(mountain.depth[row*mountain.depthStride+col+mountain.rootSide]>tree.altitude+10);
+  }
+  const depth=mountain.depth;
+  render();
+  assert(mountain.depth===depth);
 }
 
 const stamp=runInNewContext(read('src/relief.js')+`\n(sheet,...args)=>{

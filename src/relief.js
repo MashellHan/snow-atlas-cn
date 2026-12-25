@@ -235,12 +235,16 @@ class Mountain {
     const ratio = Math.min(devicePixelRatio || 1, Math.sqrt(budget));
     const cols = Math.max(1,Math.round(across*ratio)), rows = Math.max(1,Math.round(down*ratio));
     this.canvas.style.width=across+'px';this.canvas.style.height=down+'px';
-    if (this.canvas.width !== cols || this.canvas.height !== rows || !this.image) {
+    const resized=this.canvas.width!==cols || this.canvas.height!==rows || !this.image;
+    if (resized) {
       this.canvas.width = cols;
       this.canvas.height = rows;
       this.image = this.context.createImageData(cols,rows);
       this.pixels = new Uint32Array(this.image.data.buffer);
-      this.rootMargin=Math.ceil(72*ratio)+1;
+    }
+    const rootMargin=Math.ceil(72*ratio)+1;
+    if (resized || rootMargin>this.rootMargin) {
+      this.rootMargin=rootMargin;
       this.rootSide=Math.ceil(this.rootMargin*.3)+1;
       this.depthStride=cols+2*this.rootSide;
       this.depth = new Float32Array(this.depthStride*(rows+this.rootMargin));
