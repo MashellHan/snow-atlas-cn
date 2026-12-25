@@ -531,12 +531,12 @@ function painter(canvas,land,ground,runs){
   };
 }
 
-export function enter(scene,ground,runs,active){
+export function enter(scene,ground,runs,active,opener){
   const initialHash=location.hash,scroll=window.scrollY;
   const dialog=document.createElement('dialog');dialog.id='skiView';dialog.setAttribute('aria-label','雪道沉浸漫游');
   dialog.innerHTML=`<style>RIDE_STYLE</style>
     <canvas tabindex="0" aria-label="雪道视角，拖动环视。左右键穿梭，空格播放，回车回正，退出按 Esc。"></canvas>
-    <div class="skybar"><strong></strong><select id="skiRoute" aria-label="漫游雪道"></select><button id="skiExit" autofocus>退出</button></div>
+    <div class="skybar"><strong></strong><select id="skiRoute" aria-label="漫游雪道"></select><button id="skiExit" autofocus>退出漫游</button></div>
     <div class="controls"><div class="progress"><span id="skiAltitude"></span><input id="skiSeek" type="range" min="0" max="10000" value="0" aria-label="漫游进度"><span id="skiDistance"></span></div>
     <div class="transport"><button id="skiBack">退 30 米</button><button id="skiPlay">播放</button><button id="skiNext">进 30 米</button><button id="skiReset">回正</button>
       <div class="pace" role="radiogroup" aria-label="巡航速度"><span id="skiSpeed">速度</span>
@@ -636,7 +636,7 @@ export function enter(scene,ground,runs,active){
     motion.removeEventListener('change',syncMotion);window.removeEventListener('pagehide',pause);
     window.removeEventListener('skiDetail',refresh);dialog.remove();
     if(location.hash===initialHash){
-      document.getElementById('ride').focus({preventScroll:true});window.scrollTo(0,scroll);
+      (opener?.isConnected?opener:document.getElementById('ride')).focus({preventScroll:true});window.scrollTo(0,scroll);
     }
   };
   document.body.append(dialog);dialog.showModal();observer.observe(canvas);

@@ -71,7 +71,10 @@ function runRows(){
         const index=detail.references.indexOf(ref);
         return `<td><button class="refLink" data-ref="${index}" aria-controls="ref-${index}" aria-label="${esc(item.name)}，${field==null?'查资料':esc(ref.kind)+field+' 米'}，查看出处">${field==null?'<small>查资料</small>':`${field}<small>${esc(ref.kind)}</small>`}</button></td>`;
       }
-      if(field==null)return `<td class="na">${!detail?(scene.failed?'未载入':'…'):key==='peak'?'不足90米':'未查到'}</td>`;
+      if(field==null){
+        const why=!detail?(scene.failed?'未载入':'载入中'):key==='peak'?'不足90米':'未查到';
+        return `<td class="na" title="${why}">${why==='未查到'?'<span aria-label="未查到" role="img">—</span>':why}</td>`;
+      }
       return `<td>${key==='width'?'≈':''}${field}${key==='angle'||key==='peak'?'°':''}</td>`;
     }).join('');
     return `<tr data-route="${item.id}" ${item===selected?'aria-current="true"':''}><th scope="row"><button><span>${esc(item.name)}</span><small><i class="${item.level}"></i>${levels[item.level]} · 图 ${item.index}</small></button></th>${values}<td><a href="https://www.openstreetmap.org/way/${item.id}" target="_blank" rel="noopener">线位 ↗</a></td></tr>`;
@@ -159,8 +162,8 @@ function setupRuns(){
     const row=event.target.closest('[data-route]');
     if(!row||!scene)return;
     select(scene.routes.find(item=>item.id===Number(row.dataset.route)));
-    if(frame.getBoundingClientRect().top<0)frame.scrollIntoView({block:'start'});
-    ink.focus({preventScroll:true});
+    const target=matchMedia('(max-width:850px)').matches?byId('inspect'):ink;
+    target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
   };
   byId('findRun').oninput=event=>{byId('query').value=event.target.value;byId('query').oninput();};
   byId('difficulty').onchange=event=>keys.find(button=>button.dataset.key===event.target.value)?.click();

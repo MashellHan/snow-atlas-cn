@@ -150,26 +150,31 @@ function draw() {
   pen.globalAlpha=1;
   labelsOnMap=[];
   const occupied=[[width-70,0,width,262],[0,height-35,width,height]];
+  const density=clamp(camera.zoom/camera.base,1,4);
+  const limit=Math.ceil(clamp(width*height/44000,4,18)*density);
   function label(item, caption, points, primary=false) {
     const fontSize=primary?15:width<540?12:13;
     pen.font=`${primary?700:600} ${fontSize}px ${shade('body')}`;
-    const span=pen.measureText(caption).width+12;
+    const span=pen.measureText(caption).width+14;
+    if(span>width-12)return;
     for (const [xx,yy] of points) {
       for (const offset of [-16,16,-32,32]) {
         const left=clamp(xx-span/2,5,width-span-5), top=yy+offset-10;
         if (xx<0||xx>width||top<4||top+21>height-4) continue;
-        if (occupied.some(box=>box[0]<left+span+6&&box[2]>left-6&&box[1]<top+25&&box[3]>top-4)) continue;
+        const gap=primary||density>1.5?4:11;
+        if (occupied.some(box=>box[0]<left+span+gap&&box[2]>left-gap&&box[1]<top+21+gap&&box[3]>top-gap)) continue;
         const box=[left,top,left+span,top+21];
         occupied.push(box);labelsOnMap.push({item,box});
-        pen.lineWidth=1.2;pen.strokeStyle=colors[item.level];pen.beginPath();pen.moveTo(xx,yy);pen.lineTo(clamp(xx,left,left+span),top+10);pen.stroke();
+        pen.lineWidth=1.4;pen.strokeStyle=colors[item.level];pen.beginPath();pen.moveTo(xx,yy);pen.lineTo(clamp(xx,left,left+span),top+10);pen.stroke();
         pen.fillStyle=primary?dark:snow;pen.fillRect(left,top,span,21);
-        pen.fillStyle=primary?snow:colors[item.level];pen.textBaseline='middle';pen.fillText(caption,left+6,top+11);
+        pen.fillStyle=primary?snow:colors[item.level];pen.textBaseline='middle';pen.fillText(caption,left+7,top+11);
         return;
       }
     }
   }
-  const priority=[...ordered].sort((first,second)=>Number(second===selected)-Number(first===selected)||Number(isLift(second))-Number(isLift(first))||second.length-first.length);
+  const priority=[...ordered].sort((first,second)=>Number(second===selected)-Number(first===selected)||Number(isLift(first))-Number(isLift(second))||second.length-first.length);
   for (const item of priority) {
+    if(labelsOnMap.length>=limit)break;
     const active=item===selected;
     if (!active && (!labels || moveQuality || (selected && !isLift(item)) || (item.name.startsWith('未命名') && camera.zoom<camera.base*1.7))) continue;
     const candidates=[.52,.32,.7,.15,.85].map(ratio=>item.screen[Math.round(ratio*(item.screen.length-1))]);
@@ -206,7 +211,8 @@ function chart(item) {
     return total;
   });
   const coords=track.map((distance,index)=>`${(distance/total*320).toFixed(1)},${(62-55*(heights[index]-low)/(high-low||1)).toFixed(1)}`).join(' ');
-  return `<svg class="profile" role="img" aria-label="估算海拔剖面，最低 ${low} 米，最高 ${high} 米" viewBox="0 0 320 70" preserveAspectRatio="none"><path d="M0 7H320M0 35H320M0 62H320" stroke="currentColor" stroke-opacity=".22" stroke-dasharray="3 4"/><polygon points="0,68 ${coords} 320,68" fill="currentColor" fill-opacity=".1"/><polyline points="${coords}" stroke="currentColor" fill="none" stroke-width="2"/></svg><div class="ends"><span>${isLift(item)?'低端':'高端'} ${fmt(heights[0])}</span><span>${isLift(item)?'高端':'低端'} ${fmt(heights[heights.length-1])}</span></div>`;
+  return `<div class="ends"><span>${isLift(item)?'低端':'高端'} ${fmt(heights[0])}</span><span>${isLift(item)?'高端':'低端'} ${fmt(heights.at(-1))}</span></div>
+    <svg class="profile" role="img" aria-label="估算海拔剖面，最低 ${low} 米，最高 ${high} 米" viewBox="0 0 320 70" preserveAspectRatio="none"><path d="M0 7H320M0 35H320M0 62H320" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="3 4"/><polygon points="0,70 ${coords} 320,70" fill="currentColor" fill-opacity=".12"/><polyline points="${coords}" stroke="currentColor" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none" stroke-width="2.5"/></svg>`;
 }
 
 function related(id,suffix='') {
@@ -218,8 +224,8 @@ function inspect() {
   const item=selected, lift=item&&isLift(item);
   text('liftInspect','');
   if (!item||lift) {
-    byId('inspect').innerHTML=`<h3>线网估算海拔 ${scene.bounds[0]}–${scene.bounds[1]} 米</h3><p>点雪道看剖面，或<button class="related" id="toTable">比较雪道参数 ↓</button></p><p class="caption">目录为平距估算。林区来自卫星分类，树形仅示意。</p>`;
-    byId('toTable').onclick=()=>byId('runs').scrollIntoView();
+    byId('inspect').innerHTML=`<div class="detailhead"><h3>雪道索引</h3><button class="related" id="toTable">比较参数</button></div><p class="caption">选一段查看海拔剖面。林区来自卫星分类，树形仅示意。</p>`;
+    byId('toTable').onclick=()=>showTable('difficulty');
     if(!item)return;
   }
   const tags=item.tags, panel=byId(lift?'liftInspect':'inspect');
@@ -245,10 +251,18 @@ function inspect() {
   panel.innerHTML=`<div class="detailhead"><h3>${esc(item.name)}</h3><button id="close" aria-label="取消选择">×</button></div>
     <div class="meta"><i class="${item.level}"></i>${lift?'上山设施':levels[item.level]} / ${item.kind}　图号 ${item.index}</div>
     <div class="metrics"><div><small>平距估算</small><strong>${fmt(item.length)}</strong></div><div><small>端点高差</small><strong>${fmt(item.delta)}</strong></div><div><small>平均倾角</small><strong>${item.angle}°</strong></div></div>
-    ${chart(item)}${extra}${links}<p class="caption">地表模型估算，非实测。邻近不代表可通行。</p><a class="source" target="_blank" rel="noopener" href="https://www.openstreetmap.org/way/${item.id}">查看线位记录 ↗</a>`;
+    ${chart(item)}${extra}${links}<p class="caption">地表模型估算，非实测。邻近不代表可通行。</p><div class="detailactions"><a class="source" target="_blank" rel="noopener" href="https://www.openstreetmap.org/way/${item.id}">线位记录 ↗</a>${lift?'':'<button id="compare">返回参数表</button><button id="rideHere" aria-haspopup="dialog">漫游此段</button>'}</div>`;
   panel.scrollTop=0;
-  if(!lift)updateFacts(item);
-  byId('close').onclick=()=>{select(null);if(lift)byId('findLift').focus();};
+  if(!lift){
+    updateFacts(item);
+    byId('rideHere').onclick=openRide;
+    byId('compare').onclick=()=>{
+      const row=byId('values').querySelector('[aria-current] button');
+      if(!row)return showTable('difficulty');
+      row.focus({preventScroll:true});row.scrollIntoView({block:'center',inline:'nearest'});
+    };
+  }
+  byId('close').onclick=()=>{select(null);byId(lift?'findLift':'ink').focus();};
 }
 
 function matchesRoute(item,query){
@@ -271,7 +285,8 @@ function catalog() {
   if (selected && !visible.includes(selected)) {selected=null;fit();}
   for (const key of keys) {
     key.setAttribute('aria-pressed',String(key.dataset.key===filter));
-    key.hidden=key.dataset.key!=='all'&&!scene.routes.some(item=>group(item)===key.dataset.key);
+    const count=key.dataset.key==='all'?scene.count:scene.routes.filter(item=>group(item)===key.dataset.key).length;
+    key.hidden=!count;key.dataset.count=count;
   }
   pressed('lifts',showLifts);pressed('labels',labels);
   const runs=visible.filter(item=>!isLift(item));
@@ -344,7 +359,7 @@ function mode(flat) {
 }
 
 async function load(original=false) {
-  byId('skiView')?.close();byId('ride').disabled=true;
+  byId('skiView')?.close();byId('ride').disabled=true;text('ride','雪道漫游');
   const current=++ticket;
   const hash=location.hash.slice(1),slug=places.has(hash)?hash:'wanlong',area=places.get(slug);
   regionPicker.value=area.label;
@@ -386,7 +401,8 @@ async function load(original=false) {
     if (ticket!==current) return;
     scene=cache.get(slug);ground=new Mountain(scene,byId('surface'));
     if(scene.detail){ground.setDetail(scene.detail);widthNotes();}
-    text('name',scene.name);text('totals',`${scene.count} 段雪道 / ${scene.lifts} 条索道及魔毯`);
+    text('name',scene.name);text('totals',`线网估算海拔 ${scene.bounds.map(value=>value.toLocaleString('en-US')).join('–')} m`);
+    byId('lifts').dataset.count=scene.lifts;
     document.title=`${scene.name}｜${area.label} · 雪道图集`;
     byId('lifts').hidden=!scene.lifts;
     byId('uphill').hidden=!scene.lifts;text('liftCount',`${scene.lifts} 条`);
@@ -483,8 +499,13 @@ byId('findLift').oninput=()=>{if(scene)liftRows();};
 byId('toRuns').onclick=()=>{
   byId('uphill').open=false;byId('difficulty').focus({preventScroll:true});byId('runs').scrollIntoView();
 };
-function returnToMap(){ink.focus({preventScroll:true});frame.scrollIntoView();}
+function returnToMap(){ink.focus({preventScroll:true});frame.closest('.map').scrollIntoView();}
 byId('toMap').onclick=returnToMap;
+function showTable(control){
+  byId(control).focus({preventScroll:true});byId('runs').scrollIntoView();
+}
+byId('jump').onclick=()=>showTable('findRun');
+byId('mapReturn').onclick=returnToMap;
 byId('uphill').addEventListener('click',event=>{
   const row=event.target.closest('[data-route]');
   if(!row||!scene)return;
@@ -497,23 +518,32 @@ document.querySelector('aside').addEventListener('click',event=>{
   if (row&&scene) select(scene.routes.find(item=>item.id===Number(row.dataset.route)));
 });
 let retries=0;
-byId('ride').onclick=async()=>{
-  if(!scene)return;
-  const current=ticket,button=byId('ride');
+byId('ride').onclick=openRide;
+async function openRide(event){
+  if(!scene||byId('ride').disabled)return;
+  const opener=event.currentTarget;
+  const current=ticket,button=byId('ride'),local=byId('rideHere');
   button.disabled=true;button.textContent='加载中';
+  if(local){local.disabled=true;local.textContent='加载中';}
+  let failed=false;
   try{
     const module=await import('RIDE_MODULE'+(retries?'?v='+retries:''));
     if(ticket!==current)return;
     const runs=scene.routes.slice(0,scene.count);
     const active=selected&&!isLift(selected)?selected:visible.filter(item=>!isLift(item)).sort((first,second)=>second.length-first.length)[0]||runs[0];
-    module.enter(scene,ground,runs,active);
+    module.enter(scene,ground,runs,active,opener);
+    if(retries)text('hint','点线看剖面。');
   }catch(error){
-    retries++;
-    if(ticket===current)text('hint','沉浸画面未能载入，请重新点「沉浸」。');
+    retries++;failed=true;
+    if(ticket===current)text('hint','漫游未能载入，请重新点「雪道漫游」。');
   }finally{
-    button.textContent='沉浸';button.disabled=!scene;
+    if(ticket===current){
+      button.textContent='雪道漫游';button.disabled=!scene;
+      if(local){local.disabled=false;local.textContent=failed?'重试漫游':'漫游此段';}
+      if(failed)opener.focus({preventScroll:true});
+    }
   }
-};
+}
 let ratioLast;
 setupRuns();setupViewer();
 new ResizeObserver(()=>resize()).observe(frame);

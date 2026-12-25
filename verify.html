@@ -91,7 +91,17 @@ async function test(frame) {
     assert(!get('catalog').querySelector('.lift')&&get('liftCatalog').querySelectorAll('.lift').length===data.lifts,'设施目录未分离');
     if(data.lifts)assert(get('runs').getBoundingClientRect().bottom<=uphill.getBoundingClientRect().top+1&&uphill.getBoundingClientRect().bottom<=get('notes').getBoundingClientRect().top+1,'目录重叠');
     const body=get('values'),firstName=body.rows[0].querySelector('span').textContent;
-    assert(body.rows[0].cells[4].getBoundingClientRect().right<=width+1,'手机首屏未显示最大坡');
+    const compact=width<=850;
+    assert(get('totals').textContent.includes('线网估算海拔')&&get('totals').textContent.includes(data.bounds[1].toLocaleString('en-US')),'线网海拔');
+    const jump=compact?get('jump'):get('toTable');
+    assert(jump.offsetHeight>=44&&get('ride').offsetHeight>=44,'首屏快捷操作');jump.click();
+    assert(doc.activeElement===get(compact?'findRun':'difficulty'),'查找焦点');
+    body.rows[0].querySelector('button').click();
+    assert(doc.activeElement===get(compact?'inspect':'ink'),'选道焦点');
+    get('compare').click();assert(doc.activeElement===body.rows[0].querySelector('button'),'剖面返回原行');
+    get('mapReturn').click();assert(doc.activeElement===get('ink'),'返回地图焦点');get('reset').click();
+    const grid=body.closest('.scrollgrid');
+    assert(body.rows[0].cells[4].getBoundingClientRect().right<=grid.getBoundingClientRect().left+grid.clientWidth+1,'表内首屏未显示最大坡');
     if(slug==='xueruyi'){
       const ref=body.rows[0].querySelector('[data-ref]');ref.click();
       assert(get('notes').open&&doc.activeElement.id===ref.getAttribute('aria-controls')&&doc.activeElement.textContent.includes('均宽 36 米')&&doc.activeElement.textContent.includes('用户提供'),'宽度索引');
@@ -198,7 +208,7 @@ async function test(frame) {
     assert(get('notes').open && get('sources').textContent.includes(data.name),'出处');
     assert(get('sources').querySelector('[download]').href.endsWith('/maps/'+slug+'.json')&&get('notes').textContent.includes('ODbL 1.0'),'数据授权');
     assert(get('notes').scrollWidth<=get('notes').clientWidth+1,'页尾出处');
-    doc.querySelector('.row').click();get('ride').focus({preventScroll:true});get('ride').click();
+    doc.querySelector('.row').click();const opener=get(compact?'rideHere':'ride');opener.focus({preventScroll:true});opener.click();
     await new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>reject(Error(slug+' 沉浸加载失败')),6000);
       const observer=new MutationObserver(()=>{
@@ -237,7 +247,7 @@ async function test(frame) {
     await new Promise(resolve=>win.requestAnimationFrame(()=>win.requestAnimationFrame(resolve)));
     assert(get('skiPlay').textContent==='重播'&&get('skiAltitude').textContent.includes(data.routes[0].points.at(-1)[2]),'终点海拔');
     const exited=new Promise(resolve=>ride.addEventListener('close',resolve,{once:true}));get('skiExit').click();await exited;
-    assert(!get('skiView')&&doc.activeElement===get('ride')&&get('inspect').querySelector('h3').textContent===data.routes[0].name,'漫游退出恢复');
+    assert(!get('skiView')&&doc.activeElement===opener&&get('inspect').querySelector('h3').textContent===data.routes[0].name,'漫游退出恢复');
     checks.push({slug,width,clientWidth,rows:rows.length,sheet:[image.naturalWidth,image.naturalHeight],terrain:stats.hash,overflow:doc.documentElement.scrollWidth-doc.documentElement.clientWidth});
     note(`${width} ${data.short} ${rows.length} 项 ✓`);
   }
