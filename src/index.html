@@ -59,8 +59,8 @@
     </div>
     <section id="runs" aria-labelledby="table-title">
       <div class="runhead"><h2 id="table-title">雪道参数</h2><span id="runCount"></span><select id="difficulty" aria-label="筛选雪道难度"></select><input type="search" id="findRun" aria-label="搜索线路" placeholder="雪道名或编号" autocomplete="off"></div>
-      <p id="method">起终点、落差、长度与坡度为图段模型估算，雪带宽为卫星估算。资料宽非本段实测。点行看剖面和沿线最高、最低海拔。</p>
-      <div class="scrollgrid" role="region" tabindex="0" aria-label="雪道参数，左右滑动查看落差和来源">
+      <p id="method">点表头排序，选雪道看剖面。「整道」仅供参考，「—」表示暂无数据。</p>
+      <div class="scrollgrid" role="region" tabindex="0" aria-label="雪道参数，左右滑动查看落差和海拔">
         <table aria-describedby="method"><thead><tr id="columns"></tr></thead><tbody id="values"></tbody></table>
       </div>
       <div class="runfoot"><span id="gaps" role="status"></span><a href="runs.csv" download>下载各场雪道表</a></div>
@@ -95,10 +95,11 @@
     <p>平距为沿线水平长度；高差取两端海拔之差的绝对值，平均倾角为高差与平距比值的反正切，不是最陡坡度。剖面按高端至低端显示雪道，索道相反。无标记的站名以高、低端代称，不表示可上下客。</p>
     <p>相交仅指共用地图节点；邻站为雪道高端周围平距 150 米、高差 45 米以内的站点或端点，至多列三处。两者均不保证互通，不能据此穿林、跨场或进入封闭区。</p>
     <h3>依据与限制</h3>
+    <p>宽度优先采用范围相近的资料，其次是标有「估算」的卫星雪带均宽，再列整道参考或明确的局部值。整道长度与本段长度分列，均宽不分摊。道号存疑、宽度冲突时不取单值。下载表保留原始字段，末三列与页面显示对应。</p>
     <p>资料包括雪如意改编图、万龙全景图、<a href="https://zhuanlan.zhihu.com/p/337586919" target="_blank" rel="noopener">北京各场参数图文</a>、赛事记录和社区资料 Skivista。原图未标雪季时不认作当季值。均宽、最宽和局部加宽分列。<a href="widths.csv" download>下载宽度资料及引文</a></p>
     <p>非官方自制图。未核实当季开放和逐道官方参数。按线段而非整道比较：同名相接段可有不同难度；五彩龙道两段间有约 15 米缺口。跨场连接只计算本场记录。检索蓝刺头也可用迪桑特挑战之道。</p>
     <p>坡面长沿剖面约每 15 米累计三维距离。最大坡为顺线每 1 米起算、水平连续 90 米的最大净下降倾角，短段不算；并非瞬时陡坡。坡度百分比 = tan(倾角) × 100。相对平均坡的微小反差可能来自格网和取整。</p>
-    <p>雪带均宽来自 2026 年 11–12 月分场选取的 Sentinel-2 光谱及雪分类，像元 10–20 米。每隔 40 米横切，去除交汇、雪边不清或三期不一致处。至少 3 个合格断面，求均值并取整至 10 米。仅代表样本，边缘可能偏差数十米。缺数不代表窄。</p>
+    <p id="ref-satellite" tabindex="-1">雪带均宽来自 2026 年 11–12 月分场选取的 Sentinel-2 光谱及雪分类，像元 10–20 米。每隔 40 米横切，去除交汇、雪边不清或三期不一致处。至少 3 个合格断面，求均值并取整至 10 米。仅代表样本，边缘可能偏差数十米。缺数不代表窄。</p>
     <p>实景地物：按 <a href="https://doi.org/10.5281/zenodo.7254221">ESA WorldCover 2021 v200</a> 10 米树木覆盖映射林区，避开线位与有三期影像的可辨雪带。树形和楼高示意，非逐棵定位；道路、建筑、水面和索道塔仅画已收录部分。年份不同，林区可能早于施工。</p>
     <p><a href="sections.csv" download>逐断面记录</a>　<a href="coverage.csv" download>各场覆盖统计</a>　<a href="https://creativecommons.org/licenses/by/4.0/">WorldCover © ESA 2021，CC BY 4.0</a>。Contains modified Copernicus Sentinel data 2026.</p>
     <p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 贡献者</a>，线网衍生数据按 <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> 提供。<a href="https://download.geofabrik.de/asia/china.html">京津冀、吉林、新疆提取包</a>（2026-12-22 21:21 UTC）；场区归属及站点交叉参考 <a href="https://openskimap.org/">OpenSkiMap</a>（12 月 23 日）。</p>
