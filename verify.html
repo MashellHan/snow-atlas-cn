@@ -75,6 +75,7 @@ async function test(frame) {
     const {scrollWidth,clientWidth}=doc.documentElement;
     assert(scrollWidth<=clientWidth&&win.innerWidth===width,`页面宽度 ${scrollWidth}/${clientWidth}/${win.innerWidth}`);
     assert(get('legend').scrollWidth<=get('legend').clientWidth+1,'图例溢出');
+    assert(doc.querySelectorAll('#terrainNote').length===1&&get('terrainNote').offsetHeight>0&&get('terrainNote').textContent.includes('不代表可通行'),'缺少场级说明');
     const stats=canvasStats(get('surface'));assert(stats.colors>20&&canvasStats(get('ink')).count>20,'空图');hashes.add(stats.hash);
     get('nature').click();win.draw();assert(canvasStats(get('surface')).hash!==stats.hash,'地物未渲染');get('nature').click();win.draw();
     assert(get('values').rows.length===data.count,'雪道表混入索道');
@@ -148,7 +149,21 @@ async function test(frame) {
     for(const row of rows){
       row.click();const route=data.routes.find(item=>item.id===Number(row.dataset.route));
       const panel=route.level==='lift'?liftPanel:get('inspect');
-      if(route.level==='lift')assert(uphill.open&&!get('inspect').querySelector('.profile')&&doc.activeElement===liftPanel&&panel.textContent.includes('邻近不代表可通行'),'设施详情位置');
+      assert(!doc.querySelector('.inspection a')&&![panel,liftPanel].some(section=>/不代表可通行|线位记录|地表模型估算/.test(section.textContent)),'单道或设施重复说明');
+      if(route.level==='lift')assert(uphill.open&&!get('inspect').querySelector('.profile')&&doc.activeElement===liftPanel,'设施详情位置');
+      else{
+        const terms=[...get('facts').querySelectorAll('dt')].map(term=>term.firstChild.textContent);
+        const values=[...get('facts').querySelectorAll('dd')].map(field=>field.textContent);
+        assert(terms.join()==='坡面长,最大连续坡,宽度,沿线最高,沿线最低'&&values.length===5&&!/R\d{3}|未查到/.test(get('facts').textContent),'逐道参数列表');
+        const heights=route.points.map(point=>point[2]);
+        assert(values[3]===Math.max(...heights).toLocaleString('en-US')+' 米'&&values[4]===Math.min(...heights).toLocaleString('en-US')+' 米','沿线极值');
+        if(route.id===975941398){
+          assert(values.join()==='3,118 米,15.5°,13 米,1,282 米,911 米'&&panel.querySelector('.ends').textContent.includes('终点 912 m'),'回村雪道终点与沿线最低点');
+          const joins=panel.querySelector('details');joins.querySelector('summary').click();
+          assert(joins.open&&joins.querySelector('[data-route="746140127"]'),'共用节点');
+        }
+        if(route.id===746140127)assert(values[2]==='9 米'&&get('facts').textContent.includes('整道'),'海陀整道参考');
+      }
       assert(panel.querySelector('h3').textContent===route.name && panel.querySelector('polyline').getAttribute('points').length>6 && row.hasAttribute('aria-current'),'目录与剖面不匹配');
       assert(panel.querySelector('.profile').getBoundingClientRect().height>0 && panel.querySelector('polyline').getBBox().width===320,'剖面图越界');
       assert(panel.scrollWidth<=panel.clientWidth+1&&doc.querySelectorAll('.profile').length===1,'详情横向溢出或重复');count++;
@@ -190,7 +205,7 @@ async function test(frame) {
       assert(spot&&chair.name==='双人吊椅'&&chair.length===654,'怀北图 14 地图定位');
       win.select(win.pick(...spot));
       const filtered=()=>get('difficulty').value==='intermediate'&&body.rows.length===8&&get('runCount').textContent==='8 / 13 段';
-      assert(filtered()&&uphill.open&&!get('notes').open&&liftPanel.querySelector('h3').textContent===chair.name&&liftPanel.querySelector('a').href.endsWith('/'+chair.id),'怀北中级与双人吊椅');
+      assert(filtered()&&uphill.open&&!get('notes').open&&liftPanel.querySelector('h3').textContent===chair.name&&get('liftCatalog').querySelector('[aria-current]').dataset.route===String(chair.id),'怀北中级与双人吊椅');
       assert(liftPanel.querySelector('.metrics').textContent.includes('76 m')&&liftPanel.querySelector('summary').textContent.includes('（1）')&&liftPanel.getBoundingClientRect().top>=-1&&liftPanel.getBoundingClientRect().top<win.innerHeight,'吊椅指标与定位');
       liftPanel.querySelector('summary').click();liftPanel.querySelector('.related').click();
       assert(filtered()&&!uphill.open&&get('inspect').querySelector('h3').textContent==='5'&&doc.activeElement===get('ink'),'邻近雪道返回');

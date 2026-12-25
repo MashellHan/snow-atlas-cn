@@ -21,6 +21,7 @@
     </nav>
   </header>
   <main id="resortPanel" role="tabpanel" tabindex="0">
+    <div class="sheet">
     <p id="advisory" hidden></p>
     <div class="workspace">
       <section aria-label="交互地图" class="map">
@@ -53,8 +54,9 @@
         <div class="hints">
           <div class="modes" role="group" aria-label="地图视角"><button id="globe" aria-pressed="true">立体</button><button id="flat" aria-pressed="false">俯视</button></div>
           <button id="nature" aria-pressed="true">地物</button><button id="labels" aria-pressed="true">名称</button>
-          <a id="sheet" aria-haspopup="dialog" href="maps/wanlong.svg">高清图</a><span id="hint"></span>
+          <a id="sheet" aria-haspopup="dialog" href="maps/wanlong.svg">高清图</a>
         </div>
+        <p class="mapnote"><span id="hint"></span><span id="terrainNote">地形为估算，线路相邻不代表可通行。</span></p>
       </section>
       <aside aria-label="雪道查询与详情">
         <section id="inspect" class="inspection" tabindex="-1" aria-live="polite"></section>
@@ -62,6 +64,7 @@
         <div class="indexhead"><span>难度与雪道</span><span>平距估算</span></div>
         <div id="catalog" aria-label="可选雪道"></div>
       </aside>
+    </div>
     </div>
     <section id="runs" aria-labelledby="table-title">
       <div class="runhead"><h2 id="table-title">雪道参数</h2><span id="runCount" role="status"></span><button id="mapReturn">返回地图</button><select id="difficulty" aria-label="筛选雪道难度"></select><input type="search" id="findRun" aria-label="搜索线路" placeholder="雪道名或图号" autocomplete="off"></div>

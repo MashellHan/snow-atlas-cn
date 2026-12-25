@@ -211,7 +211,7 @@ function chart(item) {
     return total;
   });
   const coords=track.map((distance,index)=>`${(distance/total*320).toFixed(1)},${(62-55*(heights[index]-low)/(high-low||1)).toFixed(1)}`).join(' ');
-  return `<div class="ends"><span>${isLift(item)?'低端':'高端'} ${fmt(heights[0])}</span><span>${isLift(item)?'高端':'低端'} ${fmt(heights.at(-1))}</span></div>
+  return `<div class="ends"><span>${isLift(item)?'低端':'起点'} ${fmt(heights[0])}</span><span>${isLift(item)?'高端':'终点'} ${fmt(heights.at(-1))}</span></div>
     <svg class="profile" role="img" aria-label="估算海拔剖面，最低 ${low} 米，最高 ${high} 米" viewBox="0 0 320 70" preserveAspectRatio="none"><path d="M0 7H320M0 35H320M0 62H320" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="3 4"/><polygon points="0,70 ${coords} 320,70" fill="currentColor" fill-opacity=".12"/><polyline points="${coords}" stroke="currentColor" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none" stroke-width="2.5"/></svg>`;
 }
 
@@ -244,14 +244,14 @@ function inspect() {
     if (tags.lit) info.push(tags.lit==='yes'?'有照明标记，不代表开夜场':'无照明标记');
     const near=item.near.map(([distance,id,stop])=>related(id,` ${stop} ${distance} m`));
     if(!visible.includes(item))info.push('这条雪道不在当前筛选结果中');
-    extra=`<p id="facts">${scene.failed?'参数暂不可用':'正在读取断面…'}</p>${info.length?`<p>${info.join('，')}</p>`:''}`;
-    if(scene.lifts)byId('liftInspect').innerHTML=`<h3>${esc(item.name)} · 高端邻站</h3><p>${near.join(' ')||'150 米内无匹配'}</p><p class="caption">地表模型估算，非实测。邻近不代表可通行。</p>`;
+    extra=`<div id="facts"></div>${info.length?`<p>${info.join('，')}</p>`:''}`;
+    if(scene.lifts)byId('liftInspect').innerHTML=`<h3>${esc(item.name)} · 高端邻站</h3><p>${near.join(' ')||'150 米内无匹配'}</p>`;
     if (item.joins.length) links=`<details><summary>共用节点的雪道（${item.joins.length}）</summary>${item.joins.map(id=>related(id)).join('')}</details>`;
   }
   panel.innerHTML=`<div class="detailhead"><h3>${esc(item.name)}</h3><button id="close" aria-label="取消选择">×</button></div>
-    <div class="meta"><i class="${item.level}"></i>${lift?'上山设施':levels[item.level]} / ${item.kind}　图号 ${item.index}</div>
+    <div class="meta"><i class="${item.level}"></i>${lift?'上山设施':levels[item.level]} / ${item.kind}</div>
     <div class="metrics"><div><small>平距估算</small><strong>${fmt(item.length)}</strong></div><div><small>端点高差</small><strong>${fmt(item.delta)}</strong></div><div><small>平均倾角</small><strong>${item.angle}°</strong></div></div>
-    ${chart(item)}${extra}${links}<p class="caption">地表模型估算，非实测。邻近不代表可通行。</p><div class="detailactions"><a class="source" target="_blank" rel="noopener" href="https://www.openstreetmap.org/way/${item.id}">线位记录 ↗</a>${lift?'':'<button id="compare">返回参数表</button><button id="rideHere" aria-haspopup="dialog">漫游此段</button>'}</div>`;
+    ${chart(item)}${extra}${links}${lift?'':'<div class="detailactions"><button id="compare">返回参数表</button><button id="rideHere" aria-haspopup="dialog">漫游此段</button></div>'}`;
   panel.scrollTop=0;
   if(!lift){
     updateFacts(item);

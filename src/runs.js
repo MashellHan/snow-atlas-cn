@@ -122,14 +122,16 @@ function updateFacts(item){
   const stats=scene.detail?.metrics[item.id];
   if(!byId('facts'))return;
   if(!stats){text('facts',scene.failed?'参数未载入，可在表格下方重试。':'正在读取参数…');return;}
-  const [length,width,peak,good,total]=stats;
+  const [length,width,peak]=stats;
   const ref=referenceFor(item);
   const pair=paired[scene.slug]?.find(rows=>rows.includes(item.index));
   const sibling=pair?scene.routes[pair.find(index=>index!==item.index)-1]:null;
-  byId('facts').innerHTML=`坡面长约 ${length} 米 · 最大连续坡${peak==null?'不足 90 米，未算':`约 ${peak}°`}<br>雪带均宽${width?`约 ${width} 米（${good}/${total} 个有效断面）`:'未查到可靠边界'}${sibling?`<br>同道另段：${related(sibling.id)}${scene.slug==='wanlong'&&item.index>=31?'（线位有缺口）':''}`:''}`;
   const heights=item.points.map(point=>point[2]);
-  byId('facts').append(document.createElement('br'),`沿线模型估算：最高 ${Math.max(...heights)} 米 · 最低 ${Math.min(...heights)} 米`);
-  if(ref)byId('facts').append(document.createElement('br'),`${ref.name}资料${ref.kind} ${ref.width} 米 · ${ref.source.startsWith('R')?ref.source:ref.source?'社区转述':'改编图'} · ${ref.scope}，非本段实测。`);
+  const scope=ref?.scope.includes('具名分段')?'分段':'整道';
+  const widthNote=ref?(ref.kind==='局部加宽至'?'局部加宽':scope+(ref.kind==='均宽'?'均宽参考':'参考')):width==null?'':'卫星估算';
+  const fields=[['坡面长',length],['最大连续坡',peak,'90 米','°'],['宽度',ref?.width??width,widthNote],['沿线最高',Math.max(...heights)],['沿线最低',Math.min(...heights)]];
+  const rows=fields.map(([label,value,note,unit=' 米'])=>`<div><dt>${label}${note?`<small>${note}</small>`:''}</dt><dd>${value==null?'—':value.toLocaleString('en-US')+unit}</dd></div>`);
+  byId('facts').innerHTML=`<dl>${rows.join('')}</dl>${sibling?`<p>同道另段：${related(sibling.id)}${scene.slug==='wanlong'&&item.index>=31?'（线位有缺口）':''}</p>`:''}`;
 }
 
 function showReference(ref,record){
