@@ -1,5 +1,7 @@
 # 雪道图集 · Snow Atlas CN
 
+[English](./README.en.md) | 简体中文
+
 先选地区，再点雪场标签。手机横滑浏览；键盘左右键循环切换，Home / End 跳到首尾。每次切换都能分享当前网址，返回时自动找回对应的地区和选中标签。
 
 **[在线体验 · 万龙](https://mxhan.com/ski/chongli/#wanlong)**　[怀北](https://mxhan.com/ski/chongli/#huaibei)　[金山岭](https://mxhan.com/ski/chongli/#jinshanling)　[北大湖](https://mxhan.com/ski/chongli/#beidahu)　[吉克普林](https://mxhan.com/ski/chongli/#jikepulin)　[逐段 CSV](layers/runs.csv)　[分场来源与缺口](docs/regions.md)
