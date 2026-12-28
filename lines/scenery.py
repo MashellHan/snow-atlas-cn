@@ -25,37 +25,36 @@ def winter_slope(slug, layer, ridge, light, sharp, field):
                    for offset in (6, 22, 60))
     hollow = np.clip(drainage*.55, -1, 1)
     wind = np.clip(field*.55 + (light-.5)*.42, -1, 1)
-    cover = (.08 if valley else .47 if forest else .27) + .85*hollow - .28*wind
-    cover += np.clip(ridge/120, 0, 1)*(.14 if valley else .48) - np.minimum(sharp*.16, .35)
+    basin = slug == 'xueruyi'
+    cover = (.41 if basin else .47 if valley else .73 if forest else .62) + .55*hollow - .28*wind
+    cover += np.clip(ridge/120, 0, 1)*(.12 if valley or basin else .35) - np.minimum(sharp*.16, .35)
     snow = np.clip((cover-.13)*1.8, 0, 1)
-    rock = [49, 56, 66] + light[:, :, None]*([103, 84, 68] if valley else [89, 81, 72])
+    rock = [61, 65, 77] + light[:, :, None]*[89, 79, 70]
     bare = rock + (ice-rock)*snow[:, :, None]
-    if slug == 'alpine':
-        stone = [56, 53, 57] + light[:, :, None]*[108, 89, 69]
-        gullies = np.clip(hollow*1.45 - wind*.23 - sharp*.08 + .06, 0, 1)
-        return stone + (ice-stone)*gullies[:, :, None]
-
-    timber = np.clip((.93 if forest else .49 if valley else .19) - wind*.55 - hollow*.38, 0, 1)
-    timber *= np.clip(1.13 - ridge/(175 if valley else 110), 0, 1)
-    trees = np.clip(timber*1.16, 0, 1)*(.9 if forest else .68)
-    wood = ([26, 45, 52] if forest else [51, 54, 62]) + light[:, :, None]*[52, 47, 40]
-    wood += (snow*.35)[:, :, None]*(ice-wood)
+    timber = np.clip((.93 if forest else .59 if valley else .68) - wind*.6 - hollow*.51, 0, 1)
+    timber *= np.clip(1.16 - ridge/(175 if valley else 125), 0, 1)
+    trees = np.clip(timber*1.16, 0, 1)*(.94 if forest else .34 if basin else .74)
+    wood = ([26, 45, 52] if forest else [38, 56, 70]) + light[:, :, None]*[52, 47, 40]
+    wood += (snow*.17)[:, :, None]*(ice-wood)
     return bare + (wood-bare)*trees[:, :, None]
 
 
 def tree_line(image, edge, layer, slug, haze, fog):
-    forest = slug == 'wanlong'
+    forest = slug in ('wanlong', 'alpine')
     randomizer = np.random.default_rng(1726+layer)
     width = image.shape[1]
-    count = (17000 if forest else 5700 if slug in ('huaibei', 'huaibei-10') else 2100)*layer
+    count = (21000 if forest else 3700 if slug == 'xueruyi' else 9200)*layer
     cols = randomizer.integers(0, width, count)
     skyline = edge.min(axis=0)
     rows = skyline[cols]+randomizer.integers(0, 275, count)
-    belt = np.sin(cols*.016 + layer + rows*.029) + .55*np.sin(cols*.047-rows*.05)
+    bearing = cols*(2*math.pi/width)
+    belt = np.sin(bearing*11 + layer + rows*.029) + .55*np.sin(bearing*31-rows*.05)
     keep = (belt > (-1 if forest else .14)) & (rows < image.shape[0])
+    if slug == 'jikepulin':
+        keep &= rows > 472 + 19*np.cos(7*bearing)
     rows, cols = rows[keep], cols[keep]
     height = randomizer.integers(1, 2+layer*(3 if forest else 2), len(rows))
-    shade = np.array([30, 46, 51] if forest else [51, 53, 59])*(1-fog) + haze*fog
+    shade = np.array([30, 49, 58] if forest else [44, 61, 77])*(1-fog) + haze*fog
     tint = shade + randomizer.uniform(-9, 24, (len(rows), 1))
     for step in range(height.max(initial=0)):
         active = height>step
@@ -135,61 +134,80 @@ def panorama(slug):
                 active = span > step
                 blend = (step/span[active])[:, None]
                 image[start[active]+step, cols[active]] = color[line, active]*(1-blend) + color[line+1, active]*blend
-        if not alpine and layer:
+        if layer:
             tree_line(image, edge, layer, slug, haze, fog)
     return Image.fromarray(np.uint8(image.clip(0, 255)))
 
 
+def spruce(draw, rng, slot, tip, turn):
+    jitter = rng.uniform
+    spread = jitter(176, 222)
+    tiers = rng.randint(14, 23)
+    skirt = jitter(747, 882)
+    for tier in reversed(range(tiers)):
+        ratio = (tier+1)/tiers
+        center = 256 + turn*(1-ratio)
+        crown = tip + (skirt-tip)*ratio
+        reach = spread*ratio**(.52+.08*(slot%4))
+        for limb in range(7):
+            side = -1 if limb%2 else 1
+            length = reach*jitter(.76, 1.04) * (1 if limb < 2 else jitter(.18, .85))
+            start = crown+jitter(-17, 17)
+            drop = length*jitter(.23, .59)+jitter(3, 17)
+            shade = jitter(.72, 1.08)*(1.08 if side < 0 else .87)
+            needles = tuple(int(shade*value) for value in ((33, 66, 67) if slot%2 else (35, 57, 74)))
+            snow = tuple(int(value*(.69+.29*shade)) for value in (202, 220, 237))
+            depth = jitter(15, 32)*(.58+.42*ratio)
+            phase = jitter(0, 6)
+            load = jitter(.39, .98) if slot < 5 else jitter(.08, .46)
+            for step in range(1+int(length*.67)):
+                u = step*1.5/length
+                xpos = center+side*length*u
+                ypos = start+drop*(u+.17*math.sin(4.8*u)) + depth*.15*math.sin(17*u+phase)
+                size = depth*(1.16-.66*u)*jitter(.52, 1.47)*(1+.34*math.sin(29*u+phase))
+                draw.line((xpos, ypos-3, xpos+side*size*.66, ypos+size), needles, rng.randint(2, 6))
+                if step%3 == 0:
+                    draw.line((xpos, ypos, xpos+side*size*.26, ypos+size*1.45), needles, rng.randint(1, 3))
+                if rng.random() < load+.22*math.cos(13*u+phase):
+                    draw.line((xpos, ypos+1, xpos+side*size*.64, ypos-size*.51), snow, rng.randint(2, 6))
+
+
 def grove():
-    atlas = Image.new('RGBA', (2048, 4096))
+    atlas = Image.new('RGBA', (2048, 3072))
     rng = random.Random(9203)
     jitter = rng.uniform
-    for slot in range(16):
+    for slot in range(12):
         tile = Image.new('RGBA', (512, 1024))
         draw = ImageDraw.Draw(tile)
         tip = jitter(20, 71)
         turn = jitter(-25, 25)
         trunk = (70, 55, 45)
 
-        def branch(xpos, ypos, angle, length, diameter, levels, needles):
+        def branch(xpos, ypos, angle, length, diameter, levels):
             end = (xpos + length*math.cos(angle), ypos + length*math.sin(angle))
             shade = jitter(.66, 1.16) * (1.1 if xpos < 239 else .89)
-            wood = trunk if levels > 1 or not needles else (39, 61, 59)
-            draw.line([(xpos, ypos), end], fill=tuple(int(value*shade) for value in wood), width=max(1, round(diameter)))
+            draw.line([(xpos, ypos), end], fill=tuple(int(value*shade) for value in trunk), width=max(1, round(diameter)))
             if not levels:
-                if needles:
-                    for _ in range(8):
-                        base = jitter(0, 1)
-                        needle = (xpos+(end[0]-xpos)*base, ypos+(end[1]-ypos)*base)
-                        light = jitter(.58, 1.4)*shade
-                        tint = (42, 69, 62) if slot > 3 else (48, 72, 77)
-                        if rng.random() < (.25 if slot < 3 else .045) and needle[1] < ypos:
-                            tint = (187, 202, 217)
-                        draw.line([needle, (needle[0]+jitter(-6,6), needle[1]+jitter(-9,8))],
-                                  fill=tuple(min(255, int(value*light)) for value in tint), width=rng.randint(1,3))
                 return
             for direction in (-1, 1, 0):
                 fraction = jitter(.38,.93) if direction else 1
                 branch(xpos+(end[0]-xpos)*fraction, ypos+(end[1]-ypos)*fraction,
                        angle+jitter(.28,.95)*direction+jitter(-.14,.14)-.12,
-                       length*jitter(.45,.79), diameter*.65, levels-1, needles)
+                       length*jitter(.45,.79), diameter*.65, levels-1)
 
-        if slot < 12:
-            for side, thick, tint in [(0,15,trunk),(-4,5,(148,138,116) if slot >= 8 else (103,83,63))]:
-                draw.polygon([(256+side-thick/2,1018),(256+turn,tip),(256+side+thick/2,1018)], fill=tint)
-            spruce = slot < 8
-            for _ in range(213 if spruce else 76):
-                ratio = jitter(.025, .92 if spruce else .84)
+        for side, thick, tint in [(0,22,trunk),(-6,7,(148,138,116) if slot >= 8 else (103,83,63))]:
+            draw.polygon([(256+side-thick/2,1022),(256+turn,tip),(256+side+thick/2,1022)], fill=tint)
+        if slot < 8:
+            spruce(draw, rng, slot, tip, turn)
+        else:
+            for _ in range(76):
+                ratio = jitter(.025, .84)
                 xpos = 256 + turn*(1-ratio)
                 height = tip + (1015-tip)*ratio
                 direction = rng.choice([-1, 1])
-                angle = jitter(-.26,.48) if spruce else jitter(-1.35,-.53)
-                scale = ratio**.82 if spruce else min(1,(ratio*3)**.72)
+                angle = jitter(-1.35,-.53)
+                scale = min(1,(ratio*3)**.72)
                 branch(xpos,height,angle if direction==1 else -math.pi-angle,
-                       jitter(38,100)*scale if spruce else jitter(23,78)*scale,
-                       1+ratio*3.2,3 if spruce else 5,spruce)
-        else:
-            for _ in range(58):
-                branch(jitter(177,335),1019,jitter(-2.74,-.43),jitter(26,117 if slot < 14 else 69),2.4,3,False)
+                       jitter(23,78)*scale, 1+ratio*3.2, 5)
         atlas.paste(tile, (slot%4*512, slot//4*1024))
     return atlas

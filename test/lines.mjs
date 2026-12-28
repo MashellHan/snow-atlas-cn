@@ -7,6 +7,43 @@ const index = read('');
 const distances = {wanlong:4160, xueruyi:3586, jikepulin:858, huaibei:846, 'huaibei-10':625, alpine:7678};
 const backdrops = new Set();
 const tracks = new Set();
+function checkTerrain({snowfield,hillside,route,across,gridStep,tileSize,groveDensity},slug,length){
+  const {mesh:{data},indices}=snowfield();
+  for(let index=0;index<indices.length;index+=3){
+    const start=9*indices[index],next=9*indices[index+1],last=9*indices[index+2];
+    const area=(data[next]-data[start])*(data[last+2]-data[start+2])-(data[next+2]-data[start+2])*(data[last]-data[start]);
+    assert(area>0,`${slug}: folded shoulder at ${data[start+4]} m`);
+  }
+  let mature=0;
+  for(const metre of [60,111,Math.floor(length/2),length-98]){
+    const row=route(metre),left=Math.floor(row.X/tileSize)*tileSize,back=Math.floor(row.Z/tileSize)*tileSize;
+    const {mesh,trees}=hillside(left,back);
+    const east=hillside(left+tileSize,back).mesh,north=hillside(left,back+tileSize).mesh;
+    const vertex=(part,index)=>part.data.subarray(index*9,index*9+9);
+    for(let step=0;step<across;step++){
+      assert.deepEqual(vertex(mesh,(step+1)*across-1),vertex(east,step*across));
+      assert.deepEqual(vertex(mesh,across*(across-1)+step),vertex(north,step));
+    }
+    for(let index=0;index<trees.n;index++){
+      const [eastPos,base,northPos,width,height,slot]=vertex(trees,index);
+      const col=(eastPos-left)/gridStep,line=(northPos-back)/gridStep;
+      const start=Math.floor(line)*across+Math.floor(col),dx=col%1,dz=line%1;
+      const level=vertex(mesh,start)[1],side=vertex(mesh,start+(dx>dz?1:across))[1];
+      const foot=level+(side-level)*Math.abs(dx-dz)+(vertex(mesh,start+across+1)[1]-level)*Math.min(dx,dz);
+      assert(Math.abs(foot-base-.23)<.002,`${slug}: ungrounded tree at ${metre} m`);
+      assert(vertex(mesh,start)[5]>=width/2+3.39&&slot>=0&&slot<12);
+      if(metre===60&&height>10&&slot<8)mature++;
+    }
+  }
+  if(slug==='alpine')assert(mature>0,'no mature spruce near first turn');
+  if(slug==='jikepulin')for(const distance of [0,400,790]){
+    for(const side of [-1,1])assert.equal(groveDensity(route(distance),side,40),0);
+  }
+  if(slug==='xueruyi')assert.equal(groveDensity(route(40),1,24),0);
+  if(slug==='huaibei-10')for(const [distance,side] of [[175,-1],[210,1],[410,1],[495,-1]]){
+    assert.equal(groveDensity(route(distance),side,10),0);
+  }
+}
 for (const [slug, length] of Object.entries(distances)) {
   const page = read(slug+'/');
   assert(index.includes(`href="${slug}/index.html"`));
@@ -46,10 +83,12 @@ for (const [slug, length] of Object.entries(distances)) {
   const runtime = [piece('const {PI,','function surface('),piece('class Batch','function skis('),
     piece('function naturalSpeed','function setPace'),piece('function advance','function syncTime'),
     'const keys=new Set();let drag=null;viewWidth=1440;viewHeight=900;',
-    '({state,rows,route,advance,keys,camera,structures,vegetation,Batch,naturalSpeed,junctions})'].join('\n');
-  const {state,rows,route,advance,keys,camera,structures,vegetation,Batch,naturalSpeed,junctions}=runInNewContext(runtime,{
-    $:()=>({max:length}),matchMedia:()=>({matches:false})
+    '({state,rows,route,advance,keys,camera,structures,snowfield,hillside,gridStep,tileSize,across,groveDensity,Batch,naturalSpeed,junctions})'].join('\n');
+  const scene=runInNewContext(runtime,{
+    $:()=>({max:length}),matchMedia:()=>({matches:false}),Math
   });
+  const {state,rows,route,advance,keys,camera,structures,Batch,naturalSpeed,junctions}=scene;
+  checkTerrain(scene,slug,length);
   assert.equal(rows.length, length+519);
   if(slug==='alpine'){
     assert(page.includes('山顶至回村下段交点')&&!page.includes('海陀穿越全程'));
@@ -67,7 +106,7 @@ for (const [slug, length] of Object.entries(distances)) {
     assert(route(195).grade>route(418).grade+.17&&route(615).span>route(490).span);
   }
   tracks.add(JSON.stringify(rows.filter(row=>row.s%100===0).map(row=>[row.yaw,row.grade,row.left,row.right])));
-  const props=new Batch(100),nets=new Batch(100),trees=new Batch(100);
+  const props=new Batch(100),nets=new Batch(100);
   let maxTurn=0;
   for(let metre=0;metre<=length;metre++){
     const row=route(metre);
@@ -79,11 +118,10 @@ for (const [slug, length] of Object.entries(distances)) {
       for(const night of [false,true]){
         state.night=night;
         const lights=[];
-        props.n=nets.n=trees.n=0;
+        props.n=nets.n=0;
         structures(props,nets,lights,metre-80,metre+341);
-        vegetation(trees,metre-80,metre+341);
         assert(lights.length<=128&&(night?lights.length>0:!lights.length));
-        for(const batch of [props,nets,trees])assert(batch.data.subarray(0,batch.n*9).every(Number.isFinite));
+        for(const batch of [props,nets])assert(batch.data.subarray(0,batch.n*9).every(Number.isFinite));
       }
     }
   }
