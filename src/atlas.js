@@ -55,7 +55,9 @@ const group = item => item.level==='novice'?'easy':item.level;
 const isLift = item => item.level==='lift';
 const fmt = meters => meters.toLocaleString('en-US')+' m';
 const shortName = item => item.name.replace('未命名雪道','未命名').split('（')[0].split('/')[0];
-const camera = {flat:false,rotate:false,yaw:0,tilt:47,zoom:1,tx:0,ty:0};
+const camera = {flat:false,spatial:false,rotate:false,yaw:0,tilt:47,zoom:1,tx:0,ty:0};
+const viewpoints=new Map();
+let landscape,perspective;
 const cache = new Map(), touches = new Map();
 const liftKey='snow-atlas:showLifts';
 let liftPreference=false;
@@ -64,6 +66,7 @@ let scene, ground, selected, visible=[], filter='all', showLifts=liftPreference,
 let width=0, height=0, ticket=0, scheduled=0, finishTimer, moveQuality=false, dirty=true, gesture, labelsOnMap=[];
 
 function project(point) {
+  if(camera.spatial)return perspective.project(point);
   const east=point[0]-scene.mid[0], south=point[1]-scene.mid[1];
   return [camera.tx+camera.zoom*(east*camera.cosine-south*camera.sine),camera.ty+camera.zoom*((east*camera.sine+south*camera.cosine)*camera.tiltCos-(point[2]-scene.mid[2])*camera.tiltSin*1.25)];
 }
@@ -79,18 +82,26 @@ function orientation() {
 function fit(route=null) {
   if (!scene || !width || !height) return;
   orientation();
+  if(camera.spatial&&route){
+    const samples=[.1,.3,.5,.7,.9].map(part=>route.points[Math.round(part*(route.points.length-1))]);
+    while(camera.tilt>32&&samples.filter(point=>perspective.sees(point)).length<4){
+      camera.tilt-=9;orientation();
+    }
+  }
   camera.zoom=1;camera.tx=0;camera.ty=0;
   const extent = items => {
     const points=items.flatMap(item=>item.points.map(project));
     const across=points.map(point=>point[0]), down=points.map(point=>point[1]);
     const left=Math.min(...across),top=Math.min(...down),right=Math.max(...across),bottom=Math.max(...down);
-    return {zoom:Math.min((width-(width<500?97:160))/Math.max(1,right-left),(height-105)/Math.max(1,bottom-top)),cx:(left+right)/2,cy:(top+bottom)/2};
+    const acrossSpace=width-(camera.spatial?(width<500?78:108):(width<500?97:160));
+    const downSpace=camera.spatial?height*.76:height-105;
+    return {zoom:Math.min(acrossSpace/Math.max(1,right-left),downSpace/Math.max(1,bottom-top)),cx:(left+right)/2,cy:(top+bottom)/2};
   };
   const all=extent(scene.routes), focus=route?extent([route]):all;
   camera.base=all.zoom;
   camera.zoom=route?clamp(focus.zoom*.83,all.zoom,all.zoom*4):all.zoom;
   camera.tx=width/2-21-focus.cx*camera.zoom;
-  camera.ty=height/2-5-focus.cy*camera.zoom;
+  camera.ty=(camera.spatial?height*.535:height/2-5)-focus.cy*camera.zoom;
   requestDraw();
 }
 
@@ -124,29 +135,50 @@ function draw() {
   scheduled=0;
   if (!scene || !width || !height) return;
   orientation();
-  if (dirty) ground.render(camera,width,height,moveQuality,detailsOn,showLifts);
-  ground.position(camera);
+  let pixelsPerMetre=camera.zoom;
+  if(camera.spatial){
+    pixelsPerMetre=perspective.constrain(width,height);
+    try{landscape.render(perspective,width,height,scene.routes,visible,selected,detailsOn);}
+    catch{fallbackMap();return;}
+  }else{
+    if (dirty) ground.render(camera,width,height,moveQuality,detailsOn,showLifts);
+    ground.position(camera);
+  }
   dirty=false;
   pen.clearRect(0,0,width,height);pen.lineJoin='round';pen.lineCap='round';
   const ordered=visible.filter(item=>item!==selected).sort((first,second)=>Number(isLift(first))-Number(isLift(second)));
   if (selected) ordered.push(selected);
   const snow=shade('snow'), dark=shade('ink');
+  if(camera.spatial&&detailsOn&&showLifts){
+    pen.strokeStyle=colors.lift;pen.lineWidth=1.3;pen.beginPath();
+    for(const point of ground.towers||[]){
+      const [xx,yy]=project(point),top=yy-clamp(camera.zoom*15,4,20)*camera.tiltSin;
+      if(xx<0||xx>width||yy<0||top>height||!perspective.sees(point))continue;
+      pen.moveTo(xx,yy);pen.lineTo(xx,top);pen.moveTo(xx-3,top);pen.lineTo(xx+3,top);
+    }
+    pen.stroke();
+  }
   for (const item of ordered) {
     item.screen=item.points.map(project);
     const active=item===selected, lift=isLift(item), tone=colors[item.level];
     const size=active?6.2:lift?1.9:clamp((width<550?2.8:3.9)*Math.sqrt(camera.zoom/camera.base),2.4,5.4);
     pen.globalAlpha=selected && !active ? .38 : 1;
-    if (active) stroke(item,dark,size+6);
-    stroke(item,snow,size+(active?3.6:2.4));
-    stroke(item,tone,size,lift?[6,5]:item.level==='unknown'?[2,4]:[]);
+    if(!camera.spatial){
+      if (active) stroke(item,dark,size+6);
+      stroke(item,snow,size+(active?3.6:2.4));
+      stroke(item,tone,size,lift?[6,5]:item.level==='unknown'?[2,4]:[]);
+    }
     if (lift) {
       for (const stop of item.stations) {
+        if(camera.spatial&&!perspective.sees(stop.point))continue;
         const [xx,yy]=project(stop.point), edge=active?10:7;
         pen.fillStyle=snow;pen.strokeStyle=tone;pen.lineWidth=2;
         pen.fillRect(xx-edge/2,yy-edge/2,edge,edge);pen.strokeRect(xx-edge/2,yy-edge/2,edge,edge);
       }
     } else if (active) {
-      for (const point of [item.screen[0],item.screen[item.screen.length-1]]) {
+      for (const index of [0,item.screen.length-1]) {
+        if(camera.spatial&&!perspective.sees(item.points[index]))continue;
+        const point=item.screen[index];
         pen.beginPath();pen.arc(...point,5,0,Math.PI*2);pen.fillStyle=snow;pen.fill();pen.strokeStyle=dark;pen.lineWidth=2;pen.stroke();
       }
     }
@@ -181,17 +213,21 @@ function draw() {
     if(labelsOnMap.length>=limit)break;
     const active=item===selected;
     if (!active && (!labels || moveQuality || (selected && !isLift(item)) || (item.name.startsWith('未命名') && camera.zoom<camera.base*1.7))) continue;
-    const candidates=[.52,.32,.7,.15,.85].map(ratio=>item.screen[Math.round(ratio*(item.screen.length-1))]);
+    const candidates=[.52,.32,.7,.15,.85].map(ratio=>Math.round(ratio*(item.screen.length-1)))
+      .filter(index=>!camera.spatial||perspective.sees(item.points[index])).map(index=>item.screen[index]);
     label(item,shortName(item),candidates,active);
-    if (active && isLift(item)) for (const stop of item.stations) label(item,stop.title,[project(stop.point)]);
+    if (active && isLift(item)) for (const stop of item.stations) {
+      if(!camera.spatial||perspective.sees(stop.point))label(item,stop.title,[project(stop.point)]);
+    }
   }
-  const metric=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000].filter(value=>value*camera.zoom<Math.min(width*.23,125)).pop()||1;
-  byId('scale').style.width=`${metric*camera.zoom}px`;
+  const metric=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000].filter(value=>value*pixelsPerMetre<Math.min(width*.23,125)).pop()||1;
+  byId('scale').style.width=`${metric*pixelsPerMetre}px`;
   text('scale',fmt(metric));
 }
 
 function pick(xx,yy) {
   for (const {box,item} of labelsOnMap) if (xx>=box[0]&&xx<=box[2]&&yy>=box[1]&&yy<=box[3]) return item;
+  if(camera.spatial)return perspective.pick(xx,yy,visible);
   let best, gap=12;
   for (const item of visible) {
     if (!item.screen) continue;
@@ -330,6 +366,7 @@ function clearFilters(restore=false) {
 
 function select(item) {
   if (!scene) return;
+  if(item!==selected)viewpoints.clear();
   const lift=item&&isLift(item);
   if(lift){
     if(!showLifts){setLifts(true);filterRoutes();}
@@ -371,24 +408,74 @@ function cancelGesture() {
   touches.clear();gesture=null;
 }
 
-function reset() {
+function reset(keepViews=false) {
   if (!scene) return;
+  if(!keepViews)viewpoints.clear();
   cancelGesture();
-  camera.yaw=camera.flat?0:scene.angle;camera.tilt=camera.flat?0:47;
+  const wanlong=camera.spatial&&scene.slug==='wanlong';
+  camera.yaw=camera.flat?0:wanlong?-169:scene.angle;
+  camera.tilt=camera.flat?0:camera.spatial?clamp(49+19*(width/height-1),47,wanlong?60:69):47;
+  if(camera.spatial){
+    const sample=scene.routes.slice(0,scene.count).flatMap(item=>[.08,.25,.48,.74,.94].map(part=>item.points[Math.round(part*(item.points.length-1))]));
+    orientation();
+    while(camera.tilt>42&&sample.filter(point=>perspective.sees(point)).length<sample.length*.99){
+      camera.tilt-=4;orientation();
+    }
+  }
   camera.rotate=false;pressed('drag',false);
   fit();
 }
 
-function mode(flat) {
-  camera.flat=flat;pressed('globe',!flat);pressed('flat',flat);
+function mode(flat,spatial=false) {
+  if(spatial){
+    if(byId('three').disabled)spatial=false;
+    else try{
+      landscape??=new Landscape(byId('landscape'));
+      if(ground)perspective??=new Perspective(ground,camera);
+    }catch{fallbackMap();return;}
+  }
+  camera.flat=flat;camera.spatial=spatial;
+  pressed('globe',!flat&&!spatial);pressed('flat',flat);pressed('three',spatial);
+  byId('surface').hidden=spatial;byId('landscape').hidden=!spatial;
   byId('drag').disabled=flat;
-  mapHint();
-  reset();
+  mapHint();resize(false);
+  reset(true);
   if (selected) fit(selected);
 }
 
+function switchView(next){
+  const current=camera.spatial?'three':camera.flat?'flat':'globe';
+  if(current===next){mode(next==='flat',next==='three');return;}
+  viewpoints.set(current,{camera:{...camera},selected,width,height});
+  mode(next==='flat',next==='three');
+  const saved=viewpoints.get(next);
+  if(saved&&saved.selected===selected&&saved.width===width&&saved.height===height&&saved.camera.spatial===camera.spatial){
+    Object.assign(camera,saved.camera,{rotate:false});orientation();requestDraw();
+  }
+}
+
+function fallbackMap(){
+  byId('three').disabled=true;
+  landscape=null;
+  if(camera.spatial||camera.flat)switchView('globe');else mapHint();
+}
+
+byId('landscape').addEventListener('webglcontextlost',event=>{
+  event.preventDefault();landscape=null;
+  if(camera.spatial)fallbackMap();
+});
+byId('landscape').addEventListener('webglcontextrestored',()=>{
+  byId('three').disabled=false;mapHint();
+});
+
 function mapHint(){
-  text('hint',camera.flat?'拖动平移，双指或滚轮缩放。点线看剖面。':'拖动平移，双指或滚轮缩放。点「旋转」后左右转、上下调倾角，再点恢复平移。点线看剖面。');
+  const view=camera.flat?'俯视':camera.spatial?'3D':'平面';
+  const turn=camera.flat?'':'Q 和 E 旋转，'+(camera.spatial?'PageUp 和 PageDown 调倾角，':'');
+  ink.setAttribute('aria-label',`${view}雪道地图。方向键平移，${turn}加减键缩放，0 复位。也可从目录选择线路。`);
+  const hint=camera.flat?'拖动平移，双指或滚轮缩放。点线看剖面。':camera.spatial?
+    '拖动平移，双指或滚轮缩放。点「旋转」后左右转、上下调倾角。点雪带看剖面，缺宽处为示意。':
+    '拖动平移，双指或滚轮缩放。点「旋转」后左右转、上下调倾角，再点恢复平移。点线看剖面。';
+  text('hint',(byId('three').disabled?'3D 暂不可用。':'')+hint);
 }
 
 async function load(original=false) {
@@ -413,6 +500,7 @@ async function load(original=false) {
   clearTimeout(finishTimer);moveQuality=false;
   if (pending && pending.slug!==slug) {pending.controller.abort();pending=null;}
   scene=null;ground=null;selected=null;visible=[];cancelGesture();
+  perspective=null;viewpoints.clear();labelsOnMap=[];byId('landscape').hidden=true;
   pen.clearRect(0,0,ink.width,ink.height);
   const surface=byId('surface'),terrain=surface.getContext('2d',{alpha:false});
   terrain.fillStyle=shade('mist');terrain.fillRect(0,0,surface.width,surface.height);
@@ -443,7 +531,7 @@ async function load(original=false) {
     clearFilters(true);resize(false);
     const saved=takeMap();
     if(saved)restoreMap(saved);
-    else{mode(camera.flat);catalog();byId('catalog').scrollTop=0;}
+    else{mode(camera.flat,camera.spatial);catalog();byId('catalog').scrollTop=0;}
     byId('status').hidden=true;
     const liftId=new URLSearchParams(location.search).get('lift');
     const linked=!saved&&hash===slug&&liftId&&scene.routes.find(item=>isLift(item)&&String(item.id)===liftId);
@@ -474,10 +562,21 @@ async function load(original=false) {
 function magnify(factor,xx=width/2,yy=height/2) {
   if (!scene) return;
   const old=camera.zoom;
-  camera.zoom=clamp(old*factor,camera.base*.55,camera.base*12);
+  camera.zoom=clamp(old*factor,camera.base*(camera.spatial?.72:.55),camera.base*12);
   camera.tx=xx+(camera.tx-xx)*camera.zoom/old;
   camera.ty=yy+(camera.ty-yy)*camera.zoom/old;
   requestDraw(true,true);
+}
+
+function turn(yaw,tilt=0){
+  const pivot=camera.spatial&&perspective?.surfaceAt(width/2,height/2);
+  camera.yaw+=yaw;
+  if(tilt)camera.tilt=camera.spatial?clamp(camera.tilt+tilt,25,75):clamp(camera.tilt+tilt,12,69);
+  if(pivot){
+    orientation();
+    const [xx,yy]=project(pivot);
+    camera.tx+=width/2-xx;camera.ty+=height/2-yy;
+  }
 }
 
 function pointer(event) {
@@ -494,7 +593,8 @@ ink.addEventListener('pointerdown',event=>{
   if (!scene) return;
   ink.setPointerCapture(event.pointerId);
   const start=pointer(event);touches.set(event.pointerId,start);
-  gesture={start,last:start,moved:touches.size>1,rotate:camera.rotate&&!camera.flat&&!event.shiftKey&&event.button===0};
+  const rotate=camera.spatial&&event.button===2||camera.rotate&&!camera.flat&&!event.shiftKey&&event.button===0;
+  gesture={start,last:start,moved:touches.size>1,rotate};
 });
 function moveTouch(event){
   if (!scene || !touches.has(event.pointerId) || !gesture) return;
@@ -510,11 +610,11 @@ function moveTouch(event){
     gesture.last=point;gesture.moved=true;
     if (!dx&&!dy) return;
     if (gesture.rotate) {
-      camera.yaw+=dx*.36;camera.tilt=clamp(camera.tilt+dy*.22,12,69);
+      turn(dx*.36,dy*.22);
       requestDraw(true,true);
     } else {
       camera.tx+=dx;camera.ty+=dy;
-      const refresh=!ground.covers(camera);
+      const refresh=camera.spatial||!ground.covers(camera);
       requestDraw(refresh,refresh||moveQuality);
     }
   }
@@ -534,11 +634,11 @@ for (const kind of ['pointerup','pointercancel','lostpointercapture']) ink.addEv
 ink.addEventListener('wheel',event=>{event.preventDefault();magnify(Math.exp(-clamp(event.deltaY,-180,180)*.002),...pointer(event));},{passive:false});
 ink.addEventListener('contextmenu',event=>event.preventDefault());
 ink.addEventListener('keydown',event=>{
-  const actions={ArrowLeft:()=>camera.tx-=32,ArrowRight:()=>camera.tx+=32,ArrowUp:()=>camera.ty-=32,ArrowDown:()=>camera.ty+=32,q:()=>camera.yaw-=15,e:()=>camera.yaw+=15,'+':()=>magnify(1.3),'=':()=>magnify(1.3),'-':()=>magnify(.77),'0':reset,Escape:()=>select(null)};
+  const actions={ArrowLeft:()=>camera.tx-=32,ArrowRight:()=>camera.tx+=32,ArrowUp:()=>camera.ty-=32,ArrowDown:()=>camera.ty+=32,q:()=>turn(-15),e:()=>turn(15),'+':()=>magnify(1.3),'=':()=>magnify(1.3),'-':()=>magnify(.77),'0':reset,Escape:()=>select(null)};
+  if(camera.spatial){actions.PageUp=()=>turn(0,-6);actions.PageDown=()=>turn(0,6);}
   if (Object.hasOwn(actions,event.key)) {event.preventDefault();actions[event.key]();requestDraw();}
 });
-byId('globe').onclick=()=>mode(false);
-byId('flat').onclick=()=>mode(true);
+for(const view of ['globe','three','flat'])byId(view).onclick=()=>switchView(view);
 byId('reset').onclick=()=>{clearFilters();if (scene) catalog();reset();};
 byId('drag').onclick=()=>{cancelGesture();camera.rotate=!camera.rotate;pressed('drag',camera.rotate);};
 byId('north').onclick=()=>{cancelGesture();camera.yaw=0;fit(selected);};
