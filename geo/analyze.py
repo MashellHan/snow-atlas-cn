@@ -11,7 +11,7 @@ from scipy.ndimage import map_coordinates
 from shapely import contains_xy, prepare
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 
-from crop import dates as original_dates
+from crop import dates as original_dates, wanlong_extra
 from regions import regions
 
 evidence = Path('evidence')
@@ -26,8 +26,8 @@ records = []
 
 
 class Snow:
-    def __init__(self, slug):
-        self.dates = imagery.get(slug, original_dates)
+    def __init__(self, slug, dates=None):
+        self.dates = imagery.get(slug, original_dates) if dates is None else dates
         self.rasters = []
         prefix = slug + '-' if slug in imagery else ''
         for scene in self.dates:
@@ -59,7 +59,7 @@ class Snow:
 def cross_sections(route, line, others, snow):
     chain = np.arange(50, line.length - 49, 40)
     if len(chain) < 3:
-        return [], len(chain)
+        return [], len(chain), 0
     positions = np.array([line.interpolate(at).coords[0] for at in chain])
     forward = np.array([line.interpolate(at+20).coords[0] for at in chain])
     back = np.array([line.interpolate(at-20).coords[0] for at in chain])
@@ -95,9 +95,9 @@ def cross_sections(route, line, others, snow):
             continue
         good.append([int(at), int(left+right), *sides.sum(axis=1).tolist()])
     if len(good) < max(3, .25*len(chain)) or good[-1][0]-good[0][0] < .35*line.length:
-        return [], len(chain)
+        return [], len(chain), len(good)
     samples.extend([[route['id'], *item, *snow.dates] for item in good])
-    return good, len(chain)
+    return good, len(chain), len(good)
 
 
 def profile(route):
@@ -165,6 +165,8 @@ def scenery(scene, routes, snow):
 
 assert {scene['slug'] for scene in scenes} == set(regions['崇礼']) | set(imagery)
 original_snow = Snow('wanlong')
+with (output / 'widths.csv').open(encoding='utf-8-sig') as stream:
+    wanlong_refs = {int(way) for row in csv.reader(stream) if row[0] == 'wanlong' for way in row[6].split()}
 levels = dict(easy='初级', novice='入门', intermediate='中级', advanced='高级', expert='专家', unknown='未分级', lift='索道')
 for scene in scenes:
     slug, routes = scene['slug'], scene['routes']
@@ -172,6 +174,12 @@ for scene in scenes:
     extra = scenery(scene, routes, snow)
     if scene.get('region'):
         extra['images'] = snow.dates
+    if slug == 'wanlong':
+        alternate = Snow(slug, [original_dates[0], wanlong_extra, original_dates[2]])
+        assert alternate.crs == snow.crs
+        extra['images'] = sorted(set(snow.dates + alternate.dates), key=lambda key: key[10:18])
+        extra['widthDates'] = {}
+        extra['widthChecks'] = {}
     nearby = [other for other in scenes if np.linalg.norm(np.subtract(other['center'], scene['center'])) < .20]
     all_runs = {item['id']: LineString(np.column_stack(snow.project(*local(other, np.asarray(item['points'])[:, :2]).T)))
                 for other in nearby for item in other['routes'][:other['count']]} if snow.dates else {}
@@ -179,21 +187,31 @@ for scene in scenes:
     for route in routes[:scene['count']]:
         oid = route['id']
         good, candidates = [], None
+        used = snow.dates
         if snow.dates:
             rest = MultiLineString([line for key, line in all_runs.items() if key != oid and line.distance(all_runs[oid]) < 180])
-            good, candidates = cross_sections(route, all_runs[oid], rest, snow)
+            good, candidates, primary_count = cross_sections(route, all_runs[oid], rest, snow)
+            if slug == 'wanlong':
+                if not good and oid not in wanlong_refs and candidates >= 3:
+                    good, candidates, alternate_count = cross_sections(route, all_runs[oid], rest, alternate)
+                    if good:
+                        used = alternate.dates
+                    else:
+                        extra['widthChecks'][oid] = [primary_count, alternate_count]
+                if good:
+                    extra['widthDates'][oid] = [key[10:18] for key in used]
         slope_length, peak = profile(route)
         average = round(float(np.mean([item[1] for item in good]))/10)*10 if good else None
         metrics[oid] = [slope_length, average, peak, len(good), candidates]
         results.append([scene['short'], route['index'], route['name'], levels[route['level']], slope_length, average, route['angle'], peak,
                         route['length'], route['delta'], route['points'][0][2], route['points'][-1][2], len(good), candidates,
-                        f'https://www.openstreetmap.org/way/{oid}', '2026-12-23', ' / '.join(key[10:18] for key in snow.dates),
+                        f'https://www.openstreetmap.org/way/{oid}', '2026-12-23', ' / '.join(key[10:18] for key in used),
                         scene.get('region','崇礼'), scene['location'], slug])
     extra.update(slug=slug, metrics=metrics)
     (output / f'{slug}.json').write_text(json.dumps(extra, separators=(',', ':')))
     counts = [scene['short'], len(metrics), sum(bool(item[1]) for item in metrics.values()), sum(item[2] is not None for item in metrics.values()),
               extra['cells'], *[len(extra[key]) for key in ['pylons','buildings','water','roads']], scene.get('region','崇礼'),
-              scene['lifts'], len(metrics), len(metrics), len(snow.dates)]
+              scene['lifts'], len(metrics), len(metrics), len(extra.get('images', snow.dates))]
     records.append(counts)
     print(*counts, flush=True)
 
