@@ -29,6 +29,10 @@ def winter_slope(slug, layer, ridge, light, sharp, field):
     cover = (.41 if basin else .47 if valley else .73 if forest else .62) + .55*hollow - .28*wind
     cover += np.clip(ridge/120, 0, 1)*(.12 if valley or basin else .35) - np.minimum(sharp*.16, .35)
     snow = np.clip((cover-.13)*1.8, 0, 1)
+    if slug == 'huaibei-10':
+        frost = np.clip(.19 + hollow*.64 - wind*.18 - sharp*.08, 0, .84)
+        canopy = [31, 48, 58] + light[:, :, None]*[52, 55, 57]
+        return canopy + (ice-canopy)*frost[:, :, None]
     rock = [61, 65, 77] + light[:, :, None]*[89, 79, 70]
     bare = rock + (ice-rock)*snow[:, :, None]
     timber = np.clip((.93 if forest else .59 if valley else .68) - wind*.6 - hollow*.51, 0, 1)
@@ -40,7 +44,7 @@ def winter_slope(slug, layer, ridge, light, sharp, field):
 
 
 def tree_line(image, edge, layer, slug, haze, fog):
-    forest = slug in ('wanlong', 'alpine')
+    forest = slug in ('wanlong', 'alpine', 'huaibei-10')
     randomizer = np.random.default_rng(1726+layer)
     width = image.shape[1]
     count = (21000 if forest else 3700 if slug == 'xueruyi' else 9200)*layer
@@ -108,8 +112,8 @@ def panorama(slug):
         if valley:
             bearing = cols/pixels - math.pi
             if ravine:
-                shoulder = np.sin(bearing-.15)**2
-                ridge += (112 + 21*layer)*shoulder + 19*np.sin(11*bearing+layer) - 23
+                shoulder = np.sin(bearing-2.08)**2
+                ridge += (93 + 18*layer)*shoulder + 19*np.sin(11*bearing+layer) - 38
             else:
                 ridge += (1-np.cos(2*(bearing+1.32)))*42 + 23*np.sin(9*bearing) - 12
         if haituo:

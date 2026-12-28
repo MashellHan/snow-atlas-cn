@@ -4,7 +4,7 @@ import {runInNewContext, Script} from 'node:vm';
 
 const read = name => readFileSync(new URL(`../qa/lines/${name}index.html`, import.meta.url), 'utf8');
 const index = read('');
-const distances = {wanlong:4160, xueruyi:3586, jikepulin:858, huaibei:846, 'huaibei-10':625, alpine:7678};
+const distances = {wanlong:4160, xueruyi:3586, jikepulin:858, huaibei:846, 'huaibei-10':944, alpine:7678};
 const backdrops = new Set();
 const tracks = new Set();
 function checkTerrain({snowfield,hillside,route,across,gridStep,tileSize,groveDensity},slug,length){
@@ -40,7 +40,7 @@ function checkTerrain({snowfield,hillside,route,across,gridStep,tileSize,groveDe
     for(const side of [-1,1])assert.equal(groveDensity(route(distance),side,40),0);
   }
   if(slug==='xueruyi')assert.equal(groveDensity(route(40),1,24),0);
-  if(slug==='huaibei-10')for(const [distance,side] of [[175,-1],[210,1],[410,1],[495,-1]]){
+  if(slug==='huaibei-10')for(const [distance,side] of [[340,-1],[390,1],[575,1],[655,-1],[810,1],[880,-1]]){
     assert.equal(groveDensity(route(distance),side,10),0);
   }
 }
@@ -87,7 +87,7 @@ for (const [slug, length] of Object.entries(distances)) {
   const scene=runInNewContext(runtime,{
     $:()=>({max:length}),matchMedia:()=>({matches:false}),Math
   });
-  const {state,rows,route,advance,keys,camera,structures,Batch,naturalSpeed,junctions}=scene;
+  const {state,rows,route,advance,keys,camera,structures,snowfield,Batch,naturalSpeed,junctions}=scene;
   checkTerrain(scene,slug,length);
   assert.equal(rows.length, length+519);
   if(slug==='alpine'){
@@ -100,10 +100,20 @@ for (const [slug, length] of Object.entries(distances)) {
   }
   if(slug==='huaibei-10'){
     assert(page.includes('BV1mM6EBcEiE')&&page.includes('非图列整道 946 米'));
-    assert.deepEqual(Array.from(junctions,entry=>entry[0]),[160,412,625]);
-    assert(Math.abs(route(0).Y-route(length).Y-131)<1);
-    assert(route(200).yaw>route(95).yaw+.2&&route(610).yaw<route(475).yaw-.4);
-    assert(route(195).grade>route(418).grade+.17&&route(615).span>route(490).span);
+    assert(page.includes('连接道 163 米、10 号图段 625 米、共用滑出段 156 米'));
+    assert.deepEqual(Array.from(junctions,entry=>entry[0]),[163,323,575,788,862,944]);
+    assert(Math.abs(route(0).Y-route(length).Y-151)<1);
+    assert(route(202).yaw-route(100).yaw>2&&route(90).span<route(220).span);
+    assert(route(363).yaw>route(258).yaw+.2&&route(773).yaw<route(638).yaw-.4);
+    assert(route(358).grade>route(581).grade+.17&&route(920).span>route(653).span);
+    assert(naturalSpeed(route(138))<naturalSpeed(route(209))&&naturalSpeed(route(933))<5);
+    const {mesh,indices}=snowfield(),positions=mesh.data;
+    for(let index=0;index<indices.length;index+=3){
+      const first=indices[index]*9,second=indices[index+1]*9,third=indices[index+2]*9;
+      const dx=positions[second]-positions[first],dz=positions[second+2]-positions[first+2];
+      const area=dx*(positions[third+2]-positions[first+2])-dz*(positions[third]-positions[first]);
+      assert(area>0,`reversed snowfield triangle near ${positions[first+4]} m`);
+    }
   }
   tracks.add(JSON.stringify(rows.filter(row=>row.s%100===0).map(row=>[row.yaw,row.grade,row.left,row.right])));
   const props=new Batch(100),nets=new Batch(100);

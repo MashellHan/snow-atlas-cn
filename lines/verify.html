@@ -124,6 +124,25 @@ async function roundTrip(slug,width,height){
   check(!page.querySelector('.notes').open&&start.contains(page.elementFromPoint(box.x+box.width/2,box.y+box.height/2)),'图集直达起滑被遮挡 '+slug);
   page.getElementById('sound').click();start.click();
   check(page.body.classList.contains('riding'),'图集直达未起滑 '+slug);
+  if(slug==='huaibei-10'){
+    const rider=page.defaultView,seek=page.getElementById('seek'),passage=[];
+    const checks=[[40,'上站连接道'],[139,'前方 · 连接道右转'],[174,'9 / 10 共用段'],[303,'前方 · 与 9'],[345,'10 号道'],
+      [543,'前方 · 索道下方'],[745,'前方 · 与 6 号道汇合'],[788,'共用滑出段'],[815,'共用滑出段'],
+      [840,'前方 · 9 / 11'],[890,'共用滑出段'],[911,'前方 · 下站区'],[944,'抵达终点']];
+    for(const [metre,label] of checks){
+      for(let step=0;step<3000&&Number(seek.value)<metre;step++){
+        rider.advance(.025);
+        if(step%8===0)rider.gauges();
+      }
+      rider.draw();
+      if(metre===944)page.getElementById('pause').click();
+      const caption=page.querySelector(metre===944?'h1':'#mark');
+      check(!caption.hidden&&caption.textContent.includes(label)&&Math.abs(Number(seek.value)-metre)<4,'连续滑行 '+metre+' '+caption.textContent);
+      passage.push([Number(seek.value),caption.textContent,page.getElementById('elapsed').textContent]);
+    }
+    report.descent??=[];report.descent.push({width,passage});
+    start.click();check(Number(seek.value)===0&&page.body.classList.contains('riding'),'站区重滑');
+  }
   page.getElementById('pause').click();
   const method=await navigate(home,persisted);
   const returned=await arriveMap();
@@ -170,7 +189,8 @@ async function run(){
         frame.width=390;frame.height=844;win.resize();
       }
       const stages=slug==='alpine'?[['start',0],['turn',111],['middle',mid],['woods',7100],['end',total]]:[['start',0],['middle',mid],['end',total]];
-      if(slug==='huaibei-10')stages.splice(1,1,['split',135],['middle',mid],['cable',365],['cliff',495]);
+      if(slug==='huaibei-10')stages.splice(1,1,['turn',135],['entry',163],['split',298],['wall',370],['middle',476],
+        ['cable',528],['cliff',658],['runout',744],['merge',788],['station',862],['apron',910]);
       for(const [stage,distance] of stages){
         inputs(by('seek'),distance);
         for(const light of ['day','night']){
@@ -180,7 +200,7 @@ async function run(){
         }
       }
       check(by('percent').textContent==='100.0%'&&doc.querySelector('h1').textContent==='抵达终点','抵达');
-      if(slug==='huaibei-10')check(by('intro').textContent.includes('10 号道模拟段 625 米'),'10 号道终点口径');
+      if(slug==='huaibei-10')check(by('intro').textContent.includes('下站区 · 连续模拟 944 米'),'10 号道终点口径');
       by('start').click();check(Number(by('seek').value)===0,'重滑');by('pause').click();
       doc.querySelector('summary').click();check(doc.querySelector('.notes').open,'换场');
       const siblings=doc.querySelectorAll('.notes a[href^="../"]:not(#atlasLink)');

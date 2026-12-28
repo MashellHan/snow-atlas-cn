@@ -17,8 +17,10 @@ STORIES = {
                 '依据 A1 线位，参考 00:09 的开阔入口、03:04 的山沟残雪与红网、05:58 的站房。图列水平长 3,518 米，与模型坡长口径不同。'),
     'huaibei': ('沿灌木坡转入谷地，到 8 号道交点。', '我不好吃a', 'BV1yRfsBZEvF',
                 '按怀北 6 号道图线重建，止于与 8 号道的共点。两侧红网、左侧高灯和林缘参考场区视频 00:06、00:24，视频未定位到 6 号道。'),
-    'huaibei-10': ('右折入岩谷，穿过索道，再向左滑出。', '金矿翻斗车', 'BV1mM6EBcEiE',
-                   '10 号道模拟段，非图列整道 946 米。夜滑原作 00:11 右侧岩坡、00:40 索缆、00:49 左侧岩壁、01:04 右侧红网。日景为推演，止于图上 6 号交点。'),
+    'huaibei-10': ('从连接道右转入谷，穿过索道，滑到下站区。', '金矿翻斗车', 'BV1mM6EBcEiE',
+                   '连接道 163 米、10 号图段 625 米、共用滑出段 156 米，合计模拟 944 米，非图列整道 946 米。'
+                   '夜滑原作 00:11 右岩坡、00:40 索缆、00:49 左岩壁、01:16 站区。日景为推演。'
+                   '<a href="https://www.bilibili.com/video/BV1nZkbBsEea/">连接道与汇流实拍 · 00:05 / 01:54 / 02:08</a>'),
     'jikepulin': ('从雪脊划过长弧，落入静泉谷。', 'Tim老师爱滑雪', '7722334396187120890',
                   '沿望泉道图线模拟至静泉谷交点，不是山脚。00:08 的高山雪沟与压雪棱用于材质参考，未定位到具体路段。'),
     'alpine': ('穿过山顶风栅，沿发卡弯滑到回村下段交点。', '佚之狐_ty', '7616052477004602856',
@@ -66,15 +68,18 @@ def build():
         junctions = [[distance, '图上交点 · ' + ' / '.join(names[:2])] for distance, names in info['joins'].items()
                      if 35 <= distance < length-35]
         if slug == 'huaibei-10':
-            split = max(distance for distance, names in info['joins'].items() if '9' in names)
-            if '连接道〔1〕' not in info['joins'].get(0, []) or split != 160 or '6' not in info['joins'].get(length, []):
-                raise ValueError('怀北 10 号的分流或终点发生变化，请复核场景')
-            junctions = [[split, '与 9 号道分开 · 右弯'], [412, '索道下方'], [length, '模拟终点 · 6 号道交点']]
+            joins = info['joins']
+            if ([position for position, names in joins.items() if '9' in names][-2:] != [323, 862]
+                    or '9' not in joins.get(163, []) or '6' not in joins.get(788, []) or '8' not in joins.get(length, [])):
+                raise ValueError('怀北 10 号的共线关系变化，请复核场景')
+            junctions = [[163, '连接道右转 · 进入 9 / 10 共用段'], [323, '与 9 号道分开 · 靠右'],
+                         [575, '索道下方'], [788, '与 6 号道汇合 · 共用滑出段'],
+                         [862, '9 / 11 号道汇入'], [length, '下站区 · 减速收板']]
         entry = render(template, dict(slug=slug, area=info['data']['slug'], name=name, resort=resort, latin=latin, length=length,
                        km=f'{length/1000:.2f}', formatted=f'{length:,}', intro=intro, story=story, links=links,
                        credit=info['notice'], film=source, author=author,
                        valley=round(length*.89), grooves='.081' if slug=='jikepulin' else '.033',
-                       finish=name+('模拟段' if slug in ('alpine', 'huaibei-10') else '全程'),
+                       finish='下站区 · 连续模拟' if slug=='huaibei-10' else name+('模拟段' if slug=='alpine' else '全程'),
                        wear='.63' if slug=='jikepulin' else '1.14' if slug=='xueruyi' else '1.',
                        track=json.dumps(info['track'], separators=(',',':')), junctions=json.dumps(junctions,ensure_ascii=False),
                        range=inline(encode(sky,82)), grove=texture if slug!='jikepulin' else inline(encode(Image.new('RGBA',(4,4)),80))))

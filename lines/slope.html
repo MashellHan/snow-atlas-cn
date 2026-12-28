@@ -264,12 +264,14 @@ function height(q,x){
   const spur=.073*sin(q.s*.027+side*1.32)+.046*cos(q.s*.017+x*.105);
   if(ravine){
     const band=(start,end,fade)=>smooth((q.s-start)/fade)*smooth((end-q.s)/fade);
-    const wall=side>0?band(119,348,53)+.59*band(465,626,42):band(391,557,37);
+    const wall=side>0?band(252,511,53)+.55*band(628,779,42):.7*band(0,158,32)+band(559,723,37);
     const ledge=wall*(9.6+1.3*sin(q.s*.139)+.63*sin(q.s*.57)+.44*cos(q.s*.91+x));
-    const fork=side<0?band(132,314,29):0;
-    const bankRise=(.12+spur-.18*side*q.drop)*beyond;
+    const fork=side<0?band(286,494,43)*(1-smooth((beyond-21)/19)):0;
+    const bankRise=(.24+spur-.12*side*q.drop)*beyond;
     const cut=ledge*(1-exp(-max(0,beyond-1.4)*.24));
-    return bed+smooth((total-q.s)/48)*(bank+wild+cut+mix(bankRise,-.12*beyond,fork));
+    const verge=side>0?1-band(758,877,28):1-band(823,912,32);
+    const terrace=smooth((q.s-752)/84)*smooth((beyond-16)/24);
+    return bed+verge*smooth((879-q.s)/54)*(bank+wild+cut+mix(bankRise,-.12*beyond,fork))+terrace*(5+wild+2*spur);
   }
   const hill=(.08-.39*side*q.drop+spur)*max(0,beyond-1.2);
   const platform=haituo&&x>0?smooth((q.s-37)/14):1;
@@ -278,7 +280,8 @@ function height(q,x){
 const point=(q,x,h=0)=>[q.X+q.fz*x,height(q,x)+h,q.Z-q.fx*x];
 function camera(){
   const {s,x,v,t,edge,lean}=state,q=route(s),motion=reduced?0:clamp(v/10);
-  const yaw=q.yaw+atan(edge)*.49+(route(s+(haituo?10:14)).yaw-q.yaw)*.68;
+  const glance=ravine&&state.auto&&!reduced?.24*smooth((s-914)/30):0;
+  const yaw=q.yaw+atan(edge)*.49+(route(s+(haituo?10:14)).yaw-q.yaw)*.68-glance;
   const bob=motion*(.008*sin(s*1.38)+.003*sin(s*4.7)+.015*cos(t*2.7));
   const aspect=viewWidth/viewHeight,focal=clamp(.51+.115*aspect,.57,.726)-motion*.018;
   const pitch=-q.grade-atan(.098/focal)+bob*.11;
@@ -317,7 +320,7 @@ function nightPanorama(){
       for(let windowIndex=0;windowIndex<11;windowIndex++){
         const offset=(rand()-.5)*.103,row=base+.29*offset+.037*rand();
         g.fillStyle=rand()<.72?'#ffce89':'#d7eeff';g.globalAlpha=.28+.69*rand();
-        g.fillRect(w*.5+scale*(bearing+offset),scale*row,.6+1.8*rand(),.6+rand());
+        g.fillRect(w*.5+scale*(2.08+bearing+offset),scale*row,.6+1.8*rand(),.6+rand());
       }
     }
     g.globalAlpha=1;
@@ -353,7 +356,7 @@ function paintEquipment(){
   g.strokeStyle='#fff9e9';g.lineWidth=22;g.lineCap='round';
   g.beginPath();g.moveTo(118,60);g.bezierCurveTo(212,159,8,168,73,251);g.lineTo(132,316);g.stroke();
   text('@@name@@',258,147,178,'#fffdf5');
-  text('@@latin@@',266,298,60,'#cce2ec');text('@@km@@ km',724,298,58,'#fffdf5');
+  text('@@latin@@',266,298,60,'#cce2ec');text(ravine?'共用段':'@@km@@ km',724,298,58,'#fffdf5');
   rect(256,384,768,176,'#ffc432');text('弯道慢行',380,478,123,'#212735');
   rect(256,560,768,176,'#007e73');text('@@name@@   ↑',374,654,116,'#f6ffff');
   rect(256,736,768,156,'#22517d');text(dryValley?'并道慢行':'滑雪大厅',394,817,106,'#f6ffff');
@@ -496,6 +499,12 @@ class Batch{
     }
   }
 }
+function ravineReach(distance,side){
+  if(side<=0)return 1;
+  const entry=smooth((distance-64)/59)*smooth((247-distance)/62);
+  const exit=smooth((distance-801)/39)*smooth((925-distance)/40);
+  return 1-.82*entry-.21*exit;
+}
 function snowfield(){
   const outside=[.44,.94,1.55,2.4,3.6,4.5];
   const columns=outside.length*2+25,count=rows.length*columns;
@@ -505,7 +514,8 @@ function snowfield(){
     const q=rows[i];
     for(let j=0;j<columns;j++){
       const k=j-(columns-1)/2;
-      const x=abs(k)<=12?k*q.span/12:Math.sign(k)*(q.span+outside[abs(k)-13]);
+      const reach=ravine?ravineReach(q.s,Math.sign(k)):1;
+      const x=abs(k)<=12?k*q.span/12:Math.sign(k)*(q.span+outside[abs(k)-13]*reach);
       const lateral=(height(q,x+.24)-height(q,x-.24))/.48;
       const hPrev=i?height(rows[i-1],x):height(q,x)+sin(q.grade);
       const hNext=i+1<rows.length?height(rows[i+1],x):height(q,x)-sin(q.grade);
@@ -550,7 +560,7 @@ function terrainSample(east,north,nearby){
   const local=height(row,offset)-(dx*row.fx+dz*row.fz)*Math.tan(row.grade);
   const base=local-.84*(1-smooth((edge-.6)/2.7));
   let influence=1-smooth((edge-4)/(haituo?17:24));
-  if(haituo&&edge>3&&influence){
+  if((haituo||ravine)&&edge>3&&influence){
     let opposite=Infinity;
     for(const other of nearby){
       if(abs(other.s-row.s)>48)opposite=min(opposite,(east-other.X)**2+(north-other.Z)**2);
@@ -572,8 +582,13 @@ function groveDensity(row,side,edge){
     return .012+.08*margin;
   }
   if(ravine){
-    if(side<0&&row.s>133&&row.s<301||edge<14&&abs(row.s-412)<24)return 0;
-    if(edge<24&&(side>0&&row.s<346||side<0&&row.s>390&&row.s<565))return 0;
+    const distance=row.s;
+    if(side<0&&distance>295&&distance<464&&edge<38)return 0;
+    if(edge<14&&abs(distance-575)<24)return 0;
+    if(distance>(side>0?748:846)&&edge<(distance<902?38:24))return 0;
+    const cliff=side<0?distance<137||distance>583&&distance<710:distance>270&&distance<507;
+    if(cliff&&edge<24)return 0;
+    return .052+.092*margin;
   }
   if(dryValley)return .035+.078*margin;
   if(row.s<49&&edge<28)return 0;
@@ -649,7 +664,7 @@ function signBoard(mesh,p,angle,w,h,uv){
   mesh.face(a,b,plus(b,UP,h),plus(a,UP,h),0xffffff,1,uv[0]/1024,uv[1]/1024,uv[2]/1024,uv[3]/1024);
   mesh.block(plus(p,forwardOf(angle),.07),angle,w+.05,h+.02,.09,0x506877);
 }
-const entranceAt=haituo?25:20;
+const entranceAt=ravine?180:haituo?25:20;
 function sign(mesh,q,side,entrance,warn){
   const p=point(q,side*(q.span+.42),-.33),a=q.yaw+side*.27;
   if(entrance){
@@ -668,7 +683,7 @@ function sign(mesh,q,side,entrance,warn){
 }
 const lampSpacing=30;
 function fixture(q){
-  const side=ravine?(q.s<280||q.s>595?-1:1):dryValley?-1:(q.drop<0?-1:1)*((q.s-15)%90===0?-1:1);
+  const side=ravine?(q.s<150||q.s>=443&&q.s<780||q.s>=862&&q.s%60===15?1:-1):dryValley?-1:(q.drop<0?-1:1)*((q.s-15)%90===0?-1:1);
   const p=point(q,side*(q.span+.57),-.22),R=rightOf(q.yaw),elbow=plus(p,UP,5.1);
   const head=plus(plus(elbow,R,-2.65*side),UP,2.15);
   const bulb=plus(plus(head,UP,.17),forwardOf(q.yaw),-.19);
@@ -787,7 +802,7 @@ function summit(mesh){
 }
 
 function ravineCables(mesh){
-  const crossAt=route(412),angle=crossAt.yaw-.51;
+  const crossAt=route(575),angle=crossAt.yaw-.51;
   const along=forwardOf(angle),across=rightOf(angle),center=point(crossAt,0,15);
   for(const offset of [-2.4,2.4]){
     let previous;
@@ -803,6 +818,37 @@ function ravineCables(mesh){
       mesh.block(plus(cabin,UP,.78),angle,1.86,1.01,1.65,0x294356);
       mesh.block(plus(cabin,UP,1.79),angle,1.93,.15,1.75,0xc4cad0);
     }
+  }
+}
+function ravineStation(mesh){
+  const angle=route(total).yaw;
+  const local=(across,along,rise)=>point(route(total+along),across,rise);
+  const block=(across,along,rise,width,length,height,color,kind=0)=>
+    mesh.block(local(across,along,rise),angle,width,height,length,color,kind);
+  for(let offset=-38;offset<=42;offset+=8){
+    block(28,offset,-1.6,.76,.76,6,0x607383);
+    block(25,offset,-1.6,.23,.23,3.5,0xc33242);
+    block(25,offset,3.84,.34,5.6,.14,0xf8ffff,5);
+  }
+  block(31,2,3.15,12,88,.95,0xae2031);
+  block(31,2,4.1,11.8,87.8,2.7,0x324658,4);
+  for(let layer=0;layer<6;layer++){
+    const inset=layer*layer*.11;
+    block(31,2,6.8+layer*.37,12.2-inset,88-inset,.4,layer===5?0xf1f6fa:0xb8c9d6);
+  }
+  for(const offset of [15,29])block(-22,offset,-1.4,2,2,7,0x55616b);
+  block(-22,22,4.7,12,24,2.4,0x147996);
+  block(-22,22,7,12.5,24.3,.36,0xdeeaf0);
+  const foot=local(-24,-9,-1),top=plus(foot,UP,10);
+  mesh.rod(foot,top,.51,0xd89024,.35);
+  mesh.block(top,angle,8,.56,.64,0xdaa13c);
+  const upper=local(-60,-99,-1),beam=plus(upper,UP,18);
+  mesh.rod(upper,beam,.56,0x59636a,.37);
+  mesh.block(beam,angle,8,.56,.64,0x59636a);
+  for(const side of [-1,1]){
+    const pulley=plus(top,rightOf(angle),3.5*side);
+    mesh.rod(pulley,local(-22+side*3.5,13,5),.056,0x26323f);
+    mesh.rod(pulley,plus(beam,rightOf(angle),3.5*side),.056,0x26323f);
   }
 }
 function landmarks(mesh,lo,hi){
@@ -825,13 +871,14 @@ function landmarks(mesh,lo,hi){
       if(hi>metre-60&&lo<metre+60)hotel(mesh,metre,offset,width,depth,floors,metre>total);
     }
   }else if(ravine){
-    if(lo<490&&hi>336)ravineCables(mesh);
-    for(const [metre,side] of [[160,-1],[600,1]]){
+    if(lo<653&&hi>499)ravineCables(mesh);
+    if(hi>total-120)ravineStation(mesh);
+    for(const [metre,side] of [[323,-1],[754,1]]){
       if(metre<lo||metre>hi)continue;
       const bend=route(metre),post=point(bend,side*(bend.span+.67),-.2);
       mesh.block(post,bend.yaw,.84,1.7,.83,0xd53341);
       mesh.rod(post,plus(post,UP,3.2),.071,0xb1b8ba);
-      signBoard(mesh,plus(post,UP,2.58),bend.yaw,3.4,.72,metre===160?[258,561,1022,735]:[258,894,1022,1022]);
+      signBoard(mesh,plus(post,UP,2.58),bend.yaw,3.4,.72,metre===323?[258,561,1022,735]:[258,738,1022,890]);
     }
   }else if(dryValley){
     for(const [metre,side] of [[675,1],[749,-1],[838,1]]){
@@ -859,7 +906,7 @@ function landmarks(mesh,lo,hi){
   }
 }
 function fenced(distance){
-  if(ravine)return distance<total-25;
+  if(ravine)return distance<765||distance>=890&&distance<total+20;
   return distance<total-65&&(!alpine||distance>110&&distance<270||distance>550&&distance<730);
 }
 function structures(mesh,net,lights,lo,hi){
@@ -870,7 +917,7 @@ function structures(mesh,net,lights,lo,hi){
       if(haituo?s>60&&abs(route(s+14).yaw-q.yaw)>.32:dryValley?ravine||s<680:basin?s<310||s>1350&&s<1880:forestRun&&(s<60||s>=2330&&s<2460||s>=3710&&s<3995))barrier(mesh,net,s,-side);
     }
     if(state.night?(s-15)%lampSpacing===0:!alpine&&!haituo&&s%90===45&&s<total-120)lamp(mesh,q,lights);
-    if(s===entranceAt||s>100&&s%295===0&&s<total-115)sign(mesh,q,s===entranceAt?-1:side,s===entranceAt,s%590===0);
+    if(s===entranceAt||!ravine&&s>100&&s%295===0&&s<total-115)sign(mesh,q,s===entranceAt?-1:side,s===entranceAt,s%590===0);
     if(s%(alpine?15:30)===0&&s>0&&s<total-34){
       const p=point(q,-side*(q.span+.05));
       mesh.rod(p,plus(p,UP,1.43),.027,0xe84936,.026,4);
@@ -931,6 +978,7 @@ function otherSkiers(mesh){
     mesh.rod(local(0,1.55,.17),local(0,1.66,.17),.146,helmet,.032,10);
     mesh.rod(local(0,1.5,.16),local(0,1.54,.165),.146,0x172230,.148,10);
   }
+  if(ravine)for(const [offset,side] of [[9,1],[13,-1],[17,-1],[21,1]])skier(total+offset,side,800+offset);
   const shift=state.t*6.15;
   for(let i=floor((state.s-shift)/107)-1;i<=(state.s+198-shift)/107;i++){
     const s=i*107+37+shift+hash(i+156)*12;
@@ -1166,10 +1214,7 @@ void main(){
   float crag=texture(grainMap,vec2(wp.x+wp.z*.39,wp.y-wp.z*.23)*vec2(.035,.083)).r-.5;
   float stone=smoothstep(${dryValley?'.06,.27':basin?'.08,.34':alpine?'.38,.77':'.19,.50'},1.-n.y+drift*.39+grain*.23+crag*.57)*smoothstep(2.,5.,data.z);
   ${ravine?`
-  if(data.x<0.){
-    float branch=abs(data.z-7.-.43*(data.y-160.));
-    stone*=1.-(1.-smoothstep(8.,12.,branch))*smoothstep(141.,165.,data.y)*(1.-smoothstep(242.,287.,data.y));
-  }`:''}
+  if(data.x<0.&&data.y>285.&&data.y<475.)stone=0.;`:''}
   vec3 rock=mix(vec3(.19,.23,.29),vec3(.44,.46,.49),lit)+.32*crag;
   vec3 snow=mix(vec3(.48,.61,.78),vec3(.93,.95,.98),lit*ride.w);
   vec3 color=mix(snow,rock,stone)+.18*drift+.12*grain;
@@ -1566,6 +1611,7 @@ function toggleAuto(auto){
 }
 function naturalSpeed(q){
   const speed=11.4*sqrt(sin(q.grade)/sin(8*DEG))-1.36*abs(state.lean);
+  if(ravine)return min(speed,15-9*smooth(abs(route(q.s+28).yaw-q.yaw)/.93),4.3+10.7*smooth((total-q.s)/99));
   if(!haituo)return speed;
   const bend=abs(route(q.s+30).yaw-q.yaw);
   return min(speed,12-6.4*smooth(bend/1.08));
@@ -1598,9 +1644,12 @@ function makeScale(){
 }
 function gauges(){
   const {s,v}=state,current=floor(s),kmh=clamp(v*3.6,0,80),display=Math.round(kmh);
-  const marker=$('#mark'),node=junctions.find(([distance])=>distance-current>=-8&&distance-current<65);
-  marker.hidden=!running||!node;
-  if(!marker.hidden&&marker.textContent!==node[1])marker.textContent=node[1];
+  const ahead=ravine&&current>788?38:65;
+  const marker=$('#mark'),node=junctions.find(([distance])=>distance-current>=-8&&distance-current<ahead);
+  const section=ravine?(current<163?'上站连接道':current<323?'9 / 10 共用段':current<788?'10 号道':'共用滑出段'):'';
+  const labelAhead=node?(ravine&&node[0]>current+8?'前方 · ':'')+node[1]:section;
+  marker.hidden=!running||!labelAhead;
+  if(!marker.hidden&&marker.textContent!==labelAhead)marker.textContent=labelAhead;
   const fraction=s/total,ratio=(s===total?100:min(99.9,100*fraction)).toFixed(1)+'%';
   const seconds=floor(state.t);
   if(elapsed.dateTime!==`PT${seconds}S`){

@@ -31,10 +31,10 @@ const server=createServer(async(request,response)=>{
   if(path==='/done'){
     const report=JSON.parse(body);
     writeFileSync(`${dest}/result.json`,JSON.stringify(report,null,2));
-    process.exitCode=report.errors.length||report.results.length!==12||report.returns.length!==12?1:0;
+    process.exitCode=report.errors.length||report.results.length!==12||report.returns.length!==12||report.descent?.length!==2?1:0;
     console.log(report);finish(200);server.close();server.closeIdleConnections();return;
   }
-  if(!/^\/frame\/(wanlong|xueruyi|jikepulin|huaibei|huaibei-10|alpine)-(1440|390)-(start|middle|end|turn|woods|split|cable|cliff)-(day|night)\.jpg$/.test(path))return finish(400);
+  if(!/^\/frame\/(wanlong|xueruyi|jikepulin|huaibei|huaibei-10|alpine)-(1440|390)-(start|middle|end|turn|woods|split|cable|cliff|entry|merge|station|wall|runout|apron)-(day|night)\.jpg$/.test(path))return finish(400);
   writeFileSync(dest+'/'+path.slice(7),Buffer.from(body,'base64'));finish(200);
 });
 server.listen(port,'127.0.0.1',()=>console.log('http://'+host));
