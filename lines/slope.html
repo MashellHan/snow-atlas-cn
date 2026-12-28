@@ -497,7 +497,7 @@ class Batch{
   }
 }
 function snowfield(){
-  const outside=[.44,.94,1.55,2.4,3.6,5.3,7.5,10,14,19,26,34,44,56];
+  const outside=[.44,.94,1.55,2.4,3.6,4.5];
   const columns=outside.length*2+25,count=rows.length*columns;
   const mesh=new Batch(count),indices=new Uint32Array((rows.length-1)*(columns-1)*6);
   let n=0;
@@ -511,7 +511,9 @@ function snowfield(){
       const hNext=i+1<rows.length?height(rows[i+1],x):height(q,x)-sin(q.grade);
       const forward=(hNext-hPrev)*.5;
       const a=mesh.n;
-      mesh.vertex(point(q,x),x,q.s,abs(x)-q.span,-lateral*q.fz-forward*q.fx,1,lateral*q.fx-forward*q.fz);
+      const edge=abs(x)-q.span;
+      const skirt=max(smooth((edge-2.4)/2.1),1-smooth(min(i,rows.length-1-i)/6));
+      mesh.vertex(point(q,x,-2.6*skirt),x,q.s,edge,-lateral*q.fz-forward*q.fx,1,lateral*q.fx-forward*q.fz);
       if(i&&j){
         indices[n++]=a-columns-1;indices[n++]=a-columns;indices[n++]=a;
         indices[n++]=a-columns-1;indices[n++]=a;indices[n++]=a-1;
@@ -520,38 +522,127 @@ function snowfield(){
   }
   return {mesh,indices,stride:(columns-1)*6};
 }
-function plants(batch,q,side,layer,id){
-  if(ravine&&side<0&&q.s>133&&q.s<301)return;
-  const open=q.drop*side;
-  const clearing=smooth((cos(q.s/81-side*.7)+.61*sin(q.s/34+.7)-.15)*1.18);
-  const margin=side>0?q.right:q.left;
-  const density=alpine?0:haituo?smooth((q.s-110)/630)*(.05+.75*margin)*(1-.3*clearing):basin?.35*margin:(.22+.66*margin+.41*smooth((110-q.s)/80))*(1-.32*clearing);
-  const gap=layer===0?.85:1;
-  if(!density||hash(id+1)>density*gap||q.s>total-104||forestRun&&side>0&&q.s>total-800)return;
-  const dx=side*(q.span+2.45+layer*6.1+hash(id+2)*5.7);
-  const winter=cos(q.s*.018+side*1.06)-.19*layer;
-  const evergreen=hash(id+3)<(haituo?.065:dryValley?.045:clamp((basin?.23:.44)+.29*winter,.14,.72));
-  const tile=evergreen?floor(hash(id+4)*8):8+floor(hash(id+4)*3.55);
-  const h=(haituo?.26+.24*smooth(q.s/6100):dryValley?.39:basin?.59:1)*(6.9+hash(id+5)*10.2)*(1-.29*max(open,0))*(.99+.17*sin(q.s*.031+.46*side));
-  batch.vertex(point(q,dx,-.37),h*(.42+hash(id+6)*.27),h,tile,.81+.32*hash(id+7),hash(id+8)>.65?-1:1,1);
-}
-function vegetation(batch,lo,hi){
-  for(let s=lo;s<=hi;s++){
-    for(const side of [-1,1]){
-      const id=(s+837)*side*97;
-      const q=route(s+hash(id)*.98);
-      if(s%2===0||s<48)plants(batch,q,side,0,id);
-      if(s%2!==0)plants(batch,q,side,1,id+10);
-      if(s%3===0)plants(batch,q,side,2,id+20);
-      if(s%3===1)plants(batch,q,side,3,id+30);
-      if(s%4===2)plants(batch,q,side,5,id+40);
-      if(s%5===0)plants(batch,q,side,7,id+50);
-      if(!alpine&&(!haituo||s>64)&&hash(id+60)>(dryValley?.13:basin?.88:.42)&&s<total-165){
-        const tile=12+floor(hash(id+61)*4),h=(.41+hash(id+62)*1.3)*(tile>13?.44:1);
-        batch.vertex(point(q,side*(q.span+1+hash(id+63)*5),-.13),h*1.58,h,tile,.75+hash(id+64)*.39,1,tile>13?.29:.49);
-      }
-    }
+const tileSize=32,gridStep=2,cells=tileSize/gridStep,across=cells+1,farSlope=154;
+const tileKey=(east,north)=>east*8192+north;
+const probes=rows.filter((_,index)=>index%8===0);
+function terrainSample(east,north,nearby){
+  let nearest=Infinity,closest,weight=0,level=0;
+  for(const row of nearby){
+    const dx=east-row.X,dz=north-row.Z,distance=dx*dx+dz*dz;
+    if(distance<nearest){nearest=distance;closest=row}
+    if(distance>=256**2)continue;
+    const lateral=dx*row.fz-dz*row.fx;
+    const rise=(.11*abs(lateral)-.37*lateral*row.drop)*smooth((abs(lateral)-row.span)/18);
+    const influence=((1-distance/256**2)/(160+distance))**2;
+    level+=(row.Y+rise)*influence;weight+=influence;
   }
+  const relief=3.7*sin(east*.062+north*.033)+2.2*cos(north*.084-east*.047)+.68*sin(east*.27)*cos(north*.22);
+  const highland=weight?level/weight+relief:closest?.Y??rows[rows.length-1].Y;
+  if(!closest||nearest>160**2)return {y:highland,edge:160,side:1};
+  if(nearest>64**2){
+    const side=Math.sign((east-closest.X)*closest.fz-(north-closest.Z)*closest.fx);
+    return {y:highland,edge:sqrt(nearest)-closest.span,side,row:closest};
+  }
+  const along=(east-closest.X)*closest.fx+(north-closest.Z)*closest.fz;
+  const row=rows[clamp(origin+closest.s+Math.round(along/cos(closest.grade)),0,rows.length-1)];
+  const dx=east-row.X,dz=north-row.Z,offset=dx*row.fz-dz*row.fx;
+  const edge=sqrt(dx*dx+dz*dz)-row.span,side=Math.sign(offset);
+  const local=height(row,offset)-(dx*row.fx+dz*row.fz)*Math.tan(row.grade);
+  const base=local-.84*(1-smooth((edge-.6)/2.7));
+  let influence=1-smooth((edge-4)/(haituo?17:24));
+  if(haituo&&edge>3&&influence){
+    let opposite=Infinity;
+    for(const other of nearby){
+      if(abs(other.s-row.s)>48)opposite=min(opposite,(east-other.X)**2+(north-other.Z)**2);
+    }
+    influence*=smooth((sqrt(opposite)-sqrt(nearest))/15);
+  }
+  return {y:mix(highland,base,influence),edge,side,row};
+}
+function groveDensity(row,side,edge){
+  const margin=side>0?row.right:row.left;
+  if(alpine)return 0;
+  if(row.s>total-32&&edge<38)return 0;
+  if(forestRun){
+    if(row.s<49&&edge<14||side>0&&row.s>total-800&&edge<78)return 0;
+    return .12+.115*margin;
+  }
+  if(basin){
+    if(row.s<300||row.s>total-185||edge<18+10*cos(row.s*.017))return 0;
+    return .012+.08*margin;
+  }
+  if(ravine){
+    if(side<0&&row.s>133&&row.s<301||edge<14&&abs(row.s-412)<24)return 0;
+    if(edge<24&&(side>0&&row.s<346||side<0&&row.s>390&&row.s<565))return 0;
+  }
+  if(dryValley)return .035+.078*margin;
+  if(row.s<49&&edge<28)return 0;
+  const opening=smooth((row.s-45)/120);
+  const overlook=side*row.drop>0?1-.66*(1-margin):1;
+  return (.058+.115*margin)*mix(.68,1,opening)*overlook;
+}
+function woodland(trees,east,north,samples,index,pitch){
+  const {row,edge,side,y}=samples[index];
+  if(!row||edge<6)return;
+  const density=groveDensity(row,side,edge);
+  if(!density||max(abs(samples[index+1].y-y),abs(samples[index+pitch].y-y))>gridStep*1.05)return;
+  const id=tileKey(east,north)*19;
+  const belt=sin(east*.091+north*.043)+.74*cos(north*.151-east*.067)+.45*sin(north*.3+east*.23);
+  if(hash(id)>density*(.22+.97*smooth((belt+1.54)/2.1)))return;
+  const evergreen=hash(id+1)<(dryValley?.19:basin?.33:forestRun?.46:row.s<125?.72:.49);
+  const slot=(evergreen?0:8)+floor(hash(id+2)*(evergreen?8:4));
+  const tall=(dryValley?.61:basin?.68:1)*(8+hash(id+3)*8.6+1.45*belt);
+  const width=min((edge-3.4)*2,tall*(.49+.26*hash(id+4)));
+  const dx=.04+.92*hash(id+7),dz=.04+.92*hash(id+8),corner=dx>dz?1:pitch;
+  const foot=y+(samples[index+corner].y-y)*abs(dx-dz)+(samples[index+pitch+1].y-y)*min(dx,dz);
+  trees.vertex([east+gridStep*dx,foot-.23,north+gridStep*dz],width,tall,slot,.81+.32*hash(id+5),hash(id+6)>.5?1:-1,1);
+}
+function hillside(left,back){
+  const nearby=probes.filter(row=>abs(row.X-left-16)<276&&abs(row.Z-back-16)<276);
+  const mesh=new Batch(across**2),trees=new Batch(48),samples=[],pitch=across+2;
+  for(let line=-1;line<=across;line++)for(let col=-1;col<=across;col++){
+    samples.push(terrainSample(left+col*gridStep,back+line*gridStep,nearby));
+  }
+  for(let line=0;line<across;line++)for(let col=0;col<across;col++){
+    const east=left+col*gridStep,north=back+line*gridStep,index=(line+1)*pitch+col+1;
+    const sample=samples[index];
+    const normalX=samples[index-1].y-samples[index+1].y,normalZ=samples[index-pitch].y-samples[index+pitch].y;
+    mesh.vertex([east,sample.y,north],sample.side,sample.row?.s||0,sample.edge,normalX,2*gridStep,normalZ);
+    if(line<cells&&col<cells)woodland(trees,east,north,samples,index,pitch);
+  }
+  return {mesh,trees};
+}
+function landscape(radius){
+  const count=(2*radius+1)**2,mesh=new Batch(count*across**2),trees=new Batch(count*cells**2);
+  const indices=new Uint32Array(count*cells*cells*6),sections=[];
+  let cursor=0,cache=new Map(),center;
+  for(let tile=0;tile<count;tile++)for(let line=0;line<cells;line++)for(let col=0;col<cells;col++){
+    const start=tile*across**2+line*across+col;
+    indices.set([start,start+1,start+across+1,start,start+across+1,start+across],cursor);cursor+=6;
+  }
+  function update(eye){
+    const left=floor(eye[0]/tileSize),back=floor(eye[2]/tileSize),key=tileKey(left,back);
+    if(center===key)return false;
+    sections.length=0;
+    const middleX=(left+.5)*tileSize,middleZ=(back+.5)*tileSize;
+    const reach=farSlope+tileSize/Math.SQRT2+gridStep*4+5;
+    for(let index=0;index<rows.length-1;index+=8){
+      const routeRow=rows[index];
+      if((routeRow.X-middleX)**2+(routeRow.Z-middleZ)**2>(reach+routeRow.span)**2)continue;
+      const last=sections[sections.length-1],end=min(index+8,rows.length-1);
+      if(last&&last.end===index)last.end=end;
+      else sections.push({start:index,end});
+    }
+    const next=new Map();mesh.n=trees.n=0;
+    for(let row=back-radius;row<=back+radius;row++)for(let col=left-radius;col<=left+radius;col++){
+      const id=tileKey(col,row),tile=cache.get(id)||hillside(col*tileSize,row*tileSize);
+      next.set(id,tile);
+      mesh.data.set(tile.mesh.data,mesh.n*9);mesh.n+=tile.mesh.n;
+      trees.data.set(tile.trees.data.subarray(0,tile.trees.n*9),trees.n*9);trees.n+=tile.trees.n;
+    }
+    center=key;cache=next;return true;
+  }
+  return {mesh,indices,trees,sections,update};
 }
 function signBoard(mesh,p,angle,w,h,uv){
   const axis=rightOf(angle),a=plus(p,axis,-w*.5),b=plus(p,axis,w*.5);
@@ -920,10 +1011,9 @@ void main(){
   gl_Position=vec4(pt,1.,1.);
   ray=camForward+camRight*pt.x/lens.x+camUp*pt.y/lens.y;
 }`;
-const skyFS=`
+const rangeGL=`
 uniform sampler2D rangeMap;
-in vec3 ray;out vec4 outColor;
-void main(){
+vec3 backdrop(vec3 ray){
   vec3 d=normalize(ray);
   float a=atan(d.x,d.z),e=asin(clamp(d.y,-1.,1.));
   float valley=smoothstep(60.,@@valley@@.,ride.x)*(1.-(night?smoothstep(.07,.194,e):smoothstep(.14,.32,e)));
@@ -932,10 +1022,20 @@ void main(){
   float rise=valley*(.064+.044*cos(3.*a-.8))+ridge*foothills;
   float bearing=a+.098*valley+.136*foothills*sin(2.*a-.86);
   vec2 uv=vec2(.5+bearing/6.2831853,(.7-e+rise)/1.423534);
-  vec3 sky=${haituo?'textureLod(rangeMap,uv,0.)':'texture(rangeMap,uv)'}.rgb;
+  vec3 sky=textureLod(rangeMap,uv,0.).rgb;
   float halo=night?0.:max(dot(d,lightDir),0.);
   sky+=vec3(1.,.92,.71)*(.09*pow(halo,43.)+.98*pow(halo,2300.));
-  outColor=vec4(sky,1.);
+  return sky;
+}
+vec3 treeline(vec3 color,vec3 p){
+  vec3 ray=p-eye;
+  float fade=smoothstep(112.,${farSlope}.,length(ray.xz));
+  return fade>0.?mix(color,backdrop(ray),fade):color;
+}`;
+const skyFS=rangeGL+`
+in vec3 ray;out vec4 outColor;
+void main(){
+  outColor=vec4(backdrop(ray),1.);
 }`;
 const surfaceVS=`
 layout(location=0) in vec3 pos;
@@ -959,10 +1059,11 @@ void main(){
   #else
     vec3 delta=root-eye;
     vec3 axis=normalize(vec3(delta.z,0.,-delta.x));
+    if(dot(delta.xz,delta.xz)>156.*156.){gl_Position=vec4(2.,2.,2.,1.);return;}
   #endif
   wp=root+axis*((corner.x-.5)*item.x)+vec3(0.,corner.y*item.y,0.);
   vec2 tile=vec2(mod(item.z,4.),floor(item.z*.25));
-  uv=(tile+vec2(.5+(corner.x-.5)*info.y*.993,.998-corner.y*.996*info.z))*.25;
+  uv=(tile+vec2(.5+(corner.x-.5)*info.y*.993,.998-corner.y*.996*info.z))/vec2(4.,3.);
   tint=info.x;
   spill=floodlight(wp);
   gl_Position=project(wp);
@@ -982,7 +1083,7 @@ void main(){
     float light=mix(.72,1.06,ride.w);
     color*=tint*(night?vec3(.154,.227,.369)+.78*spill:vec3(light,.39+.6*light,.7+.32*light));
     color+=vec3(.013,.013,.024);
-    outColor=vec4(atmosphere(color,wp),smoothstep(.08,.67,pixel.a));
+    outColor=vec4(treeline(atmosphere(color,wp),wp),smoothstep(.08,.67,pixel.a));
   #endif
 }`;
 const snowFS=`
@@ -1006,6 +1107,7 @@ float silhouette(vec4 rider){
   return (1.-smoothstep(-.022,.038,body))*(1.-smoothstep(1.68,1.77,y));
 }
 void main(){
+  if(distance(wp.xz,eye.xz)>${farSlope}.)discard;
   vec2 st=data.xy;
   vec4 drift=texture(grainMap,st*vec2(.079,.049));
   vec4 lumps=texture(grainMap,st*vec2(.351,.24));
@@ -1045,24 +1147,34 @@ void main(){
   float relief=(bump+grain+broken*(.29+wear))*(.56+.53*lit);
   float ice=smoothstep(.92,1.,flecks.g)*lit;
   snow+=relief+ice*.18;
-  float scrape=smoothstep(1.,4.,data.z)*smoothstep(${dryValley?'.31,.58':haituo?'.37,.65':'.52,.80'},drift.x+.32*(lumps.x-.5)+.14*shoulder);
-  vec3 soil=mix(vec3(.20,.218,.248),vec3(.46,.36,.28),lit)+grain*2.;
-  ${ravine?`
-  float cut=smoothstep(.12,.42,1.-n.y)*smoothstep(1.,3.,data.z);
-  float strata=sin(wp.y*4.3+.56*st.y+drift.x*3.7);
-  soil+=vec3(.115,.077,.036)*cut*(.54+strata+.84*lumps.x);
-  scrape=max(scrape,cut*smoothstep(.13,.37,drift.x+.2*lumps.y));
-  if(st.x<0.){
-    float branch=abs(data.z-7.-.43*(st.y-160.));
-    float strip=(1.-smoothstep(8.,12.,branch))*smoothstep(141.,165.,st.y)*(1.-smoothstep(242.,287.,st.y));
-    scrape*=1.-strip;
-  }`:''}
-  snow=mix(snow,night?soil*(vec3(.21,.33,.49)+spill*.36):soil,scrape);
   snow*=1.-.12*shoulder;
   float side=abs(st.x-ride.y);
   float contact=(1.-smoothstep(.052,.119,abs(side-.217)))*(1.-smoothstep(1.04,1.52,st.y-ride.x));
   snow*=1.-.30*contact;
-  outColor=vec4(atmosphere(snow,wp),1.);
+  outColor=vec4(treeline(atmosphere(snow,wp),wp),1.);
+}`;
+const hillsideFS=`
+in vec3 wp,data,extra,spill;
+uniform sampler2D grainMap;
+out vec4 outColor;
+void main(){
+  vec3 n=normalize(extra);
+  vec2 st=wp.xz+wp.y*vec2(.42,-.73);
+  float drift=texture(grainMap,st*.057).r-.5;
+  float grain=texture(grainMap,st*.85).r-.5;
+  float lit=visibility(wp)*smoothstep(-.12,.48,dot(n,lightDir)+drift*.23);
+  float crag=texture(grainMap,vec2(wp.x+wp.z*.39,wp.y-wp.z*.23)*vec2(.035,.083)).r-.5;
+  float stone=smoothstep(${dryValley?'.06,.27':basin?'.08,.34':alpine?'.38,.77':'.19,.50'},1.-n.y+drift*.39+grain*.23+crag*.57)*smoothstep(2.,5.,data.z);
+  ${ravine?`
+  if(data.x<0.){
+    float branch=abs(data.z-7.-.43*(data.y-160.));
+    stone*=1.-(1.-smoothstep(8.,12.,branch))*smoothstep(141.,165.,data.y)*(1.-smoothstep(242.,287.,data.y));
+  }`:''}
+  vec3 rock=mix(vec3(.19,.23,.29),vec3(.44,.46,.49),lit)+.32*crag;
+  vec3 snow=mix(vec3(.48,.61,.78),vec3(.93,.95,.98),lit*ride.w);
+  vec3 color=mix(snow,rock,stone)+.18*drift+.12*grain;
+  if(night)color*=vec3(.16,.24,.37)+spill*.86;
+  outColor=vec4(treeline(atmosphere(color,wp),wp),1.);
 }`;
 const objectFS=`
 in vec3 wp,data,extra,spill;
@@ -1218,12 +1330,15 @@ function mountains3D(gl,paint){
       }
     };
   }
-  const sky=program(skyVS,skyFS),ground=program(surfaceVS,lightGL+snowFS);
-  const objects=program(surfaceVS,lightGL+objectFS),forest=program(plantVS,lightGL+plantsFS);
+  const sky=program(skyVS,skyFS),ground=program(surfaceVS,lightGL+rangeGL+snowFS);
+  const slope=program(surfaceVS,lightGL+rangeGL+hillsideFS);
+  const objects=program(surfaceVS,lightGL+objectFS),forest=program(plantVS,lightGL+rangeGL+plantsFS);
   const cast=program(surfaceVS,'void main(){}',true),pineCast=program(plantVS,plantsFS,true);
   const glow=program(glowVS,glowFS),dayTexture=material(0,skyImage,true);
   let nightTexture;
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   material(1,treeImage,false);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
   material(2,snowGrain(),true,2);material(3,skiCuts(),true,fine?8:4);material(4,paint,false,4);
   material(6,packedPowder(),true,4);
   function buffer(instanced=false){
@@ -1252,17 +1367,16 @@ function mountains3D(gl,paint){
       }
     };
   }
-  const field=buffer();
-  function groundBuffers(){
-    const {mesh,indices,stride}=snowfield();
-    field.upload(mesh,gl.STATIC_DRAW);
-    gl.bindVertexArray(field.vao);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+  const field=buffer(),hills=buffer(),terrain=landscape(Math.ceil(farSlope/tileSize));
+  function indexed(target,{mesh,indices,stride}){
+    if(mesh.n)target.upload(mesh,gl.STATIC_DRAW);
+    gl.bindVertexArray(target.vao);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
     return stride;
   }
-  const stride=groundBuffers();
+  const stride=indexed(field,snowfield());indexed(hills,terrain);
   const fences=buffer(),props=buffer(),trees=buffer(true),moving=buffer();
-  const staticMesh=new Batch(68000),nets=new Batch(4100),leafMesh=new Batch(2400),dynamic=new Batch(12500);
+  const staticMesh=new Batch(68000),nets=new Batch(4100),dynamic=new Batch(12500);
   let sceneStart=-Infinity,shadowCenter=-Infinity,nightScene=false;
   function refresh(){
     if(nightScene!==state.night){
@@ -1273,10 +1387,13 @@ function mountains3D(gl,paint){
     }
     const start=32*floor(state.s/32);
     if(sceneStart!==start){
-      staticMesh.n=nets.n=leafMesh.n=lights.length=0;
-      structures(staticMesh,nets,lights,start-80,start+341);vegetation(leafMesh,start-80,start+341);
-      props.upload(staticMesh);fences.upload(nets);trees.upload(leafMesh);
+      staticMesh.n=nets.n=lights.length=0;
+      structures(staticMesh,nets,lights,start-80,start+341);
+      props.upload(staticMesh);fences.upload(nets);
       sceneStart=start;
+    }
+    if(terrain.update(cam.eye)){
+      hills.upload(terrain.mesh);trees.upload(terrain.trees);
     }
 
     const center=12*floor(state.s/12)+24;
@@ -1295,7 +1412,9 @@ function mountains3D(gl,paint){
     gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);
     sky();gl.drawArrays(gl.TRIANGLES,0,3);
     gl.enable(gl.DEPTH_TEST);ground();gl.bindVertexArray(field.vao);
-    gl.drawElements(gl.TRIANGLES,348*stride,gl.UNSIGNED_INT,(origin+floor(state.s)-24)*stride*4);
+    for(const {start,end} of terrain.sections)gl.drawElements(gl.TRIANGLES,(end-start)*stride,gl.UNSIGNED_INT,start*stride*4);
+    slope();gl.bindVertexArray(hills.vao);
+    gl.drawElements(gl.TRIANGLES,terrain.indices.length,gl.UNSIGNED_INT,0);
     objects();props.draw();moving.draw();
     if(multi)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     forest();trees.draw();
@@ -1311,7 +1430,7 @@ function mountains3D(gl,paint){
   };
 }
 function lightRenderer(paint){
-  const ctx=canvas.getContext('2d'),grove=new Batch(18);
+  const ctx=canvas.getContext('2d');
   let nightSky;
   const [,height,pixels]=skiCuts(),grit=surface(1024,height);
   grit.fillStyle=grit.createPattern(packedPowder(),'repeat');grit.fillRect(0,0,1024,height);
@@ -1328,7 +1447,7 @@ function lightRenderer(paint){
     if(state.night&&!nightSky)nightSky=nightPanorama();
     const w=viewWidth,h=viewHeight,f=cam.lens[1]*h*.5;
     const horizon=h*.5+f*Math.tan(cam.pitch),base=floor(state.s);
-    const pan=f*2*PI,offset=w*.5-f*(PI+cam.yaw);
+    const pan=f*2*PI,offset=w*.5-f*(PI+Math.atan2(sin(cam.yaw),cos(cam.yaw)));
     ctx.save();ctx.translate(w*.5,h*.5);ctx.rotate(-cam.roll);ctx.scale(1.07,1.07);ctx.translate(-w*.5,-h*.5);
     ctx.fillStyle='#bbd1e9';ctx.fillRect(-w,-h,3*w,3*h);
     for(const shift of [-pan,0,pan])ctx.drawImage(state.night?nightSky:skyImage,offset+shift,horizon-.70*f,pan,f*1.423534);
@@ -1339,23 +1458,28 @@ function lightRenderer(paint){
     }
     for(let i=base+155;i>state.s;i--){
       const q=route(i),n=route(i+1),A=project(point(q,-q.span)),B=project(point(q,q.span)),far=project(point(n,0));
-      const y=(A[1]+B[1])*.5;
+      const y=project(point(q,0))[1];
       if(far[1]>h*1.2)continue;
       ctx.fillStyle=state.night?'#1e3457':'#b5cae0';ctx.fillRect(-w,far[1],3*w,y-far[1]+1);
       if(state.night)ctx.globalAlpha=.27+.65*exp(-((i%lampSpacing-15)**2)/96);
       ctx.drawImage(grit.canvas,0,(i%64)*32,1024,32,A[0],far[1],B[0]-A[0],y-far[1]+1);
       ctx.globalAlpha=1;
-    }
-    for(let i=base+155;i>state.s+.8;i--){
-      grove.n=0;vegetation(grove,i,i);
-      const d=grove.data,q=route(i),side=q.drop<0?-1:1;
-      if(state.night)ctx.globalAlpha=.54;
-      for(let j=0;j<grove.n*9;j+=9){
-        const [x,y,k]=project(d.subarray(j,j+3)),W=k*d[j+3],H=k*d[j+4],index=d[j+5];
-        if(x+W/2<0||x-W/2>w)continue;
-        ctx.drawImage(treeImage,index%4*512,(floor(index/4)+1-d[j+8])*1024,512,1024*d[j+8],x-W*.5,y-H,W,H);
+      if(i>total-32||abs(q.yaw-cam.yaw)>1.4)continue;
+      for(const side of [-1,1]){
+        const id=side*(i+32)*17;
+        const setback=6+hash(id+3)*24;
+        if(hash(id)>=2*groveDensity(q,side,setback))continue;
+        const edge=side<0?A:B,scale=edge[2];
+        const tall=(8+hash(id+1)*9)*scale,wide=tall*.61,index=floor(hash(id+2)*12);
+        const xpos=edge[0]+side*(wide*.54+scale*setback);
+        if(scale>f||xpos+wide*.5<0||xpos-wide*.5>w)continue;
+        ctx.globalAlpha=(state.night?.54:1)*smooth((155-i+state.s)/37);
+        ctx.drawImage(treeImage,index%4*512,floor(index/4)*1024,512,1024,xpos-wide*.5,y-tall,wide,tall);
       }
       ctx.globalAlpha=1;
+    }
+    for(let i=base+155;i>state.s+.8;i--){
+      const q=route(i),side=q.drop<0?-1:1;
       if(state.night&&(i-15)%lampSpacing===0){
         const lamp=fixture(q),arm=project(lamp.elbow),light=project(lamp.bulb);
         const [x,y,k]=light,r=k*2.8;
