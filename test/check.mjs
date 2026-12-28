@@ -15,17 +15,17 @@ assert.deepEqual(groups.map(([slug])=>slug).sort(),Object.keys(files).sort());
 const runs=csv('runs'),sections=csv('sections'),coverage=csv('coverage');
 const widthsByRun=csv('widths');
 const evidence=csv('evidence');
-assert.equal(new Set(evidence.map(row=>row[0])).size,467);
-assert.equal(evidence.length,467);
+assert.equal(new Set(evidence.map(row=>row[0])).size,469);
+assert.equal(evidence.length,469);
 assert.equal(digest('site/evidence.csv'),digest('layers/evidence.csv'));
 assert.equal(digest('site/widths.csv'),digest('layers/widths.csv'));
-assert.equal(widthsByRun.length,186);
+assert.equal(widthsByRun.length,188);
 assert.equal(new Set(widthsByRun.map(row=>row[0])).size,16);
-assert.equal(runs.filter(row=>row[20]).length,168);
-assert.equal(runs.filter(row=>!row[5]&&row[20]).length,137);
+assert.equal(runs.filter(row=>row[20]).length,170);
+assert.equal(runs.filter(row=>!row[5]&&row[20]).length,139);
 assert.equal(runs.filter(row=>!row[5]&&row[22]).length,38);
-assert.equal(runs.filter(row=>!row[5]&&!row[20]).length,561);
-assert.equal(coverage.reduce((sum,row)=>sum+Number(row[16]),0),561);
+assert.equal(runs.filter(row=>!row[5]&&!row[20]).length,559);
+assert.equal(coverage.reduce((sum,row)=>sum+Number(row[16]),0),559);
 assert.equal(coverage.reduce((sum,row)=>sum+Number(row[17]),0),291);
 assert.equal(widthsByRun.filter(row=>row[0]==='xueruyi'&&!row[8]).length,22);
 assert.equal(widthsByRun.filter(row=>row[0]==='xueruyi'&&row[8]==='R118').length,1);
@@ -43,7 +43,7 @@ assert.deepEqual(shown('xueruyi','C1'),['50','整道均宽','657']);
 assert.deepEqual(shown('xueruyi','A1'),['36','整道均宽','3518']);
 assert.deepEqual(shown('fulong','B2'),['18','整道均宽','1830']);
 assert.deepEqual(shown('cuiyunshan','1 天蝎座'),['31','整道均宽','1538']);
-assert.equal(runs.filter(row=>row[30].startsWith('整道')).length,133);
+assert.equal(runs.filter(row=>row[30].startsWith('整道')).length,135);
 assert.deepEqual(shown('xueruyi','B7'),['35','整道均宽','561']);
 assert.deepEqual(shown('huaibei','2'),['','宽度不一','']);
 assert.deepEqual(shown('huaibei','6'),['','宽度不一','']);
@@ -57,7 +57,7 @@ const seen=new Set(),ids=new Set();
 const paired=runInNewContext(read('src/runs.js')+'\npaired');
 const facts=runInNewContext(read('src/runs.js')+'\nevidenceFacts');
 const entry=id=>json('site/'+layers[evidence.find(row=>row[0]===id)[1]]).evidence.find(row=>row.id===id);
-assert.equal(facts(entry('R036')),'长 3045 米 · 均宽 38 米 · 均坡 30% · 最大坡 70%');
+assert.equal(facts(entry('R036')),'长 3045 米 · 参考宽度 38 米 · 均坡 30% · 最大坡 70%');
 assert.equal(facts(entry('R042')),'起点海拔 2179 米 · 终点海拔 1285 米 · 落差 894 米 · 长 3152 米');
 assert.equal(entry('R042').scope,'比赛线');
 assert.equal(entry('W06').summit,'2110');assert.equal(entry('W06').start,undefined);
@@ -83,7 +83,7 @@ for(const name of icons){
   assert.equal(digest('site/'+name),digest('assets/'+name));
 }
 assert.match(page,/<section id="runs"[^>]*>[\s\S]*?<tbody id="values"><\/tbody>[\s\S]*?<\/section>\s*<details id="uphill" hidden>[\s\S]*?id="liftInspect"[\s\S]*?id="liftCatalog"[\s\S]*?<\/details>[\s\S]*?<details id="notes">[\s\S]*?<\/details>\s*<\/main>/);
-assert.doesNotMatch(read('site/index.html'),/<script[^>]*src=|<link[^>]+stylesheet|<img[^>]+src="https?:/i);
+assert.doesNotMatch(read('site/index.html'),/<script[^>]*src=|<link[^>]+stylesheet|<img[^>]+src="https?:|id="widthNotes"|id="widthList"|id="ref-missing"|id="ref-satellite"|id="sampleContext"/i);
 for(const [slug,compressed] of Object.entries(files)){
   const scene=json(`assets/maps/${slug}.json`),extra=json('site/'+layers[slug]);
   const {size,mid,step,routes,short}=scene;
@@ -94,15 +94,17 @@ for(const [slug,compressed] of Object.entries(files)){
     if(!nodes.has(id))nodes.set(id,{});
     return nodes.get(id);
   };
-  const view=runInNewContext(read('src/runs.js')+'\n({widthNotes,runRows,updateFacts,widthExplanation,routeById})',{
+  const view=runInNewContext(read('src/runs.js')+'\n({widthNotes,runRows,updateFacts,routeById})',{
     scene:{...scene,detail:extra},byId,esc:String,text:(id,value)=>{byId(id).textContent=value;},
     visible:routes,isLift:route=>route.level==='lift',levels:{},colors:{},keys:[],filter:'all',selected:null,related:String
   });
   view.widthNotes();view.runRows();
+  assert(byId('columns').innerHTML.includes('参考宽度<small>（米）</small>'));
   const widthCells=new Map([...byId('values').innerHTML.matchAll(/<tr data-route="(\d+)"[^>]*>(.*?)<\/tr>/g)].map(([,id,row])=>{
     const cells=row.match(/<td\b.*?<\/td>/g);
     assert.equal(cells.length,7);
     assert.doesNotMatch(cells.join(''),/<button|<a\b|<small|data-ref|tabindex|title=/);
+    assert.doesNotMatch(cells[1],/≈|整道|局部|末端|估算|资料|重号|宽度不一/);
     assert.doesNotMatch(cells.slice(-2).join(''),/measure/);
     return [Number(id),cells[1]];
   }));
@@ -110,7 +112,6 @@ for(const [slug,compressed] of Object.entries(files)){
   if(slug==='songhuahu')assert.deepEqual([...widthCells.keys()].slice(-5),[18,19,25,47,48].map(index=>routes[index-1].id));
   assert.equal(byId('trailData').hidden,false);
   assert(byId('trailTitle').textContent.startsWith(short+' · '));
-  assert(!/undefined|NaN/.test(byId('widthList').innerHTML||''));
   for(const [index,row] of extra.evidence.entries()){
     assert.equal(row.slug,slug);assert.equal(row.url||'',expected[index][23]);
     assert.equal(row.ids.join(' '),expected[index][18]);
@@ -148,15 +149,14 @@ for(const [slug,compressed] of Object.entries(files)){
     assert.deepEqual(extra.metrics[whole.id],[3992,null,10.7,0,97]);
     assert.deepEqual(extra.images.map(key=>key.slice(10,18)),['20261129','20261202','20261219','20261222']);
     const local=runs.filter(row=>row[19]===slug);
-    assert.deepEqual([local.filter(row=>row[29]).length,local.filter(row=>row[30]==='估算').length],[12,7]);
-    assert.equal(byId('gaps').textContent,'当前 12 / 34 段有宽度数据');
-    assert.deepEqual(Object.keys(extra.widthChecks).sort(),local.filter(row=>!row[29]&&+row[13]>=3).map(row=>row[14].split('/').pop()).sort());
-    assert.equal(view.widthExplanation(routes.find(route=>route.id===878706034)).includes('不足 3 个'),true);
+    assert.deepEqual([local.filter(row=>row[29]).length,local.filter(row=>row[30]==='估算').length],[14,7]);
+    assert.equal(byId('gaps').textContent,'当前 14 / 34 段有参考宽度');
+    assert.deepEqual(shown(slug,'1 长龙道'),['25','整道约宽','4160']);
+    assert.deepEqual(shown(slug,'3 游龙道'),['35','整道约宽','']);
     for(const [index,checks] of [[0,[8,9]],[1,[0,0]],[2,[7,8]]]){
       assert.deepEqual(extra.widthChecks[routes[index].id],checks);
-      assert.equal(local[index][29],'');
-      assert(view.widthExplanation(routes[index]).includes(checks.join('、')));
     }
+    assert.equal(local[1][29],'');
     assert.deepEqual(local.filter(row=>row[16].includes('20261202')).map(row=>[row[2],row[29],row[12],row[13]]),[
       ['10 飞龙道','50','7','21'],['19 腾龙道','40','15','37'],['21 海龙道〔1〕','40','10','22'],['26 云龙道','40','15','56']
     ]);
@@ -174,7 +174,7 @@ for(const [slug,compressed] of Object.entries(files)){
     assert(!byId('trailList').innerHTML.includes('关联图 1、2 ·'));
     const exported=runs.filter(row=>row[19]===slug&&row[2].includes('长龙道'));
     assert.equal(exported.length,1);
-    assert.deepEqual(exported[0].slice(28),['W01','','','4160']);
+    assert.deepEqual(exported[0].slice(28),['R290 W01','25','整道约宽','4160']);
   }
   assert.match(sheet,/width="3000" height="2160"/);
   assert.doesNotMatch(sheet,/<script|<foreignObject|(?:href|src)="https?:/i);
@@ -225,21 +225,14 @@ for(const [slug,compressed] of Object.entries(files)){
     assert.equal(record[28],extra.evidence.filter(row=>row.ids.includes(route.id)).map(row=>row.id).join(' '));
     assert.equal(record[13],String(total??''));assert.equal(record[12],String(good));
     const reference=extra.references?.find(row=>row.ids.includes(route.id));
-    const destination=record[30]==='估算'?'satellite':reference?extra.references.indexOf(reference):'missing';
-    const binding=`data-ref="${destination}" data-width-id="${route.id}" aria-controls="ref-${destination}"`;
     view.updateFacts(route);
-    assert(byId('facts').innerHTML.includes(binding));
-    const shownWidth=record[29]?(record[30]==='估算'?'≈':'')+record[29]:'—';
+    assert(!byId('facts').innerHTML.includes('data-ref')&&!byId('facts').innerHTML.includes('refLink'));
+    assert(byId('facts').innerHTML.includes(`<div><dt>参考宽度</dt><dd>${record[29]?record[29]+' 米':'—'}</dd></div>`));
+    const shownWidth=record[29]||'—';
     assert.equal(widthCells.get(route.id).replace(/<[^>]*>/g,''),shownWidth);
-    assert(widthCells.get(route.id).includes('class="widthCell')&&widthCells.get(route.id).includes(record[30]));
+    assert(widthCells.get(route.id).includes('class="widthCell'));
+    assert(widthCells.get(route.id).includes(record[29]?`aria-label="参考宽度 ${record[29]} 米"`:'aria-label="暂无参考宽度"'));
     assert.equal(widthCells.get(route.id).includes('class="measure"'),!!record[29]);
-    assert(byId('facts').innerHTML.includes(`>${record[29]?record[29]+' 米':'—'}</button>`));
-    if(destination==='missing'||destination==='satellite'){
-      const note=view.widthExplanation(route);
-      assert(note.includes(route.name)&&!note.includes('undefined'));
-      assert(note.includes(destination==='missing'?'不能可靠估宽':`约 ${width} 米`));
-      if(reference)assert(note.includes(reference.scope));
-    }else assert(byId('widthList').innerHTML.includes(`id="ref-${destination}"`));
     if(!record[22]&&width!=null)assert.deepEqual(record.slice(29),[String(width),'估算','']);
     else if(!reference)assert.deepEqual(record.slice(29),['','',route.guide?entry(route.guide).length:'']);
     else if(record[22]||record[29]){
@@ -248,7 +241,7 @@ for(const [slug,compressed] of Object.entries(files)){
       assert(!/重号|另有\d+米/.test(reference.scope));
       const whole=reference.range.includes('整道');
       assert.equal(record[30].startsWith('整道'),whole);
-      assert.equal(record[31],whole?reference.length:'');
+      assert.equal(record[31],route.guide?entry(route.guide).length:whole?reference.length:'');
     }else assert.match(record[30],/^(宽度不一|重号待核)$/);
     if(extra.images?.length===0)assert.equal(total,null);
     assert.equal(+record[4],length);assert.equal(record[5],String(width??''));assert.equal(+record[6],route.angle);
@@ -260,7 +253,6 @@ for(const [slug,compressed] of Object.entries(files)){
       for(const sample of scores)assert.equal(sample.slice(6).map(key=>key.slice(10,18)).join(' / '),record[16]);
       if(slug==='wanlong'){
         assert.equal(extra.widthDates[route.id].join(' / '),record[16]);
-        assert(view.widthExplanation(route).includes(record[16]));
         assert(scores.every(row=>row.slice(6).every(key=>extra.images.includes(key))));
         assert(+scores.at(-1)[1]-scores[0][1]>=route.length*.35);
       }

@@ -31,7 +31,7 @@ function check(truth,context) {if (!truth) throw Error(context);}
 function enhanced(doc){
   return new Promise((resolve,reject)=>{
     const status=doc.getElementById('gaps');
-    const ready=()=>status.textContent.includes('段有宽度数据');
+    const ready=()=>status.textContent.includes('段有参考宽度');
     if(ready())return resolve();
     const timer=setTimeout(()=>{observer.disconnect();reject(Error('缺少地物 '+status.textContent));},6000);
     const observer=new MutationObserver(()=>{if(ready()){observer.disconnect();clearTimeout(timer);resolve();}});
@@ -107,6 +107,7 @@ function checkRuns(doc,data,assert){
     numbers[pos].slice(0,5).forEach((value,col)=>bar(row.cells[col+1],value,maxima[col]));
     assert(!row.cells[6].children.length&&!row.cells[7].children.length&&numbers[pos][5]===item.points[0][2]&&numbers[pos][6]===item.points.at(-1)[2],'起终点只列海拔');
     const cell=row.cells[2],focus=doc.activeElement;
+    assert(!cell.textContent.includes('≈')&&!/整道|局部|末端|估算|资料|重号|宽度不一/.test(cell.ariaLabel),'宽度不含类别或近似标记');
     assert(!cell.matches('[tabindex],[title]')&&!cell.querySelector('button,a,[tabindex],[title],[data-ref]')&&doc.defaultView.getComputedStyle(cell).cursor==='text','宽度不是只读文本');
     cell.click();cell.querySelector('.measure')?.click();
     assert(doc.activeElement===focus&&!doc.querySelector('#values [aria-current],#inspect .profile,#notes[open]'),'点击宽度意外选道或打开出处');
@@ -184,63 +185,61 @@ async function test(frame) {
     get('mapReturn').click();assert(doc.activeElement===get('ink'),'返回地图焦点');get('reset').click();
     const grid=body.closest('.scrollgrid');
     assert(body.rows[0].cells[4].getBoundingClientRect().right<=grid.getBoundingClientRect().left+grid.clientWidth+1,'表内首屏未显示最大坡');
-    const estimated=()=>[...body.rows].find(row=>row.cells[2].textContent.startsWith('≈'));
-    const checkWidth=(row,expected,source)=>{
+    const checkWidth=(row,expected)=>{
       row.querySelector('th button').click();
       const name=row.querySelector('th span').textContent;
-      const button=get('facts').querySelector('button[data-ref]');
-      assert(button.dataset.widthId===row.dataset.route&&button.offsetHeight>=44,'详情宽度按钮与图段关联');
-      button.click();
-      const record=doc.activeElement;
-      assert(get('notes').open&&record.id===button.getAttribute('aria-controls')&&record.textContent.includes(expected),'宽度说明 '+name);
-      if(source)assert(record.querySelector('a')?.textContent.startsWith(source+' · '),'宽度出处 '+name);
-      assert(get('backToRun').textContent==='返回雪道详情','返回位置');
-      get('backToRun').click();
-      assert(doc.activeElement===button&&!get('notes').open&&row.hasAttribute('aria-current')&&get('inspect').querySelector('h3').textContent===name,'返回宽度按钮并保留选道');
-      assert(get('ref-missing').hidden&&!get('ref-missing').textContent&&!get('sampleContext').textContent,'清空上一条宽度说明');
-      return record;
+      const item=get('facts').querySelectorAll('dl>div')[2];
+      const dt=item.querySelector('dt'),dd=item.querySelector('dd');
+      assert(dt.textContent==='参考宽度'&&!dt.querySelector('small'),'详情宽度标签统一为参考宽度');
+      assert(dd.textContent===expected&&!item.querySelector('button,a,[data-ref],[title],[tabindex]'),'详情宽度应只读不可点 '+name);
+      dd.click();
+      assert(!get('notes').open&&row.hasAttribute('aria-current')&&get('inspect').querySelector('h3').textContent===name,'点击详情参考宽度不应跳转');
     };
+    assert(!get('widthNotes')&&!get('ref-missing')&&!get('ref-satellite'),'不应显示宽度出处或脚注');
     if(slug==='wanlong'){
-      assert(get('gaps').textContent==='当前 12 / 34 段有宽度数据','万龙宽度覆盖');
-      checkWidth(body.rows[0],'分别有 8、9 个');
-      checkWidth(estimated(),'20261129 / 20261219 / 20261222');
+      assert(get('gaps').textContent==='当前 14 / 34 段有参考宽度','万龙参考宽度覆盖');
+      assert(body.rows[0].cells[2].textContent==='25','万龙 1 长龙道参考宽度');
+      checkWidth(body.rows[0],'25 米');
+      const youlong=body.querySelector('[data-route="259700924"]');
+      assert(youlong.cells[2].textContent==='35','万龙 3 游龙道参考宽度');
+      checkWidth(youlong,'35 米');
       for(const [id,value] of [[259702568,50],[259702566,40],[259702570,40],[259702571,40]]){
         const row=body.querySelector(`[data-route="${id}"]`);
-        assert(row.cells[2].textContent===`≈${value}`,'万龙补测标记');
-        checkWidth(row,'20261129 / 20261202 / 20261222');
+        assert(row.cells[2].textContent===String(value),'万龙参考宽度不带≈');
+        checkWidth(row,`${value} 米`);
       }
       get('reset').click();
     }
     if(slug==='xueruyi'){
-      assert(checkWidth(body.rows[0],'均宽 36 米').textContent.includes('用户提供'),'改编图出处');
+      checkWidth(body.rows[0],'36 米');
       const b7=body.querySelector('[data-route="1313133095"]');
-      assert(b7.cells[2].textContent==='35'&&b7.cells[1].textContent==='589'&&b7.cells[2].ariaLabel==='整道均宽 35 米','雪如意 B7 整道资料与图段区分');
-      assert(checkWidth(b7,'均宽 35 米','R118').textContent.includes('561 米'),'B7 整道资料长度');
+      assert(b7.cells[2].textContent==='35'&&b7.cells[1].textContent==='589'&&b7.cells[2].ariaLabel==='参考宽度 35 米','雪如意 B7 参考宽度');
+      checkWidth(b7,'35 米');
       get('reset').click();
       const first=body.rows[0],b1=body.querySelector('[data-route="1313133097"]');
-      assert(first.cells[2].textContent==='36'&&first.cells[1].textContent==='3586'&&checkWidth(first,'均宽 36 米').textContent.includes('3518 米'),'改编图整道');
-      assert(b1.cells[2].textContent==='39'&&b1.cells[1].textContent==='1088'&&checkWidth(b1,'均宽 39 米').textContent.includes('1080 米'),'可比整道优先于估算');
+      assert(first.cells[2].textContent==='36'&&first.cells[1].textContent==='3586','改编图整道');
+      assert(b1.cells[2].textContent==='39'&&b1.cells[1].textContent==='1088','可比整道优先');
       get('reset').click();
     }
     if(slug==='fulong'){
       const b2=body.querySelector('[data-route="832037055"]');
-      assert(b2.cells[2].textContent==='18'&&b2.cells[1].textContent==='1719'&&checkWidth(b2,'均宽 18 米').textContent.includes('1830 米'),'富龙 B2 引文范围');
+      assert(b2.cells[2].textContent==='18'&&b2.cells[1].textContent==='1719','富龙 B2 参考宽度');
+      checkWidth(b2,'18 米');
       get('reset').click();
     }
-    assert(get('columns').cells.length===8&&get('columns').cells[2].textContent==='宽度（米）'&&!body.querySelector('a'),'单宽度列，无线位列');
+    assert(get('columns').cells.length===8&&get('columns').cells[2].textContent==='参考宽度（米）'&&!body.querySelector('a'),'单参考宽度列，无线位列');
     assert([...body.rows].every(row=>row.cells.length===8&&!/图\s*\d/.test(row.querySelector('th small').textContent)),'难度不含内部图号');
     assert(!body.querySelector('td small,td button,td [data-ref]')&&!/整道|估算|点数字/.test(get('method').textContent),'多余的口径或宽度入口');
     if(slug==='alpine'){
       const ratios=()=>[...doc.querySelectorAll('[data-route="975941398"] .measure')].map(mark=>mark.style.getPropertyValue('--share')).join();
       const before=ratios();
-      assert(checkWidth(estimated(),'Sentinel-2').id==='ref-satellite','估算来源');
       change(doc,'difficulty','easy');
       assert(before&&ratios()===before,'难度筛选改变比例');
       assert([...body.rows].map(row=>row.querySelector('span').textContent).join()==='回村雪道（下）,海陀穿越,未命名雪道〔1〕,未命名雪道〔2〕,未命名雪道〔3〕,未命名雪道〔4〕,瑞雪连接道,连接道〔3〕','初级分组');
       const haituo=body.querySelector('[data-route="746140127"]'),lower=body.querySelector('[data-route="975941398"]');
       assert(body.rows.length===8&&get('gaps').textContent.includes('2 / 8')&&body.querySelectorAll('td.na:nth-child(3)').length===6,'初级宽度缺口');
-      assert(haituo.cells[2].textContent==='9'&&haituo.cells[1].textContent==='7814'&&lower.cells[2].textContent==='13'&&lower.cells[2].ariaLabel==='均宽 13 米','初级整道与具名下段');
-      checkWidth(haituo,'长 9600 米','R029');assert(body.rows.length===8,'保留初级筛选与焦点');
+      assert(haituo.cells[2].textContent==='9'&&haituo.cells[1].textContent==='7814'&&lower.cells[2].textContent==='13'&&lower.cells[2].ariaLabel==='参考宽度 13 米','初级参考宽度');
+      checkWidth(haituo,'9 米');assert(body.rows.length===8,'保留初级筛选与焦点');
       change(doc,'difficulty','all');
     }
     for(const key of ['slope','width','angle','peak','delta','high','low']){
@@ -290,11 +289,11 @@ async function test(frame) {
       else{
         const terms=[...get('facts').querySelectorAll('dt')].map(term=>term.firstChild.textContent);
         const values=[...get('facts').querySelectorAll('dd')].map(field=>field.textContent);
-        assert(terms.join()==='坡面长,最大连续坡,宽度,沿线最高,沿线最低'&&values.length===5&&!/R\d{3}|未查到/.test(get('facts').textContent),'逐道参数列表');
+        assert(terms.join()==='坡面长,最大连续坡,参考宽度,沿线最高,沿线最低'&&values.length===5&&!/R\d{3}|未查到/.test(get('facts').textContent),'逐道参数列表');
         const widthCell=body.querySelector(`[data-route="${route.id}"]`).cells[2];
-        const shown=widthCell.textContent.replace('≈',''),scope=get('facts').querySelectorAll('dt')[2].querySelector('small')?.textContent||'';
-        assert(get('facts').querySelector('[data-ref]').dataset.widthId===String(route.id)&&widthCell.ariaLabel.startsWith(scope),'详情宽度口径与表格不一致');
-        assert(values[2]===(Number(shown)>0?shown+' 米':'—')&&widthCell.textContent.startsWith('≈')===(scope==='估算'),'宽度数值或估算标记与雪道表不一致');
+        const shown=widthCell.textContent;
+        assert(!get('facts').querySelector('[data-ref]')&&!get('facts').querySelectorAll('dt')[2].querySelector('small'),'详情参考宽度应只读无副标');
+        assert(values[2]===(Number(shown)>0?shown+' 米':'—')&&!shown.includes('≈'),'宽度数值与雪道表不一致');
         const heights=route.points.map(point=>point[2]);
         assert(values[3]===Math.max(...heights).toLocaleString('en-US')+' 米'&&values[4]===Math.min(...heights).toLocaleString('en-US')+' 米','沿线极值');
         if(route.id===975941398){
@@ -302,7 +301,7 @@ async function test(frame) {
           const joins=panel.querySelector('details');joins.querySelector('summary').click();
           assert(joins.open&&joins.querySelector('[data-route="746140127"]'),'共用节点');
         }
-        if(route.id===746140127)assert(values[2]==='9 米'&&get('facts').textContent.includes('整道'),'海陀整道参考');
+        if(route.id===746140127)assert(values[2]==='9 米','海陀参考宽度');
       }
       assert(panel.querySelector('h3').textContent===route.name && panel.querySelector('polyline').getAttribute('points').length>6 && row.hasAttribute('aria-current'),'目录与剖面不匹配');
       assert(panel.querySelector('.profile').getBoundingClientRect().height>0 && panel.querySelector('polyline').getBBox().width===320,'剖面图越界');

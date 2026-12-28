@@ -57,7 +57,7 @@ async function load(url,width,height){
 }
 async function arriveMap(){
   const doc=frame.contentDocument;
-  const ready=()=>doc.querySelector('#values tr[data-route]')&&doc.getElementById('status').hidden&&doc.getElementById('gaps').textContent.includes('段有宽度数据');
+  const ready=()=>doc.querySelector('#values tr[data-route]')&&doc.getElementById('status').hidden&&doc.getElementById('gaps').textContent.includes('段有参考宽度');
   if(!ready())await new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>{observer.disconnect();reject(Error('图集未加载'))},15000);
     const observer=new MutationObserver(()=>{if(ready()){observer.disconnect();clearTimeout(timer);resolve()}});

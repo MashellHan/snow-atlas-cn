@@ -1,6 +1,6 @@
 'use strict';
 
-const fields=[['name','雪道 / 难度'],['slope','长度','米'],['width','宽度','（米）'],['angle','平均坡','°'],['peak','最大坡','°'],['delta','落差','米'],['high','起点','米'],['low','终点','米']];
+const fields=[['name','雪道 / 难度'],['slope','长度','米'],['width','参考宽度','（米）'],['angle','平均坡','°'],['peak','最大坡','°'],['delta','落差','米'],['high','起点','米'],['low','终点','米']];
 const comparable=ref=>ref?.ids.length===1&&!/差异|末端|另有/.test(ref.scope);
 function widthFor(item,detail=scene.detail){
   const ref=detail?.references?.find(row=>row.ids.includes(item.id));
@@ -13,28 +13,8 @@ function widthFor(item,detail=scene.detail){
   if(ref.range==='具名分段')return {value:ref.width,label:ref.kind==='宽度'?'资料':ref.kind,ref};
   return {value:ref.width,label:ref.kind==='宽度'?'整道参考':'整道'+ref.kind,ref,wholeLength:ref.length};
 }
-function widthButton(item,{value,label,ref}){
-  const target=ref?scene.detail.references.indexOf(ref):value==null?'missing':'satellite';
-  const content=value==null?'—':`${value} 米`;
-  const action=value==null?'查看缺值原因':'查看出处';
-  return `<button class="refLink" data-ref="${target}" data-width-id="${item.id}" aria-controls="ref-${target}" aria-label="${esc(item.name)}，宽度${esc(label)}${value==null?'':` ${value} 米`}，${action}">${content}</button>`;
-}
-function widthExplanation(item){
-  const [,estimate,,kept,total]=scene.detail.metrics[item.id];
-  if(estimate==null){
-    const why=total==null?'未取得符合条件的三期影像':total<3?`仅有 ${total} 个候选断面，不足 3 个`:`${total} 个候选断面未达到有效数量或覆盖范围要求`;
-    const checks=scene.detail.widthChecks?.[item.id];
-    const checked=checks?`每组至少需 ${Math.max(3,Math.ceil(total/4))} 个合格断面，跨度不低于 35%。原组和补充组分别有 ${checks[0]}、${checks[1]} 个通过单点检查，不能相加。`:'';
-    return `${item.name}：暂无可对应的宽度资料。${why}，不能可靠估宽。${checked}缺数不代表窄。`;
-  }
-  const ref=scene.detail.references?.find(row=>row.ids.includes(item.id));
-  const other=ref?`另有${ref.range}资料「${ref.name}」${ref.kind} ${ref.width} 米（${ref.scope}），不作本段宽度。`:'';
-  const dates=scene.detail.widthDates?.[item.id];
-  const period=dates?`本段影像：${dates.join(' / ')}。`:'';
-  return `${item.name}：雪带约 ${estimate} 米，采用 ${total} 个候选断面中的 ${kept} 个。${period}${other}`;
-}
 function evidenceFacts(row){
-  const measures=[['summit','最高海拔'],['base','场址或基地'],['start','起点海拔'],['end','终点海拔'],['drop','落差'],['length','长'],['width',row.kind],['avg','均坡'],['peak','最大坡'],['other','坡度']];
+  const measures=[['summit','最高海拔'],['base','场址或基地'],['start','起点海拔'],['end','终点海拔'],['drop','落差'],['length','长'],['width','参考宽度'],['avg','均坡'],['peak','最大坡'],['other','坡度']];
   return measures.filter(([key])=>row[key]).map(([key,label])=>`${label} ${row[key]}${['avg','peak','other'].includes(key)?row.unit:' 米'}`).join(' · ');
 }
 function routeById(id){
@@ -64,17 +44,6 @@ function evidenceNotes(){
 }
 function widthNotes(){
   evidenceNotes();
-  const records=scene.detail?.references||[],notes=byId('widthNotes');
-  notes.hidden=!records.length;
-  if(!records.length){text('widthList','');return;}
-  text('widthTitle',`${scene.short} · ${records.length} 条宽度资料与出处`);
-  const source='https://github.com/alanxuyiyao-hash/skivista/blob/73051b7fdcd46f9f510e81c97688155b844f66e9/data/trails_lifts.json#L';
-  byId('widthList').innerHTML='<p>按道名或编号关联，不代表同一起止点。改编图列水平长度；其他资料的长度口径未必一致。均非本站实测。</p>'+records.map((record,index)=>{
-    const {name,width,kind,length,drop,scope,range,source:line,link,season}=record;
-    const entry=scene.detail.evidence.find(row=>row.id===line);
-    const evidence=entry?`<a href="${esc(link)}" target="_blank" rel="noopener">${line} · ${esc(entry.source)} ↗</a>`:line?`<a href="${source}${Number(line)}" target="_blank" rel="noopener">Skivista 转述 ↗</a> · <a href="${esc(link)}" target="_blank" rel="noopener">所引资料（未核）↗</a>`:'用户提供的改编图 · 非官方';
-    return `<p id="ref-${index}" tabindex="-1"><strong>${esc(name)}　${esc(kind)} ${width} 米</strong> · ${esc(range)}${length?` · ${line?'长':'水平长'} ${+length} 米`:''}${drop?` · 落差 ${+drop} 米`:''}<br>${esc(scope)} · ${esc(season)} · ${evidence}</p>`;
-  }).join('')+'<a href="widths.csv" download>下载各场宽度资料</a>';
 }
 let ordering='',direction=1,detailsOn=true,detailRequest;
 const paired={wanlong:[[16,17],[23,24],[31,32]],fulong:[[16,17],[26,27]],yunding:[[21,22]]};
@@ -119,8 +88,8 @@ function runRows(){
       const field=value(item,key);
       const bar=measure(field,maxima[key]);
       if(key==='width'){
-        const number=field==null?'—':`${width.ref?'':'≈'}${field}`;
-        const scope=field==null?width.label||'暂无宽度':`${width.label} ${field} 米`;
+        const number=field==null?'—':String(field);
+        const scope=field==null?'暂无参考宽度':`参考宽度 ${field} 米`;
         return `<td class="widthCell${field==null?' na':''}" aria-label="${esc(scope)}">${number}${bar}</td>`;
       }
       if(field==null){
@@ -139,7 +108,7 @@ function runRows(){
   byId('difficulty').value=filter;
   if(detail){
     const total=runs.filter(item=>widths.get(item.id).value!=null).length;
-    text('gaps',`当前 ${total} / ${runs.length} 段有宽度数据`);
+    text('gaps',`当前 ${total} / ${runs.length} 段有参考宽度`);
   }else if(scene.failed){
     byId('gaps').innerHTML='参数与地物未加载。<button id="retryDetails">重新加载</button>';
     byId('retryDetails').onclick=()=>loadDetails(scene);
@@ -182,9 +151,9 @@ function updateFacts(item){
   const sibling=pair?scene.routes.find(route=>route.index!==item.index&&pair.includes(route.index)):null;
   const heights=item.points.map(point=>point[2]);
   const guide=guideFor(item);
-  const fields=[['坡面长',length,guide?'估算':''],['最大连续坡',peak,'90 米','°'],['宽度',width.value,width.label],['沿线最高',Math.max(...heights)],['沿线最低',Math.min(...heights)]];
+  const fields=[['坡面长',length,guide?'估算':''],['最大连续坡',peak,'90 米','°'],['参考宽度',width.value],['沿线最高',Math.max(...heights)],['沿线最低',Math.min(...heights)]];
   const rows=fields.map(([label,value,note,unit=' 米'])=>{
-    const display=label==='宽度'?widthButton(item,width):value==null?'—':value.toLocaleString('en-US')+unit;
+    const display=value==null?'—':value.toLocaleString('en-US')+unit;
     return `<div><dt>${label}${note?`<small>${esc(note)}</small>`:''}</dt><dd>${display}</dd></div>`;
   });
   const source=guide?`<p>全景图（${esc(guide.date)}）：坡道长 ${+guide.length} 米，均坡 ${+guide.avg}°，最大坡 ${+guide.peak}°。图列最高海拔与剖面不符，剖面为估算。</p>`:'';
@@ -193,21 +162,12 @@ function updateFacts(item){
 
 function clearWidthContext(){
   byId('backToRun')?.remove();
-  byId('ref-missing').hidden=true;
-  text('ref-missing','');
-  text('sampleContext','');
 }
 
 function showReference(ref,record){
   clearWidthContext();
-  const kind=ref.dataset.ref;
-  if(kind==='missing'||kind==='satellite'){
-    const item=scene.routes.find(route=>route.id===Number(ref.dataset.widthId));
-    text(kind==='missing'?'ref-missing':'sampleContext',widthExplanation(item));
-    record.hidden=false;
-  }
   byId('notes').open=true;showSources();
-  const back=document.createElement('button');back.id='backToRun';back.textContent=ref.dataset.entry?'返回资料':'返回雪道详情';
+  const back=document.createElement('button');back.id='backToRun';back.textContent='返回资料';
   back.onclick=()=>{
     const target=ref.isConnected?ref:byId('findRun');
     byId('notes').open=false;clearWidthContext();
@@ -226,10 +186,6 @@ function setupRuns(){
     if(!key||!scene)return;
     direction=ordering===key?-direction:key==='name'?1:-1;ordering=key;runRows();
     byId('columns').querySelector(`[data-order="${key}"]`).focus({preventScroll:true});
-  };
-  byId('inspect').onclick=event=>{
-    const ref=event.target.closest('[data-ref]');
-    if(ref)showReference(ref,byId('ref-'+ref.dataset.ref));
   };
   byId('values').onclick=event=>{
     if(event.target.closest('.widthCell'))return;
