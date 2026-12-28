@@ -50,7 +50,7 @@ const history={state:{},replaceState(state){this.state=structuredClone(state)}};
 const context={scene,selected,history,filter:'advanced',ordering:'slope',direction:-1,showLifts:false,labels:false,detailsOn:true,
   camera:{flat:false,rotate:true,tx:172},width:390,height:330,scrollY:470,keys:[{dataset:{key:'advanced'}}],
   byId:id=>controls[id],pressed:(id,value)=>{controls[id]=value},window:{scrollTo(left,top){context.scrollY=top}},
-  mode(){context.camera.rotate=false},catalog(){assert.equal(context.filter,'advanced')},orientation(){},requestDraw(){}};
+  mode(flat,spatial=false){Object.assign(context.camera,{flat,spatial,rotate:false})},catalog(){assert.equal(context.filter,'advanced')},orientation(){},requestDraw(){}};
 const {saveMap,takeMap,restoreMap}=runInNewContext(read('src/lines.js')+'\n;({saveMap,takeMap,restoreMap})',context);
 const target={closest:()=>controls.rideHere};
 saveMap({target,ctrlKey:true});assert.equal(takeMap(),null);
@@ -62,5 +62,10 @@ assert.equal(takeMap(),null);
 assert.equal(context.selected,selected);
 assert.deepEqual([context.filter,context.ordering,context.direction,context.camera.tx,controls.drag],['advanced','slope',-1,172,true]);
 assert.deepEqual([controls.query.value,controls.rideHere.focused,context.scrollY,controls.catalog.scrollTop,controls.inspect.scrollTop],['6',true,470,23,42]);
+Object.assign(context.camera,{spatial:true,tilt:54,tx:217});saveMap({target});
+context.camera={flat:false,spatial:false,tilt:47,tx:0};restoreMap(takeMap());
+assert.deepEqual([context.camera.spatial,context.camera.tilt,context.camera.tx],[true,54,217]);
+saveMap({target});context.mode=()=>{context.camera={flat:false,spatial:false,tilt:47,tx:0}};
+restoreMap(takeMap());assert.deepEqual([context.camera.spatial,context.camera.tilt,context.camera.tx],[false,47,0]);
 saveMap({target});context.scene={slug:'wanlong'};assert.equal(takeMap(),null);
 console.log(`Entry audit: ${Object.keys(files).length} resorts, ${runs} runs, ${lifts} lifts; ${targets.length} matched segments`);

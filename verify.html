@@ -392,6 +392,28 @@ async function test(frame) {
     canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowRight'}));assert(Math.abs(win.project(data.routes[0].points[0])[0]-zoomed[0]-32)<.001,'键盘');
     get('reset').click();get('flat').click();await next();assert(canvasStats(get('surface')).hash!==stats.hash,'俯视无变化');
     get('globe').click();get('in').click();get('north').click();get('out').click();get('reset').click();
+    if(slug==='wanlong'){
+      const activeView=()=>doc.querySelector('.modes [aria-pressed=true]').textContent;
+      assert(activeView()==='平面'&&get('flat').textContent==='俯视'&&get('three').textContent==='3D','视角名称');
+      get('three').click();win.draw();
+      const terrain3d=get('landscape'),gl=terrain3d.getContext('webgl2');
+      if(gl){
+        assert(activeView()==='3D'&&!terrain3d.hidden&&terrain.hidden&&canvas.ariaLabel.includes('3D'),'3D 画布与无障碍名称');
+        const pixel=new Uint8Array(4);
+        gl.readPixels(terrain3d.width/2,terrain3d.height/2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        assert(pixel[3]>0&&gl.getError()===gl.NO_ERROR,'3D 山体未绘制');
+        const whole=data.routes[0],spot=whole.points.map(win.project).find(point=>win.pick(...point)?.id===whole.id);
+        assert(spot,'3D 雪带命中');win.select(win.pick(...spot));get('in').click();win.draw();
+        const before=win.project(data.mid);
+        for(const view of ['globe','flat','three']){
+          get(view).click();win.draw();
+          assert(body.querySelector('[aria-current]')?.dataset.route===String(whole.id),'切换视角保留选道');
+        }
+        const after=win.project(data.mid);
+        assert(Math.hypot(before[0]-after[0],before[1]-after[1])<.01,'恢复 3D 取景');
+      }else assert(activeView()==='平面'&&!terrain.hidden&&get('three').disabled,'不支持 3D 时回退');
+      get('globe').click();get('reset').click();win.draw();
+    }
     for(const button of doc.querySelectorAll('[data-key]:not([hidden])')){
       button.click();const key=button.dataset.key;
       const expected=data.routes.filter(item=>item.level==='lift'||key==='all'||item.level===key||key==='easy'&&item.level==='novice');

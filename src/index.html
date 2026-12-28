@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#102d3d">
-  <meta name="description" content="崇礼、北京及周边、吉林、新疆雪场的立体雪道图。按地区和雪场找路线，比较估算坡度、落差与高清平面图。非实时、不可导航。">
-  <title>雪道图集｜分地区看立体雪场</title>
+  <meta name="description" content="在平面、3D 和俯视图中看崇礼、北京及周边、吉林、新疆的雪场，找路线、比较估算坡度与落差。非实时、不可导航。">
+  <title>雪道图集｜分地区看雪场</title>
   <link rel="canonical" href="https://mxhan.com/ski/chongli/">
   <link rel="icon" type="image/png" sizes="32x32" href="skier-v1.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="skier-v1.svg">
@@ -33,6 +33,7 @@
         </div>
         <div id="viewport">
           <canvas id="surface" aria-hidden="true"></canvas>
+          <canvas id="landscape" aria-hidden="true" hidden></canvas>
           <canvas id="ink" tabindex="0" aria-label="雪道地图。方向键平移，Q 和 E 旋转，加减键缩放，0 复位。也可从目录选择线路。" aria-describedby="hint"></canvas>
           <div class="tools">
             <button id="north" title="正北向上" aria-label="正北向上"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 25 27 16 21Z" fill="currentColor"/><path d="M16 3 7 27 16 21Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>北</span></button>
@@ -53,11 +54,11 @@
           <button id="lifts" aria-pressed="false"><i class="lift"></i>索道</button>
         </div>
         <div class="hints">
-          <div class="modes" role="group" aria-label="地图视角"><button id="globe" aria-pressed="true">立体</button><button id="flat" aria-pressed="false">俯视</button></div>
+          <div class="modes" role="group" aria-label="地图视角"><button id="globe" aria-pressed="true">平面</button><button id="three" aria-pressed="false">3D</button><button id="flat" aria-pressed="false">俯视</button></div>
           <button id="nature" aria-pressed="true">地物</button><button id="labels" aria-pressed="true">名称</button>
           <a id="sheet" aria-haspopup="dialog" href="maps/wanlong.svg">高清图</a>
         </div>
-        <p class="mapnote"><span id="hint"></span><span id="terrainNote">地形为估算，线路相邻不代表可通行。</span></p>
+        <p class="mapnote"><span id="hint" role="status"></span><span id="terrainNote">地形为估算，线路相邻不代表可通行。</span></p>
       </section>
       <aside aria-label="雪道查询与详情">
         <section id="inspect" class="inspection" tabindex="-1" aria-live="polite"></section>
@@ -101,7 +102,8 @@
     <section id="widthNotes" hidden aria-labelledby="widthTitle"><h3 id="widthTitle"></h3><div id="widthList"></div></section>
     <h3>如何读图</h3>
     <p>ATLAS_TOTALS。按图集收录的线路计，不等于雪场公布的雪道总数。万龙 1 号长龙道按全景图列为一条初级道，图未标雪季。高清图的圆点编号仅为本图索引。黑线为专家级，虚线为索道或魔毯，方框为站点或端点。初级筛选包含入门。</p>
-    <p>高程来自约 30 米格网的地表模型，非雪面测量。立体视图垂直放大 1.25 倍，线路置顶便于看清，可能透过山脊显示。俯视可核对平面走向。等高距 50 米；比例尺仅指画面横向平距。</p>
+    <p>高程来自约 30 米格网的地表模型，非雪面测量。「平面」保留斜看山体的画法，垂直放大 1.25 倍，线路置顶，可能透过山脊显示。「俯视」可核对走向。两者等高距 50 米。</p>
+    <p>「3D」以透视看山，垂直放大 1.35 倍。白色雪带贴合坡面，山后线路会被挡住，转山或切回平面可查看。雪带按适用的宽度资料或卫星估宽加宽绘制，缺值和仅有局部、跨段资料时用示意宽度，不能据图量宽。比例尺在 3D 中仅近似表示取景中心深度的横向平距。</p>
     <p>平距为沿线水平长度；高差取两端海拔之差的绝对值，平均倾角为高差与平距比值的反正切，不是最陡坡度。剖面按高端至低端显示雪道，索道相反。无标记的站名以高、低端代称，不表示可上下客。</p>
     <p>相交仅指共用地图节点；邻站为雪道高端周围平距 150 米、高差 45 米以内的站点或端点，至多列三处。两者均不保证互通，不能据此穿林、跨场或进入封闭区。</p>
     <h3>依据与限制</h3>

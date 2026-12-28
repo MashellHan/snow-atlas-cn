@@ -40,8 +40,8 @@ function restoreMap(saved){
   ordering=saved.ordering;direction=saved.direction;labels=saved.labels;showLifts=saved.showLifts;
   detailsOn=saved.detailsOn;pressed('nature',detailsOn);
   selected=scene.routes.find(route=>route.id===saved.id)||null;
-  mode(saved.camera.flat);catalog();
-  if(saved.width===width&&saved.height===height)Object.assign(camera,saved.camera);
+  mode(saved.camera.flat,saved.camera.spatial);catalog();
+  if(saved.width===width&&saved.height===height&&!!saved.camera.spatial===!!camera.spatial)Object.assign(camera,saved.camera);
   camera.rotate=!camera.flat&&saved.camera.rotate===true;
   pressed('drag',camera.rotate);orientation();requestDraw();
   byId(saved.focus)?.focus({preventScroll:true});
