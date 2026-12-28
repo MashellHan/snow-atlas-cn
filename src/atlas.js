@@ -491,7 +491,7 @@ async function load(original=false) {
   detailRequest?.abort();ordering='';
   byId('uphill').open=false;byId('uphill').hidden=true;
   for(const key of ['liftInspect','liftCatalog','liftCount'])text(key,'');
-  byId('notes').open=false;clearWidthContext();byId('widthNotes').hidden=true;text('widthList','');
+  byId('notes').open=false;clearWidthContext();
   byId('trailData').open=false;byId('trailData').hidden=true;
   for(const key of ['trailTitle','trailList','liftData','evidenceSources'])text(key,'');
   for(const key of ['values','columns','gaps','runCount','difficulty'])text(key,'');
